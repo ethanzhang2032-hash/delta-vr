@@ -4401,7 +4401,7 @@
     }
   }
 
-  function startRange() {
+  function startRange(skipPointerLock = false) {
     initAudio();
     isRangeMode = true;
     rangeStats = { lastDmg: 0, totalDmg: 0, hits: 0, heads: 0 };
@@ -4432,7 +4432,7 @@
     ['alarm-banner','loot-modal','morse-modal','bag-modal','pause-overlay','end-overlay'].forEach(id => document.getElementById(id).style.display = 'none');
     if (threeEngine && threeEngine.ready) { try { threeEngine.buildMapScene(); } catch (e) { console.error(e); } }
     state = 'playing'; updateHUD();
-    if (canvas.requestPointerLock) canvas.requestPointerLock();
+    if (!skipPointerLock && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} }
   }
 
   function makeTarget(x, y, label, hp) {
@@ -4443,7 +4443,7 @@
     };
   }
 
-  function startRaid() {
+  function startRaid(skipPointerLock = false) {
     if (coopRole === 'guest') {
       coopRequestJoinRaid();
       return;
@@ -4549,7 +4549,7 @@
     if (coopRole === 'host') coopStartBroadcastWithRetry();
     if (threeEngine && threeEngine.ready) { try { threeEngine.buildMapScene(); } catch (e) { console.error(e); } }
     state = 'playing'; updateHUD();
-    if (canvas.requestPointerLock) canvas.requestPointerLock();
+    if (!skipPointerLock && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} }
   }
 
   // ---------- 敌人与玩家同套装备配置生成（枪械/头盔/护甲/胸挂/背包/弹匣/药品/杂物） ----------
@@ -9981,7 +9981,7 @@
       if (eng.ready || typeof window.THREE === 'undefined' || !eng.canvas) return false;
       try {
         const THREE = window.THREE;
-        const renderer = new THREE.WebGLRenderer({ canvas: eng.canvas, antialias: true, powerPreference: 'high-performance' });
+        const renderer = new THREE.WebGLRenderer({ canvas: eng.canvas, antialias: true, powerPreference: 'high-performance', xrCompatible: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
         renderer.setSize(window.innerWidth, window.innerHeight);
         if (typeof THREE.sRGBEncoding !== 'undefined') renderer.outputEncoding = THREE.sRGBEncoding;
@@ -10614,21 +10614,41 @@
 
         eng.startVrSession = async () => {
           if (!navigator.xr) {
-            showToast('⚠️ 当前浏览器不支持 WebXR。请使用 Meta Quest 3 自带浏览器通过 HTTPS 或 localhost 打开！');
+            showToast('⚠️ 当前浏览器不支持 WebXR。请使用 Meta Quest 3 自带浏览器通过 HTTPS 打开！');
             return false;
           }
           try {
-            const supported = await navigator.xr.isSessionSupported('immersive-vr');
-            if (!supported) {
-              showToast('⚠️ 未检测到 VR 头显（immersive-vr 不可用）。请在 Meta Quest 3 浏览器中点击此按钮！');
-              return false;
-            }
-            if (state === 'lobby') startRaid();
-            const curSess = renderer.xr.getSession();
+            const curSess = renderer.xr && renderer.xr.getSession ? renderer.xr.getSession() : null;
             if (curSess) { await curSess.end(); return true; }
-            const session = await navigator.xr.requestSession('immersive-vr', {
-              optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
-            });
+
+            // 先确保成功部署进战场（若因战备/子弹不足被拦截，直接提示并不进入空黑屏VR！）
+            if (state === 'lobby') {
+              startRaid(true);
+              if (state === 'lobby') return false;
+            }
+
+            // 关键修复1：在 requestSession 前确保 WebGL 上下文已开启 XR 兼容模式，且显示 3D 画布！
+            eng.canvas.style.display = 'block';
+            const gl = renderer.getContext();
+            if (gl && typeof gl.makeXRCompatible === 'function') {
+              try { await gl.makeXRCompatible(); } catch (xrCompatErr) { console.warn('makeXRCompatible:', xrCompatErr); }
+            }
+
+            // 关键修复2：使用安全近裁剪面与清零局部相机偏移，防止 Quest 3 深度缓冲黑屏或穿墙！
+            camera.near = 0.05; camera.far = 85;
+            camera.position.set(0, 0, 0);
+            camera.rotation.set(0, 0, 0);
+            camera.updateProjectionMatrix();
+
+            let session = null;
+            try {
+              session = await navigator.xr.requestSession('immersive-vr', {
+                optionalFeatures: ['local-floor', 'bounded-floor']
+              });
+            } catch (e1) {
+              session = await navigator.xr.requestSession('immersive-vr');
+            }
+
             session.addEventListener('end', () => {
               eng.vrActive = false;
               vrRightGlove.visible = false;
@@ -10641,6 +10661,7 @@
               vrInput.heldMag = null; vrInput.heldGrenade = null;
               vrRig.position.set(0, 0, 0);
               vrRig.rotation.set(0, 0, 0);
+              camera.near = 0.005; camera.far = 65; camera.updateProjectionMatrix();
               if (typeof fpGunRoot !== 'undefined') {
                 camera.add(fpGunRoot);
                 fpGunRoot.position.set(0, 0, 0);
@@ -10650,21 +10671,34 @@
               if (igBtn && state === 'playing') igBtn.style.display = 'block';
               showToast('🥽 已退出 VR 沉浸视角，切回桌面模式');
             });
+
+            if (typeof renderer.xr.setReferenceSpaceType === 'function') {
+              try { renderer.xr.setReferenceSpaceType('local-floor'); } catch (refErr) {}
+            }
             await renderer.xr.setSession(session);
             eng.vrActive = true;
+
+            // 确保 3D 地图场景已构建且光照充足
+            if (typeof eng.buildMapScene === 'function' && (!mapGroup || mapGroup.children.length === 0)) {
+              eng.buildMapScene();
+            }
+            scene.background = new THREE.Color(0x162238);
+            if (hemiLight) hemiLight.intensity = 1.25;
+
             vrRightGlove.visible = true;
             vrLeftGlove.visible = true;
             vrLaserBeam.visible = true;
             vrWristHud.visible = true;
+            vrBodyRig.visible = true;
             vrLaserMat.color.set(vrCfg.laserColor || '#22c55e');
             vrLaserDot.material.color.set(vrCfg.laserColor || '#22c55e');
             attachVrHands();
             const igBtn = document.getElementById('btn-ingame-vr');
             if (igBtn) igBtn.style.display = 'none';
-            showToast('🥽 已进入 Meta Quest 3 真VR模式！抬起左手看战术表盘，右手直接瞄准射击！');
+            showToast('🥽 已进入 Meta Quest 3 真VR模式！');
             return true;
           } catch (err) {
-            showToast('⚠️ 启动 VR 失败：' + (err && err.message ? err.message : '请确认使用 HTTPS 或 localhost 访问'));
+            showToast('⚠️ 启动 VR 失败：' + (err && err.message ? err.message : '请确认在 Meta Quest 3 浏览器中通过 HTTPS 打开'));
             return false;
           }
         };
@@ -12018,6 +12052,7 @@
             } catch (pErr) {}
           }
           renderer.render(scene, camera);
+          eng._renderedThisFrame = true;
           return 12;
         };
 
@@ -12097,12 +12132,17 @@
     try { update(dt); } catch (e) { console.error('update err', e); }
     try { tickCoopSync(dt); } catch (e) {}
     try { updateTouchHudVisibility(); } catch (e) {}
+    if (threeEngine) threeEngine._renderedThisFrame = false;
     if (state !== 'lobby' && state !== 'ended') {
       try { render3D(); } catch (e) { console.error('render3D err', e); }
       if (!(threeEngine && threeEngine.vrActive)) {
         try { renderRealismOverlay(); } catch (e) { console.error('overlay err', e); }
         try { drawMinimap(); } catch (e) {}
       }
+    }
+    // 关键兜底：只要 Quest 3 处于 WebXR 呈现状态，绝不允许跳过渲染导致空黑屏！
+    if (threeEngine && threeEngine.ready && threeEngine.renderer && threeEngine.renderer.xr && threeEngine.renderer.xr.isPresenting && !threeEngine._renderedThisFrame) {
+      try { threeEngine.renderer.render(threeEngine.scene, threeEngine.camera); } catch (xrErr) {}
     }
   }
   if (threeEngine && threeEngine.ready && threeEngine.renderer && typeof threeEngine.renderer.setAnimationLoop === 'function') {
