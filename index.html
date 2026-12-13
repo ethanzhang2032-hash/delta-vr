@@ -10242,7 +10242,7 @@
         vrBodyRig.add(vestPlate);
 
         const vrChestRifleSlot = new THREE.Group();
-        vrChestRifleSlot.position.set(0.0, -0.29, -0.22);
+        vrChestRifleSlot.position.set(0.0, -0.22, -0.22);
         const chestRifleBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.065, 0.048), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 }));
         const chestRifleGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.095, 0.036), new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.35, roughness: 0.5 }));
         chestRifleGrip.position.set(0.10, -0.065, 0);
@@ -10531,13 +10531,12 @@
           const session = renderer.xr && renderer.xr.getSession ? renderer.xr.getSession() : null;
           if (!session) return;
           eng.vrActive = true;
-          // 防止按下 Quest 菜单键切到虚拟屏幕后按键状态卡死
-          if (session.visibilityState && session.visibilityState !== 'visible') {
+          // 仅在彻底 hidden 时清零按键锁；绝不因 Quest 3 的 visible-blurred 截断摇杆移动与抓取！
+          if (session.visibilityState === 'hidden') {
             vrInput.semiLock = false;
             vrInput.prevBtn.lGrip = false; vrInput.prevBtn.rGrip = false;
             vrInput.prevBtn.lTrig = false; vrInput.prevBtn.rTrig = false;
             vrHmdPrev.valid = false;
-            return;
           }
 
           // 0. 同步现实走位防穿墙碰撞 & 刷新 vrRig 矩阵
@@ -10561,7 +10560,7 @@
           // 2. 更新 3D 身体战术背心挂点位置（在 vrRig 局部空间计算，与手柄完全同一坐标系！）
           let lLocal = new THREE.Vector3(-0.25, 1.0, -0.35), rLocal = new THREE.Vector3(0.25, 1.0, -0.35);
           let lWorld = new THREE.Vector3(), rWorld = new THREE.Vector3();
-          let chestL = new THREE.Vector3(0, 1.1, -0.25), backL = new THREE.Vector3(0.18, 1.4, 0.25), hipL = new THREE.Vector3(0.24, 0.8, -0.06), nadeL = new THREE.Vector3(0, 0.9, -0.22), magPouchL = new THREE.Vector3(0, 1.05, -0.22);
+          let chestL = new THREE.Vector3(0, 1.23, -0.22), chestGripL = new THREE.Vector3(0.10, 1.16, -0.22), backL = new THREE.Vector3(0.18, 1.4, 0.25), hipL = new THREE.Vector3(-0.22, 0.93, -0.10), nadeL = new THREE.Vector3(0.22, 0.95, -0.15), magPouchL = new THREE.Vector3(0, 1.07, -0.22);
           const totalNades = (player.frags || 0) + (player.impacts || 0) + (player.smokesNade || 0);
           try {
             const headPosLocal = camera.position.clone();
@@ -10615,6 +10614,7 @@
               return v;
             };
             chestL = toRigLocal(vrChestRifleSlot);
+            chestGripL = toRigLocal(chestRifleGrip);
             backL = toRigLocal(vrBackRifleSlot);
             hipL = toRigLocal(vrHipPistolSlot);
             nadeL = toRigLocal(vrGrenadePouchGroup);
@@ -10699,6 +10699,7 @@
           // 3. 读取 Meta Quest 3 双 Touch Plus 手柄摇杆与所有按键（兼容 axes[2,3] 与 axes[0,1]！）
           const srcs = Array.from(session.inputSources || []);
           for (let si = 0; si < srcs.length; si++) {
+            try {
             const src = srcs[si];
             const gp = src && src.gamepad;
             if (!gp) continue;
@@ -10876,29 +10877,19 @@
                 if (!rTrigNow) vrInput.semiLock = false;
                 vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock;
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
-                  if (rLocal.distanceTo(hipL) < 0.38 && player.weapons.length >= 3) {
-                    if (vrInput.holdingGun && player.activeWepIdx === 2) {
-                      vrInput.holdingGun = false;
-                      eng.pulseVrHaptic('right', 0.35, 30);
-                      showToast('📥 手枪已插回左胯部枪套');
-                    } else {
-                      switchWeaponBySlot(3);
-                      vrInput.holdingGun = true;
-                      eng.pulseVrHaptic('right', 0.55, 42);
-                      showToast('🔫 已从左胯部拔出手枪！');
-                    }
-                  } else if (rLocal.distanceTo(backL) < 0.54 && player.weapons.length >= 2) {
-                    if (vrInput.holdingGun && player.activeWepIdx === 1) {
-                      vrInput.holdingGun = false;
-                      eng.pulseVrHaptic('right', 0.4, 35);
-                      showToast('📥 副武器已挂回后背（弹匣完整保留）');
-                    } else {
-                      switchWeaponBySlot(2);
-                      vrInput.holdingGun = true;
-                      eng.pulseVrHaptic('right', 0.58, 45);
-                      showToast('🔄 已从肩后背抽出副武器（弹匣完整保留）！');
-                    }
-                  } else if (rLocal.distanceTo(chestL) < 0.44 && player.weapons.length >= 1) {
+                  // 右手抓取采用严格就近优先，且胸前主枪碰撞区与提高后的枪身/握把完全1:1同步！
+                  const dChest = (player.weapons.length >= 1) ? Math.min(rLocal.distanceTo(chestL), rLocal.distanceTo(chestGripL)) : 99;
+                  const dBack  = (player.weapons.length >= 2) ? rLocal.distanceTo(backL) : 99;
+                  const dHip   = (player.weapons.length >= 3) ? rLocal.distanceTo(hipL) : 99;
+                  const dNade  = (totalNades > 0 && !vrInput.heldGrenade) ? rLocal.distanceTo(nadeL) : 99;
+                  const cands = [];
+                  if (dChest < 0.38) cands.push({ k: 'chest', d: dChest });
+                  if (dBack  < 0.46) cands.push({ k: 'back',  d: dBack });
+                  if (dHip   < 0.34) cands.push({ k: 'hip',   d: dHip });
+                  if (dNade  < 0.24) cands.push({ k: 'nade',  d: dNade });
+                  cands.sort((a, b) => a.d - b.d);
+                  const best = cands[0] ? cands[0].k : null;
+                  if (best === 'chest') {
                     if (vrInput.holdingGun && player.activeWepIdx === 0) {
                       vrInput.holdingGun = false;
                       eng.pulseVrHaptic('right', 0.35, 30);
@@ -10909,7 +10900,30 @@
                       eng.pulseVrHaptic('right', 0.55, 42);
                       showToast('🔫 已从胸前抓起主武器！');
                     }
-                  } else if (tryGrabGrenade('right', rLocal)) {
+                  } else if (best === 'back') {
+                    if (vrInput.holdingGun && player.activeWepIdx === 1) {
+                      vrInput.holdingGun = false;
+                      eng.pulseVrHaptic('right', 0.4, 35);
+                      showToast('📥 副武器已挂回后背（弹匣完整保留）');
+                    } else {
+                      switchWeaponBySlot(2);
+                      vrInput.holdingGun = true;
+                      eng.pulseVrHaptic('right', 0.58, 45);
+                      showToast('🔄 已从肩后背抽出副武器（弹匣完整保留）！');
+                    }
+                  } else if (best === 'hip') {
+                    if (vrInput.holdingGun && player.activeWepIdx === 2) {
+                      vrInput.holdingGun = false;
+                      eng.pulseVrHaptic('right', 0.35, 30);
+                      showToast('📥 手枪已插回左胯部枪套');
+                    } else {
+                      switchWeaponBySlot(3);
+                      vrInput.holdingGun = true;
+                      eng.pulseVrHaptic('right', 0.55, 42);
+                      showToast('🔫 已从左胯部拔出手枪！');
+                    }
+                  } else if (best === 'nade') {
+                    tryGrabGrenade('right', rLocal);
                   }
                 }
               }
@@ -10939,6 +10953,7 @@
               }
               vrInput.prevBtn.b = btn2;
             }
+            } catch (ctrlErr) { console.warn('vr ctrl err:', ctrlErr); }
           }
         };
 
@@ -11000,6 +11015,15 @@
                 try { attachVrHands(); } catch (e) {}
                 showToast('🥽 已切回 VR 战场，双手柄交互已恢复！');
               }
+            });
+
+            session.addEventListener('inputsourceschange', () => {
+              vrInput.semiLock = false;
+              vrInput.fire = false;
+              vrInput.ads = false;
+              vrInput.prevBtn = { lGrip: false, lTrig: false, rGrip: false, rTrig: false, rStick: false, a: false, b: false, x: false, y: false };
+              vrHmdPrev.valid = false;
+              try { attachVrHands(); } catch (e) {}
             });
 
             session.addEventListener('end', () => {
