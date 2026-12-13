@@ -1321,6 +1321,8 @@
     holdingGun: false,
     heldMag: null,
     heldGrenade: null,
+    magWellSnapCd: 0,
+    magPouchSnapCd: 0,
     packTimer: 0,
     lHandPrevPos: null,
     rHandPrevPos: null,
@@ -4860,19 +4862,22 @@
         if (isVrRay) {
           const orig = threeEngine.vrAimOrigin;
           const rDir = threeEngine.vrAimDir;
-          const spRad = w.pellets > 1 ? 0.095 : (0.028 * effHipSpread);
-          const rxD = rDir.x + (Math.random() - 0.5) * spRad;
-          const ryD = rDir.y + (Math.random() - 0.5) * spRad;
-          const rzD = rDir.z + (Math.random() - 0.5) * spRad;
+          // VR 真实举枪瞄准：单发弹丸沿枪管/瞄具精准直线飞行（不再叠加桌面腰射大散布导致打歪！）
+          const spRad = w.pellets > 1 ? 0.075 : 0.0015;
+          let rxD = rDir.x + (Math.random() - 0.5) * spRad;
+          let ryD = rDir.y + (Math.random() - 0.5) * spRad;
+          let rzD = rDir.z + (Math.random() - 0.5) * spRad;
+          const rLen = Math.hypot(rxD, ryD, rzD) || 1;
+          rxD /= rLen; ryD /= rLen; rzD /= rLen;
           const xzLen2 = rxD * rxD + rzD * rzD;
           if (xzLen2 < 1e-6) continue;
           const tRay = ((e.x - orig.x) * rxD + (e.y - orig.z) * rzD) / xzLen2;
-          if (tRay < 0.08 || tRay >= bestDist) continue;
+          if (tRay < 0.05 || tRay >= bestDist) continue;
           const hx = orig.x + rxD * tRay, hy = orig.y + ryD * tRay, hz = orig.z + rzD * tRay;
           const hDist = Math.hypot(hx - e.x, hz - e.y);
-          if (hy >= 1.32 && hy <= 1.86 && hDist <= 0.28) zone = 'head';
-          else if (hy >= 0.72 && hy < 1.32 && hDist <= 0.32) zone = 'chest';
-          else if (hy >= 0.72 && hy < 1.32 && hDist <= 0.46) zone = 'arm';
+          if (hy >= 1.30 && hy <= 1.88 && hDist <= 0.28) zone = 'head';
+          else if (hy >= 0.72 && hy < 1.30 && hDist <= 0.32) zone = 'chest';
+          else if (hy >= 0.72 && hy < 1.30 && hDist <= 0.46) zone = 'arm';
           else if (hy >= -0.05 && hy < 0.72 && hDist <= 0.36) zone = 'leg';
         } else {
           if (use3DProj) {
@@ -5003,6 +5008,7 @@
     if (!w.isShield) {
       const has3DPhysShell = !!(use3DProj && ((threeEngine.isPhysWorldActive && threeEngine.isPhysWorldActive()) || threeEngine.hasPhysWorld));
       if (use3DProj && threeEngine.spawnPhysShell) threeEngine.spawnPhysShell();
+      if (isVrNow && threeEngine.spawnVrShellCasing) threeEngine.spawnVrShellCasing(false);
       if (use3DProj && threeEngine.applyBulletImpulse) threeEngine.applyBulletImpulse(baseAimX, baseAimY, W, H);
       if (!has3DPhysShell) {
         const ejX = W * (0.68 - adsLerp * 0.12), ejY = H * (0.77 - adsLerp * 0.02);
@@ -10274,18 +10280,31 @@
         ];
         const magAccentColors = [0x22c55e, 0x22c55e, 0x38bdf8, 0xfacc15];
         const vrMagSlotAnchors = [];
+        const vrMagChamberRims = [];
+        const chamberWallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.38 });
         const vrMagPouchMeshes = vrMagPouchPositions.map((pos, idx) => {
           const anchor = new THREE.Group();
           anchor.position.copy(pos);
-          // 空槽微弱底座提示（方便玩家把空/半满弹匣插回回收）
-          const emptySlotFrame = new THREE.Mesh(
-            new THREE.BoxGeometry(0.044, 0.016, 0.032),
-            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
-          );
-          emptySlotFrame.position.y = -0.072;
-          anchor.add(emptySlotFrame);
+          // 真实 3D 实体弹夹容纳舱（前壁/后壁/左右侧壁/底板 + 顶部感应指示光圈）
+          const chW = 0.048, chH = 0.105, chD = 0.036, wallT = 0.004;
+          const chY = -0.028;
+          const cFront = new THREE.Mesh(new THREE.BoxGeometry(chW, chH, wallT), chamberWallMat);
+          cFront.position.set(0, chY, -chD * 0.5);
+          const cBack = new THREE.Mesh(new THREE.BoxGeometry(chW, chH, wallT), chamberWallMat);
+          cBack.position.set(0, chY, chD * 0.5);
+          const cLeft = new THREE.Mesh(new THREE.BoxGeometry(wallT, chH, chD), chamberWallMat);
+          cLeft.position.set(-chW * 0.5, chY, 0);
+          const cRight = new THREE.Mesh(new THREE.BoxGeometry(wallT, chH, chD), chamberWallMat);
+          cRight.position.set(chW * 0.5, chY, 0);
+          const cBot = new THREE.Mesh(new THREE.BoxGeometry(chW, wallT, chD), chamberWallMat);
+          cBot.position.set(0, chY - chH * 0.5, 0);
+          const rimMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
+          const cRim = new THREE.Mesh(new THREE.BoxGeometry(chW + 0.004, 0.006, chD + 0.004), rimMat);
+          cRim.position.set(0, chY + chH * 0.5 + 0.002, 0);
+          anchor.add(cFront); anchor.add(cBack); anchor.add(cLeft); anchor.add(cRight); anchor.add(cBot); anchor.add(cRim);
           vrBodyRig.add(anchor);
           vrMagSlotAnchors.push(anchor);
+          vrMagChamberRims.push(cRim);
 
           const g = new THREE.Group();
           const magH = 0.145;
@@ -10296,6 +10315,7 @@
           const tip = new THREE.Mesh(new THREE.BoxGeometry(magW - 0.006, 0.016, 0.020), brassTipMat);
           tip.position.y = magH * 0.5 + 0.006;
           g.add(mag); g.add(stripe); g.add(tip);
+          g.userData.tip = tip;
           anchor.add(g);
           return g;
         });
@@ -10327,9 +10347,80 @@
         const hmBody = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.145, 0.026), magMeshMat);
         const hmTip = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.016, 0.020), brassTipMat);
         hmTip.position.y = 0.078;
-        vrHeldMagMesh.add(hmBody); vrHeldMagMesh.add(hmTip);
+        // 拔下来的弹匣两侧自带余弹数显视窗（一眼看清剩余子弹数量！）
+        const magHudCanvas = document.createElement('canvas');
+        magHudCanvas.width = 160; magHudCanvas.height = 96;
+        const magHudCtx = magHudCanvas.getContext('2d');
+        const magHudTex = new THREE.CanvasTexture(magHudCanvas);
+        const magHudMat = new THREE.MeshBasicMaterial({ map: magHudTex, transparent: true });
+        const magHudFront = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.032), magHudMat);
+        magHudFront.position.set(0, 0.01, 0.015);
+        const magHudBack = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.032), magHudMat);
+        magHudBack.position.set(0, 0.01, -0.015);
+        magHudBack.rotation.y = Math.PI;
+        vrHeldMagMesh.add(hmBody); vrHeldMagMesh.add(hmTip); vrHeldMagMesh.add(magHudFront); vrHeldMagMesh.add(magHudBack);
         vrHeldMagMesh.position.set(0, 0.02, -0.04);
         vrHeldMagMesh.visible = false;
+        let lastMagHudKey = '';
+        const updateHeldMagAmmoDisplay = (magObj) => {
+          if (!magObj) return;
+          const cur = Math.max(0, Math.floor(magObj.ammo || 0));
+          const cap = Math.max(1, Math.floor(magObj.maxCap || 30));
+          hmTip.visible = cur > 0;
+          const k = cur + '/' + cap;
+          if (k === lastMagHudKey) return;
+          lastMagHudKey = k;
+          const ctx = magHudCtx;
+          ctx.clearRect(0, 0, 160, 96);
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+          ctx.fillRect(0, 0, 160, 96);
+          const pct = cur / cap;
+          const col = cur === 0 ? '#ef4444' : (pct <= 0.35 ? '#f59e0b' : '#22c55e');
+          ctx.strokeStyle = col; ctx.lineWidth = 5;
+          ctx.strokeRect(3, 3, 154, 90);
+          ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(cur === 0 ? '空弹匣' : '剩余子弹', 80, 26);
+          ctx.fillStyle = col; ctx.font = 'bold 34px sans-serif';
+          ctx.fillText(`${cur}/${cap}`, 80, 64);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(14, 74, 132, 12);
+          ctx.fillStyle = col; ctx.fillRect(14, 74, Math.round(132 * pct), 12);
+          ctx.textAlign = 'left';
+          magHudTex.needsUpdate = true;
+        };
+
+        // 真实 3D VR 黄铜抛壳系统（开火抛空壳 + 拉栓清膛抛实弹！）
+        const vrShells3D = [];
+        const vrShellGeo = new THREE.CylinderGeometry(0.0045, 0.0048, 0.024, 6);
+        const vrShellBrassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.88, roughness: 0.22 });
+        const vrShellLiveMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.9, roughness: 0.18, emissive: 0x78350f, emissiveIntensity: 0.25 });
+        eng.spawnVrShellCasing = (isLiveRound = false) => {
+          try {
+            const m = new THREE.Mesh(vrShellGeo, isLiveRound ? vrShellLiveMat : vrShellBrassMat);
+            const qW = new THREE.Quaternion();
+            const originW = new THREE.Vector3();
+            if (fpGunRoot) {
+              fpGunRoot.getWorldQuaternion(qW);
+              fpGunRoot.getWorldPosition(originW);
+            } else {
+              vrRightMount.getWorldQuaternion(qW);
+              vrRightMount.getWorldPosition(originW);
+            }
+            const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(qW).normalize();
+            const upV = new THREE.Vector3(0, 1, 0).applyQuaternion(qW).normalize();
+            const fwdV = new THREE.Vector3(0, 0, -1).applyQuaternion(qW).normalize();
+            m.position.copy(originW).addScaledVector(rightV, 0.035).addScaledVector(upV, 0.065).addScaledVector(fwdV, 0.08);
+            m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+            dynGroup.add(m);
+            const spdR = (isLiveRound ? 1.35 : 1.85) + Math.random() * 0.65;
+            const spdU = (isLiveRound ? 0.95 : 1.25) + Math.random() * 0.45;
+            const vel = rightV.multiplyScalar(spdR).addScaledVector(upV, spdU).addScaledVector(fwdV, (Math.random() - 0.5) * 0.4);
+            vrShells3D.push({ mesh: m, vel, rotV: new THREE.Vector3(14 + Math.random() * 10, 11 + Math.random() * 9, 13 + Math.random() * 8), life: 2.4 });
+            if (vrShells3D.length > 36) {
+              const old = vrShells3D.shift();
+              dynGroup.remove(old.mesh);
+            }
+          } catch (shErr) {}
+        };
 
         const vrHeldNadeLeft = buildGrenadeMesh3D(1.0);
         vrHeldNadeLeft.position.set(0, 0.01, -0.04); vrHeldNadeLeft.visible = false;
@@ -10539,7 +10630,25 @@
             vrHmdPrev.valid = false;
           }
 
-          // 0. 同步现实走位防穿墙碰撞 & 刷新 vrRig 矩阵
+          // 0. 同步现实走位防穿墙碰撞 & 刷新 vrRig 矩阵 + 冷却计时 & 3D 抛壳物理
+          if (vrInput.magWellSnapCd > 0) vrInput.magWellSnapCd = Math.max(0, vrInput.magWellSnapCd - dt);
+          if (vrInput.magPouchSnapCd > 0) vrInput.magPouchSnapCd = Math.max(0, vrInput.magPouchSnapCd - dt);
+          for (let si = vrShells3D.length - 1; si >= 0; si--) {
+            const sh = vrShells3D[si];
+            sh.life -= dt;
+            if (sh.life <= 0) { dynGroup.remove(sh.mesh); vrShells3D.splice(si, 1); continue; }
+            sh.vel.y -= 9.8 * dt;
+            sh.mesh.position.addScaledVector(sh.vel, dt);
+            if (sh.mesh.position.y < 0.015) {
+              sh.mesh.position.y = 0.015;
+              sh.vel.y = Math.abs(sh.vel.y) * 0.35;
+              sh.vel.x *= 0.65; sh.vel.z *= 0.65;
+              sh.rotV.multiplyScalar(0.5);
+            }
+            sh.mesh.rotation.x += sh.rotV.x * dt;
+            sh.mesh.rotation.y += sh.rotV.y * dt;
+            sh.mesh.rotation.z += sh.rotV.z * dt;
+          }
           try { syncVrRigWithRoomScaleCollision(true); } catch (colErr) {}
 
           // 1. 计算头显真实朝向（独立 try/catch，绝不阻塞摇杆移动）
@@ -10589,7 +10698,14 @@
               }
             });
             vrMagPouchMeshes.forEach((pm, sIdx) => {
-              pm.visible = rigMagsList.some(m => m.pouchIdx === sIdx);
+              const slotMag = rigMagsList.find(m => m.pouchIdx === sIdx);
+              pm.visible = !!slotMag;
+              if (pm.userData && pm.userData.tip && slotMag) pm.userData.tip.visible = (slotMag.ammo || 0) > 0;
+              if (vrMagChamberRims[sIdx]) {
+                // 空舱显示亮青色吸附指示框，已装弹匣时调暗
+                vrMagChamberRims[sIdx].material.color.set(slotMag ? 0x334155 : 0x38bdf8);
+                vrMagChamberRims[sIdx].material.opacity = slotMag ? 0.28 : 0.72;
+              }
             });
 
             vrRig.updateMatrixWorld(true);
@@ -10622,12 +10738,22 @@
             const magSlotLocals = vrMagSlotAnchors.map(a => toRigLocal(a));
             vrInput._magSlotLocals = magSlotLocals;
 
-            // 计算右手枪弹匣井真实 3D 位置（位于枪身下方），左手拿弹匣靠近即磁吸卡入！
-            const magWellLocal = rLocal.clone().add(new THREE.Vector3(0, -0.05, -0.06));
+            // 计算枪上 3D 弹匣碰撞箱 & 枪机拉栓的真实位置（1:1 跟随枪模！）
+            let gunMagLocal = rLocal.clone().add(new THREE.Vector3(0, -0.05, -0.10));
+            let gunBoltLocal = rLocal.clone().add(new THREE.Vector3(0, 0.08, -0.05));
+            if (fpGunMesh && fpGunMesh.userData) {
+              if (fpGunMesh.userData.magMesh) gunMagLocal = toRigLocal(fpGunMesh.userData.magMesh);
+              if (fpGunMesh.userData.boltMesh) gunBoltLocal = toRigLocal(fpGunMesh.userData.boltMesh);
+            }
+            vrInput._gunMagLocal = gunMagLocal;
+            vrInput._gunBoltLocal = gunBoltLocal;
+
             if (vrInput.heldMag && state === 'playing') {
               vrHeldMagMesh.visible = true;
+              updateHeldMagAmmoDisplay(vrInput.heldMag);
               const aw = getActiveWeapon();
-              if (vrInput.holdingGun && aw && !aw.insertedMag && (lLocal.distanceTo(magWellLocal) < 0.34 || lLocal.distanceTo(rLocal) < 0.34)) {
+              // A) 靠近枪械弹匣井且冷却结束 -> 自动磁吸装入枪中！
+              if (vrInput.magWellSnapCd <= 0 && vrInput.holdingGun && aw && !aw.insertedMag && (lLocal.distanceTo(gunMagLocal) < 0.26 || lLocal.distanceTo(rLocal) < 0.26)) {
                 aw.insertedMag = vrInput.heldMag;
                 vrInput.heldMag = null;
                 vrHeldMagMesh.visible = false;
@@ -10635,8 +10761,29 @@
                 SFX.reloadClick(false);
                 eng.pulseVrHaptic('left', 0.72, 60);
                 eng.pulseVrHaptic('right', 0.72, 60);
-                showToast(aw.chambered ? `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）！` : `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），左手贴枪按【左抓握键】拉栓上膛！`);
+                showToast(aw.chambered ? `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）！` : `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），左手靠近枪机按【左抓握键】拉栓上膛！`);
                 updateHUD();
+              } else if (vrInput.magPouchSnapCd <= 0) {
+                // B) 只要手持弹匣靠近胸前任意空弹夹容纳舱，立刻自动吸附收纳！（不管满弹还是空弹）
+                let snapSlot = -1, snapDist = 0.22;
+                for (let si = 0; si < 4; si++) {
+                  const occ = (player.rigMags || []).some(m => m.pouchIdx === si);
+                  if (!occ && magSlotLocals[si]) {
+                    const dd = lLocal.distanceTo(magSlotLocals[si]);
+                    if (dd < snapDist) { snapDist = dd; snapSlot = si; }
+                  }
+                }
+                if (snapSlot >= 0) {
+                  vrInput.heldMag.pouchIdx = snapSlot;
+                  player.rigMags.push(vrInput.heldMag);
+                  const savedAmmo = vrInput.heldMag.ammo, savedCap = vrInput.heldMag.maxCap;
+                  vrInput.heldMag = null;
+                  vrHeldMagMesh.visible = false;
+                  vrInput.magPouchSnapCd = 0.45;
+                  SFX.reloadClick(false);
+                  eng.pulseVrHaptic('left', 0.55, 45);
+                  showToast(`🧲 弹匣（${savedAmmo}/${savedCap}）已自动吸附进 ${snapSlot + 1} 号弹夹容纳舱！`);
+                }
               }
             } else {
               vrHeldMagMesh.visible = false;
@@ -10791,8 +10938,14 @@
                     else if (activeLootBox.items.length === 0 && typeof closeLootModal === 'function') closeLootModal();
                   } else if (state === 'playing') {
                     const aw = getActiveWeapon();
-                    const nearGun = vrInput.holdingGun && (lLocal.distanceTo(rLocal) < 0.34);
-                    // 计算离左手最近的胸挂有弹匣槽位 vs 右腰手雷槽位（严格就近优先，绝不误抓手雷！）
+                    const gMagL = vrInput._gunMagLocal || rLocal;
+                    const gBoltL = vrInput._gunBoltLocal || rLocal;
+                    const dGunMag = vrInput.holdingGun ? lLocal.distanceTo(gMagL) : 99;
+                    const dGunBolt = vrInput.holdingGun ? lLocal.distanceTo(gBoltL) : 99;
+                    const dGunGrip = vrInput.holdingGun ? lLocal.distanceTo(rLocal) : 99;
+                    const nearGunMag = vrInput.holdingGun && (dGunMag < 0.26 || dGunGrip < 0.28);
+                    const nearGunBolt = vrInput.holdingGun && (dGunBolt < 0.28 || dGunGrip < 0.30);
+                    // 计算离左手最近的胸挂有弹匣容纳舱 vs 右腰手雷槽位（严格就近优先，绝不误抓手雷！）
                     const slotsLoc = vrInput._magSlotLocals || [];
                     let nearMagSlot = -1, nearMagDist = 0.24;
                     for (let si = 0; si < 4; si++) {
@@ -10803,29 +10956,60 @@
                     }
                     const nadeDist = (totalNades > 0 && !vrInput.heldGrenade) ? lLocal.distanceTo(nadeL) : 99;
 
-                    // ① 左手靠近右手枪 + 枪里有【带子弹的未上膛弹匣】-> 拉栓上膛！
-                    if (nearGun && aw && aw.insertedMag && aw.insertedMag.ammo > 0 && !aw.chambered) {
+                    // ① 枪里有【空弹匣】且左手抓到枪上弹匣碰撞箱 -> 100% 干净拔出（加 0.65s 防误吸回冷却！）
+                    if (nearGunMag && aw && aw.insertedMag && aw.insertedMag.ammo <= 0) {
+                      vrInput.heldMag = aw.insertedMag;
+                      aw.insertedMag = null;
+                      vrInput.magWellSnapCd = 0.65;
+                      updateHeldMagAmmoDisplay(vrInput.heldMag);
+                      syncActiveWeaponMag();
+                      eng.pulseVrHaptic('left', 0.50, 40);
+                      showToast(`📤 已拔出空弹匣（0/${vrInput.heldMag.maxCap}）· 靠近容纳舱自动吸附 / 松手丢弃`);
+                      updateHUD();
+                    } else if (nearGunBolt && aw && aw.insertedMag && aw.insertedMag.ammo > 0 && !aw.chambered && dGunBolt <= dGunMag + 0.04) {
+                      // ② 枪里有带弹未上膛弹匣 + 左手贴近枪机 -> 拉栓上膛！
                       aw.chambered = true;
                       playTone(980, 0.06, 'sawtooth', 0.14, 620);
                       setTimeout(() => playTone(1260, 0.055, 'triangle', 0.16, 860), 140);
                       eng.pulseVrHaptic('left', 0.75, 65);
                       eng.pulseVrHaptic('right', 0.60, 50);
                       showToast('⚡ 拉栓上膛完成！可以开火！');
-                    } else if (nearGun && aw && aw.insertedMag) {
-                      // ② 左手靠近右手枪 + 空弹匣或已上膛弹匣 -> 干净拔出弹匣！
+                    } else if (nearGunMag && aw && aw.insertedMag && dGunMag <= dGunBolt + 0.05) {
+                      // ③ 枪里有余弹弹匣 + 左手抓到枪上弹匣碰撞箱 -> 拔出查看余弹/更换！
                       vrInput.heldMag = aw.insertedMag;
                       aw.insertedMag = null;
+                      vrInput.magWellSnapCd = 0.65;
+                      updateHeldMagAmmoDisplay(vrInput.heldMag);
                       syncActiveWeaponMag();
-                      eng.pulseVrHaptic('left', 0.45, 35);
-                      showToast(`📤 已拔出弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴胸空槽回收 / 离胸丢弃`);
+                      eng.pulseVrHaptic('left', 0.48, 38);
+                      showToast(`📤 已拔出弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 靠近容纳舱自动吸附 / 松手丢弃`);
                       updateHUD();
+                    } else if (nearGunBolt && aw && aw.chambered && dGunBolt < 0.24) {
+                      // ④ 枪膛已有实弹 + 左手拉动枪机 -> 真实拉栓退弹抛壳！
+                      if (eng.spawnVrShellCasing) eng.spawnVrShellCasing(true);
+                      playTone(980, 0.06, 'sawtooth', 0.14, 620);
+                      setTimeout(() => { playTone(1320, 0.055, 'triangle', 0.16, 880); SFX.shellClink(); }, 120);
+                      eng.pulseVrHaptic('left', 0.70, 55);
+                      eng.pulseVrHaptic('right', 0.55, 45);
+                      if (aw.insertedMag && aw.insertedMag.ammo > 0) {
+                        aw.insertedMag.ammo = Math.max(0, aw.insertedMag.ammo - 1);
+                        aw.chambered = aw.insertedMag.ammo > 0;
+                        syncActiveWeaponMag();
+                        updateHUD();
+                        showToast('🔫 拉栓抛出一发实弹并推入下一发！');
+                      } else {
+                        aw.chambered = false;
+                        showToast('🔫 已拉栓清膛并抛出膛内弹壳！');
+                      }
                     } else if (nearMagSlot >= 0 && nearMagDist <= nadeDist) {
-                      // ③ 精确抓起胸前对应槽位的实体弹匣（该槽立刻变空，不自动补货！）
+                      // ⑤ 精确抓起胸前对应容纳舱的实体弹匣（该舱立刻变空，0.55s 防误吸回）
                       const mIdx = (player.rigMags || []).findIndex(m => m.pouchIdx === nearMagSlot);
                       if (mIdx >= 0) {
                         vrInput.heldMag = player.rigMags.splice(mIdx, 1)[0];
+                        vrInput.magPouchSnapCd = 0.55;
+                        updateHeldMagAmmoDisplay(vrInput.heldMag);
                         eng.pulseVrHaptic('left', 0.45, 35);
-                        showToast(`🧲 已从 ${nearMagSlot + 1} 号槽抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴枪自动磁吸装弹`);
+                        showToast(`🧲 已从 ${nearMagSlot + 1} 号舱抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴枪自动磁吸装弹`);
                       }
                     } else if (nadeDist < 0.24 && tryGrabGrenade('left', lLocal)) {
                       // ④ 摸右腰手雷位抓手雷
@@ -12245,18 +12429,23 @@
               }
             }
             if (isVrNow) {
-              // VR 右手持枪：紧贴右手柄握把，仅保留真实后坐力回弹与枪械检视动画
+              // VR 右手持枪：紧贴右手柄握把，激光与子弹射线 100% 绑定枪管/瞄具真实中轴线！
               fpGunRoot.position.set(0, 0.015, -0.02 + recoil * 0.045);
               fpGunRoot.rotation.set(recoil * 0.16, 0, 0);
+              if (vrLaserBeam.parent !== fpGunRoot) {
+                fpGunRoot.add(vrLaserBeam);
+                vrLaserBeam.position.set(0, 0.065, -0.22);
+              }
               scene.updateMatrixWorld(true);
               const qW = new THREE.Quaternion();
-              vrRightMount.getWorldQuaternion(qW);
-              vrRightMount.getWorldPosition(eng.vrAimOrigin);
+              fpGunRoot.getWorldQuaternion(qW);
+              const upGun = new THREE.Vector3(0, 1, 0).applyQuaternion(qW).normalize();
+              fpGunRoot.getWorldPosition(eng.vrAimOrigin);
               eng.vrAimDir.set(0, 0, -1).applyQuaternion(qW).normalize();
-              eng.vrAimOrigin.addScaledVector(eng.vrAimDir, 0.24);
-              // 计算 VR 激光束落点
-              let hitD = 22.0;
-              for (let sd = 0.25; sd <= 22.0; sd += 0.12) {
+              eng.vrAimOrigin.addScaledVector(upGun, 0.065).addScaledVector(eng.vrAimDir, 0.22);
+              // 计算 VR 激光束落点（与子弹命中射线完全同源共线！）
+              let hitD = 28.0;
+              for (let sd = 0.15; sd <= 28.0; sd += 0.10) {
                 const lx = eng.vrAimOrigin.x + eng.vrAimDir.x * sd;
                 const ly = eng.vrAimOrigin.y + eng.vrAimDir.y * sd;
                 const lz = eng.vrAimOrigin.z + eng.vrAimDir.z * sd;
@@ -12265,7 +12454,7 @@
               vrLaserBeam.visible = vrInput.holdingGun;
               vrLaserBeam.scale.set(1, 1, hitD);
               vrLaserDot.visible = vrInput.holdingGun;
-              vrLaserDot.position.copy(eng.vrAimOrigin).addScaledVector(eng.vrAimDir, hitD - 0.04);
+              vrLaserDot.position.copy(eng.vrAimOrigin).addScaledVector(eng.vrAimDir, hitD - 0.03);
             } else {
               fpGunRoot.position.set(gx, gy, gz);
               fpGunRoot.rotation.set(rx, ry, rz);
