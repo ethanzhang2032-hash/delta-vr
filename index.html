@@ -181,9 +181,10 @@
   /* ---------- 格子容器、拖拽目标与局内背包 UI ---------- */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(5, 8, 13, 0.78);
-    display: none; justify-content: center; align-items: center; z-index: 26;
+    display: none; justify-content: center; align-items: center; z-index: 90;
     backdrop-filter: blur(5px);
   }
+  .modal-bg.show { display: flex !important; }
   .modal-card {
     background: #11161f; border: 1px solid #334155; border-radius: 12px;
     padding: 15px 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.85); max-width: 96vw; max-height: 92vh; overflow-y: auto;
@@ -770,6 +771,13 @@
       </div>
 
       <div class="scroll-area tab-pane" id="pane-supply" style="display:none;">
+        <div style="background:linear-gradient(135deg,rgba(161,98,7,0.38),rgba(15,23,42,0.92));border:1.5px solid #facc15;border-radius:8px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-size:13.5px;font-weight:800;color:#fde047;">🧲 独立弹匣商店（VR / 桌面通用）</div>
+            <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">在这里为主武器、副武器、手枪分别购买备用独立弹匣！弹匣容量随改枪台弹匣配件锁定，局内可物理抽插换弹与逐发压弹。</div>
+          </div>
+          <button class="btn btn-warn" id="btn-supply-mag-shop" style="white-space:nowrap;flex-shrink:0;font-weight:800;padding:8px 14px;">🧲 购买/配置弹匣</button>
+        </div>
         <div class="shop-section"><h3>1–6 级弹药（6级红弹仅限 AWM / M82 / M14 / M250 / M7 / RM277 / M4A1 / AS-Val 使用；AWM/M82 必须配 6 级红弹）</h3><div class="shop-grid" id="shop-ammo"></div></div>
         <div class="shop-section"><h3>房卡（刷开零号大坝高价值刷卡门，存入胸挂）</h3><div class="shop-grid" id="shop-cards"></div></div>
         <div class="shop-section"><h3>医疗补给（存入胸挂，局内按 T / V 快捷使用）</h3><div class="shop-grid" id="shop-meds"></div></div>
@@ -840,6 +848,7 @@
       <span id="career-stats" style="color:#64748b;">撤离：0 / 0</span>
       <button class="btn btn-primary deploy-btn" id="btn-range" style="padding:9px 16px;">🎯 进入靶场试枪</button>
       <button class="btn btn-success deploy-btn" id="btn-deploy">进入【普通】零号大坝</button>
+      <button class="btn btn-primary deploy-btn" id="btn-vr-range" style="padding:9px 14px;background:linear-gradient(135deg,#0d9488,#0284c7);border-color:#2dd4bf;box-shadow:0 0 12px rgba(45,212,191,0.4);">🥽 Quest 3 VR靶场</button>
       <button class="btn btn-primary deploy-btn" id="btn-vr-deploy" style="padding:9px 16px;background:linear-gradient(135deg,#0284c7,#7c3aed);border-color:#38bdf8;box-shadow:0 0 14px rgba(56,189,248,0.45);">🥽 Quest 3 真VR部署</button>
       <button class="btn btn-warn deploy-btn" id="btn-coop-deploy" style="padding:9px 16px;">👥 双人一起进入游戏</button>
     </div>
@@ -1192,6 +1201,28 @@
 <button id="btn-ingame-vr" class="btn btn-primary" style="display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1200;padding:8px 18px;font-size:13px;font-weight:900;background:linear-gradient(135deg,#0284c7,#7c3aed);border:2px solid #38bdf8;box-shadow:0 0 16px rgba(56,189,248,0.55);pointer-events:auto;">🥽 进入 Meta Quest 3 VR 视角</button>
 
 
+<!-- 存档导出 / 导入双模式弹窗（支持 .json 文件 + 存档码复制粘贴，兼容 Meta Quest 3） -->
+<div class="modal-bg" id="save-transfer-modal">
+  <div class="modal-card" style="width:560px;max-width:94vw;">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="save-modal-title" style="color:#38bdf8;">💾 导出 / 导入游戏进度</div>
+        <div class="modal-hint">支持下载/选择 .json 文件，也支持在 Quest 3 头显内直接复制或粘贴存档码！</div>
+      </div>
+      <button class="btn btn-secondary" id="btn-close-save-modal">关闭</button>
+    </div>
+    <div style="display:grid;gap:10px;margin-top:8px;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-primary" id="btn-save-download-file">⬇️ 下载 .json 存档文件</button>
+        <button class="btn btn-success" id="btn-save-copy-text">📋 一键复制存档码</button>
+        <label for="import-file-input" class="btn btn-warn" style="cursor:pointer;display:inline-flex;align-items:center;">📁 选择 .json 文件导入</label>
+        <button class="btn btn-primary" id="btn-save-import-text" style="background:linear-gradient(135deg,#0284c7,#16a34a);border-color:#4ade80;">✅ 导入下方粘贴的存档码</button>
+      </div>
+      <textarea id="save-transfer-textarea" rows="8" placeholder="点击「导出存档」会在这里生成完整存档码；如需导入，可把之前复制的存档码粘贴到这里，然后点「导入下方粘贴的存档码」..." style="width:100%;background:#0a0f17;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:11px;resize:vertical;"></textarea>
+    </div>
+  </div>
+</div>
+
 <!-- 特勤处：独立弹匣购买与三枪弹匣槽配置弹窗 -->
 <div class="modal-bg" id="mag-shop-modal">
   <div class="modal-card" style="width:560px;max-width:94vw;">
@@ -1285,7 +1316,7 @@
   }
   const vrInput = {
     moveX: 0, moveY: 0,
-    sprint: false, ads: false, fire: false,
+    sprint: false, ads: false, fire: false, semiLock: false,
     snapLocked: false,
     heldMag: null,
     heldGrenade: null,
@@ -1377,8 +1408,8 @@
     let htmlStr = '';
     for (let i = 0; i < 3; i++) {
       const gw = weps[i];
-      const base = gw ? WEAPONS.find(x => x.id === gw.weaponId) : null;
-      const cap = gw && base ? calcGunStats(gw).mag : 0;
+      const base = gw ? WEAPON_CATALOG.find(x => x.id === gw.weaponId) : null;
+      const cap = gw && base ? (buildInGameGun(gw, i + 1, 0).mag || base.mag || 30) : 0;
       const price = i === 2 ? 1200 : (cap >= 50 ? 3200 : 1800);
       htmlStr += `<div style="background:#141c28;border:1px solid #283548;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div>
@@ -1399,8 +1430,8 @@
     const counts = getMagBuyConfig();
     if (delta > 0) {
       if (counts[slotIdx] >= 6) { showToast('单个槽位最多携带 6 个独立弹匣'); return; }
-      if (profile.money < price) { showToast('哈夫币不足，无法购买弹匣'); return; }
-      profile.money -= price;
+      if (profile.coins < price) { showToast('哈夫币不足，无法购买弹匣'); return; }
+      profile.coins -= price;
       counts[slotIdx]++;
       SFX.buy();
     } else if (delta < 0 && counts[slotIdx] > 1) {
@@ -4338,7 +4369,7 @@
     const w0 = raidWeapons[0];
     return {
       operatorId: profile.operatorId || 'fengyi',
-      x: isRange ? 15.0 : 2.5, y: isRange ? 25.5 : 26.5, z: 0, vz: 0, stance: 'stand', stanceZ: 0, slideTimer: 0, slideCd: 0, slideVx: 0, slideVy: 0, lean: 0, angle: isRange ? -Math.PI / 2 : -0.65, pitch: 0,
+      x: isRange ? 15.0 : 3.5, y: isRange ? 25.5 : 26.5, z: 0, vz: 0, stance: 'stand', stanceZ: 0, slideTimer: 0, slideCd: 0, slideVx: 0, slideVy: 0, lean: 0, angle: isRange ? -Math.PI / 2 : -0.65, pitch: 0,
       hp: 100, maxHp: 100,
       armorId: ld.armorId, armorTier: armorInfo ? armorInfo.tier : 0,
       armorName: isRange ? '靶场测试甲' : (ld.armorHp > 0 && armorInfo ? armorInfo.name : '无护甲'),
@@ -4874,9 +4905,11 @@
 
         const ammoLvl = parseInt(((activeAmmo.tier && activeAmmo.tier.id) || 'm3').replace(/\D/g, ''), 10) || 3;
         const canPenWood = ammoLvl >= 4;
-        if (zone && hasLOS(cam.x, cam.y, e.x, e.y, true, canPenWood)) {
+        const losX = isVrRay ? threeEngine.vrAimOrigin.x : cam.x;
+        const losY = isVrRay ? threeEngine.vrAimOrigin.z : cam.y;
+        if (zone && hasLOS(losX, losY, e.x, e.y, true, canPenWood)) {
           bestDist = d; best = e; bestZone = zone;
-          best._throughWood = canPenWood && !hasLOS(cam.x, cam.y, e.x, e.y, true, false);
+          best._throughWood = canPenWood && !hasLOS(losX, losY, e.x, e.y, true, false);
         }
       }
 
@@ -4941,14 +4974,21 @@
           spawnEnemyLootBox(best); enemies = enemies.filter(x => x !== best);
         }
       } else if (use3DProj && threeEngine.spawnBulletHole) {
-        threeEngine.spawnBulletHole(aimX, aimY, W, H);
+        if (threeEngine.vrActive && threeEngine.spawnBulletHoleRay) {
+          threeEngine.spawnBulletHoleRay(threeEngine.vrAimOrigin, threeEngine.vrAimDir);
+        } else {
+          threeEngine.spawnBulletHole(aimX, aimY, W, H);
+        }
       }
     }
     // 命中判定完成后再施加真实双轴后坐力（右手骨折后坐力控制 -13%，左手骨折 -8%）
+    const isVrNow = !!(typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive);
     const armRecoilMult = 1 + (player.limbs && player.limbs.rightArm.blacked ? 0.13 : 0) + (player.limbs && player.limbs.leftArm.blacked ? 0.08 : 0);
-    player.pitch = Math.min(0.62, player.pitch + baseV * vMult * adsStab * armRecoilMult);
     const hIrreg = ((Math.random() - 0.5) * 2) + ((Math.random() - 0.5) * 1.1);
-    player.angle += baseH * hMult * adsStab * armRecoilMult * hIrreg;
+    if (!isVrNow) {
+      player.pitch = Math.min(0.62, player.pitch + baseV * vMult * adsStab * armRecoilMult);
+      player.angle += baseH * hMult * adsStab * armRecoilMult * hIrreg;
+    }
     gunKickY = Math.max(-44, gunKickY - (w.auto ? 11 : 20) * vMult);
     gunKickX = Math.max(-38, Math.min(38, gunKickX + hIrreg * (w.auto ? 10 : 15) * hMult));
     recoil = (w.auto ? 0.85 : 1.6) * vMult;
@@ -4966,7 +5006,7 @@
     if (w.cat === '狙击步枪' || w.id === 'awm' || w.id === 'm82') SFX.sniper(silenced);
     else if (w.cat === '霰弹枪') SFX.shotgun();
     else SFX.shoot(silenced);
-    if (!w.auto) mouseLeft = false;
+    if (!w.auto) { mouseLeft = false; vrInput.fire = false; if (isVrNow) vrInput.semiLock = true; }
     if (anyHit) {
       hitmarker = 0.18; hitmarkerHead = anyHead || isSpecialOneShot;
       if (isSpecialOneShot) { SFX.headshot(); showHitPopup(`☠️ 6级特种弹一枪死 (${anyHead ? '爆头' : '命中胸口'}) -${lastDealt}`, true); }
@@ -4978,7 +5018,7 @@
     }
     const alertR = silenced ? Math.min(3.5, player.muzzle.alertRange) : player.muzzle.alertRange;
     for (const e of enemies) if (Math.hypot(e.x - player.x, e.y - player.y) < alertR) e.alertTimer = Math.max(e.alertTimer, 6);
-    if (player.ammo === 0 && player[activeAmmo.reserveKey] > 0) startReload();
+    if (!isVrNow && player.ammo === 0 && player[activeAmmo.reserveKey] > 0) startReload();
   }
 
   // ---------- 干员主动技能：露娜侦察箭 / 锋衣无药自疗 ----------
@@ -6537,7 +6577,8 @@
     if (state === 'playing' || state === 'loot' || state === 'bag' || state === 'morse') {
       tickExtractCountdown(dt);
     }
-    if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive && threeEngine.pollVrControllers && state !== 'playing') threeEngine.pollVrControllers(dt);
+    const _isVrLoop = !!(typeof threeEngine !== 'undefined' && threeEngine && (threeEngine.vrActive || (threeEngine.renderer && threeEngine.renderer.xr && threeEngine.renderer.xr.isPresenting)));
+    if (_isVrLoop && threeEngine.pollVrControllers && state !== 'playing') threeEngine.pollVrControllers(dt);
     if (state === 'loot' && activeLootBox) {
       const next = activeLootBox.items.find(i => !i.unlocked);
       if (next) {
@@ -6610,7 +6651,7 @@
         if (chest && !chest.blacked && chest.hp > 5) { chest.hp = Math.max(5, chest.hp - 1.2 * dt); syncPlayerHpFromLimbs(); updateBodySilhouetteHUD(); }
       }
     }
-    if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive && threeEngine.pollVrControllers) threeEngine.pollVrControllers(dt);
+    if (_isVrLoop && threeEngine.pollVrControllers) threeEngine.pollVrControllers(dt);
     const isAdsHeld = (mouseRight || vrInput.ads) && !player.grenadeMode;
     if (player.inspectTimer > 0) {
       if (mouseLeft || isAdsHeld || player.reloading || player.grenadeMode) player.inspectTimer = 0;
@@ -6729,7 +6770,7 @@
       mx += fx * touchMoveY + rx * touchMoveX;
       my += fy * touchMoveY + ry * touchMoveX;
     }
-    if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive && (Math.abs(vrInput.moveX) > 0.05 || Math.abs(vrInput.moveY) > 0.05)) {
+    if (_isVrLoop && (Math.abs(vrInput.moveX) > 0.03 || Math.abs(vrInput.moveY) > 0.03)) {
       mx += vrInput.moveX;
       my += vrInput.moveY;
     }
@@ -8476,36 +8517,91 @@
   window.addEventListener('contextmenu', e => e.preventDefault());
 
   document.getElementById('btn-save-now').onclick = () => { saveProfile(); showToast('✅ 存档已立即保存到浏览器本地！'); };
-  document.getElementById('btn-export-save').onclick = () => {
+  const saveModal = document.getElementById('save-transfer-modal');
+  const saveModalTitle = document.getElementById('save-modal-title');
+  const saveTextArea = document.getElementById('save-transfer-textarea');
+  const closeSaveModal = () => { if (saveModal) { saveModal.classList.remove('show'); saveModal.style.display = 'none'; } };
+  const buildExportJson = () => {
     saveProfile();
     saveTexturesToLocalStorage();
-    const exportPkg = { ...profile, customTextures: CUSTOM_TEX_URLS };
-    const blob = new Blob([JSON.stringify(exportPkg, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = '三角洲行动3D_永久存档含贴图.json';
-    a.click(); URL.revokeObjectURL(url);
-    showToast(`💾 已导出存档（含 ${Object.keys(CUSTOM_TEX_URLS).length} 张自定义贴图），换新版本导入即可全部恢复！`);
+    return JSON.stringify({ ...profile, customTextures: CUSTOM_TEX_URLS }, null, 2);
   };
-  document.getElementById('btn-import-save').onclick = () => document.getElementById('import-file-input').click();
+  const triggerSaveDownload = (jsonStr) => {
+    try {
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = '三角洲行动3D_永久存档含贴图.json';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch (e) {} }, 2500);
+      return true;
+    } catch (e) { return false; }
+  };
+  const applyImportedJson = (rawText) => {
+    try {
+      const parsed = JSON.parse((rawText || '').trim());
+      profile = mergeProfile(parsed);
+      let texRestored = 0;
+      if (parsed && parsed.customTextures && typeof parsed.customTextures === 'object') {
+        for (const [k, v] of Object.entries(parsed.customTextures)) {
+          if (typeof v === 'string' && v.startsWith('data:')) { registerCustomTexture(k, v, true); texRestored++; }
+        }
+      }
+      saveProfile(); renderLobby();
+      closeSaveModal();
+      showToast(`📂 存档导入成功！已恢复 ¥ ${profile.coins.toLocaleString()} 哈夫币、${profile.stash.length} 件物品与 ${texRestored} 张自定义贴图`);
+      return true;
+    } catch (err) {
+      showToast('❌ 存档格式无效，请检查是否是完整的 .json 存档内容');
+      return false;
+    }
+  };
+  const btnCloseSaveM = document.getElementById('btn-close-save-modal');
+  if (btnCloseSaveM) btnCloseSaveM.onclick = closeSaveModal;
+  if (saveModal) saveModal.onclick = (e) => { if (e.target === saveModal) closeSaveModal(); };
+  const btnDlSave = document.getElementById('btn-save-download-file');
+  if (btnDlSave) btnDlSave.onclick = () => {
+    const js = buildExportJson();
+    if (saveTextArea) saveTextArea.value = js;
+    triggerSaveDownload(js);
+    showToast('⬇️ 已开始下载 .json 存档文件！');
+  };
+  const btnCopySave = document.getElementById('btn-save-copy-text');
+  if (btnCopySave) btnCopySave.onclick = async () => {
+    const js = (saveTextArea && saveTextArea.value.trim()) ? saveTextArea.value : buildExportJson();
+    if (saveTextArea) { saveTextArea.value = js; saveTextArea.select(); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(js);
+      else document.execCommand('copy');
+      showToast('📋 存档码已复制到剪贴板！');
+    } catch (e) { showToast('📋 已全选存档码，请手动复制'); }
+  };
+  const btnImpTxt = document.getElementById('btn-save-import-text');
+  if (btnImpTxt) btnImpTxt.onclick = () => {
+    if (!saveTextArea || !saveTextArea.value.trim()) { showToast('⚠️ 请先粘贴存档码，或点「选择 .json 文件导入」'); return; }
+    applyImportedJson(saveTextArea.value);
+  };
+
+  document.getElementById('btn-export-save').onclick = () => {
+    const jsonStr = buildExportJson();
+    triggerSaveDownload(jsonStr);
+    if (saveModalTitle) saveModalTitle.textContent = '💾 导出游戏进度（已自动下载，也可一键复制存档码）';
+    if (saveTextArea) saveTextArea.value = jsonStr;
+    if (saveModal) { saveModal.style.display = 'flex'; saveModal.classList.add('show'); }
+    showToast(`💾 已导出存档（含 ${Object.keys(CUSTOM_TEX_URLS).length} 张自定义贴图）！`);
+  };
+  document.getElementById('btn-import-save').onclick = () => {
+    if (saveModalTitle) saveModalTitle.textContent = '📂 导入游戏进度（选 .json 文件 或 粘贴存档码）';
+    if (saveTextArea) saveTextArea.value = '';
+    if (saveModal) { saveModal.style.display = 'flex'; saveModal.classList.add('show'); }
+  };
   document.getElementById('import-file-input').onchange = (ev) => {
     const file = ev.target.files && ev.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        profile = mergeProfile(parsed);
-        let texRestored = 0;
-        if (parsed && parsed.customTextures && typeof parsed.customTextures === 'object') {
-          for (const [k, v] of Object.entries(parsed.customTextures)) {
-            if (typeof v === 'string' && v.startsWith('data:')) { registerCustomTexture(k, v, true); texRestored++; }
-          }
-        }
-        saveProfile(); renderLobby();
-        showToast(`📂 存档导入成功！已恢复 ¥ ${profile.coins.toLocaleString()} 哈夫币、${profile.stash.length} 件物品与 ${texRestored} 张自定义贴图`);
-      } catch { showToast('❌ 存档文件格式无效，请选择导出的 .json 存档文件'); }
-    };
+    reader.onload = () => applyImportedJson(reader.result);
     reader.readAsText(file);
     ev.target.value = '';
   };
@@ -10243,7 +10339,7 @@
             c.fillStyle = '#ef4444'; c.font = 'bold 20px sans-serif';
             c.fillText('🩸 流血中！按左手 X 键打药止血', 18, 176);
           } else {
-            const lootVal = [...(backpack||[]), ...(safebox||[]), ...(chestRig||[])].reduce((s, it) => s + (typeof calcItemTotalValue === 'function' ? calcItemTotalValue(it) : (it.value || 0)), 0);
+            const lootVal = [...(backpack||[]), ...(safebox||[]), ...(rigBag||[])].reduce((s, it) => s + (typeof calcItemTotalValue === 'function' ? calcItemTotalValue(it) : (it.value || 0)), 0);
             c.fillStyle = '#4ade80'; c.font = 'bold 20px sans-serif';
             c.fillText(`🎒 背包带出估值: ¥${Math.round(lootVal).toLocaleString()}  · 药品×${(player.meds||0)+(player.medkits||0)}`, 18, 176);
           }
@@ -10272,19 +10368,57 @@
           } catch (e) {}
         };
 
+        const vrHmdPrev = { valid: false, x: 0, z: 0 };
+        const syncVrRigWithRoomScaleCollision = (applyRoomWalk) => {
+          if (!player) return;
+          if (camera.parent !== vrRig) vrRig.add(camera);
+          const hx = camera.position.x || 0;
+          const hz = camera.position.z || 0;
+          const yaw = -player.angle - Math.PI / 2;
+          const cy = Math.cos(yaw), sy = Math.sin(yaw);
+          if (applyRoomWalk && vrHmdPrev.valid && state === 'playing') {
+            const dhx = hx - vrHmdPrev.x;
+            const dhz = hz - vrHmdPrev.z;
+            const stepLen = Math.hypot(dhx, dhz);
+            if (stepLen > 0.0005 && stepLen < 1.2) {
+              // 将现实中 6DoF 行走位移旋转至地图世界坐标系，逐轴做实体墙碰撞检测（绝不穿模！）
+              const dwx = dhx * cy + dhz * sy;
+              const dwz = -dhx * sy + dhz * cy;
+              if (canWalk(player.x + dwx, player.y, 0.32)) player.x += dwx;
+              if (canWalk(player.x, player.y + dwz, 0.32)) player.y += dwz;
+            }
+          }
+          vrHmdPrev.x = hx;
+          vrHmdPrev.z = hz;
+          vrHmdPrev.valid = true;
+          // 反向补偿头显在现实房间中的 XZ 偏移，确保：
+          // 1) 开局精准出生在安全出生点（绝不飞到地图外或卡墙里）
+          // 2) 右摇杆转向以真实头部为轴心原地旋转
+          // 3) 现实走撞墙时 vrRig 自动顶回，物理禁止头部/身体穿墙！
+          const ox = hx * cy + hz * sy;
+          const oz = -hx * sy + hz * cy;
+          vrRig.position.set(player.x - ox, (player.z + (player.stanceZ || 0)) * 0.85, player.y - oz);
+          vrRig.rotation.set(0, yaw, 0);
+          vrRig.updateMatrixWorld(true);
+        };
+        eng.resetVrHmdAnchor = () => { vrHmdPrev.valid = false; };
+
         eng.pollVrControllers = (dt) => {
           vrInput.moveX = 0; vrInput.moveY = 0;
           vrInput.sprint = false; vrInput.ads = false; vrInput.fire = false;
           const session = renderer.xr && renderer.xr.getSession ? renderer.xr.getSession() : null;
           if (!session) return;
+          eng.vrActive = true;
+
+          // 0. 同步现实走位防穿墙碰撞 & 刷新 vrRig 矩阵
+          try { syncVrRigWithRoomScaleCollision(true); } catch (colErr) {}
 
           // 1. 计算头显真实朝向（独立 try/catch，绝不阻塞摇杆移动）
           let headFwd = new THREE.Vector3(Math.cos(player.angle), 0, Math.sin(player.angle));
           let headRight = new THREE.Vector3(-headFwd.z, 0, headFwd.x);
           try {
-            const xrCam = renderer.xr.getCamera ? renderer.xr.getCamera(camera) : camera;
             const headQuat = new THREE.Quaternion();
-            xrCam.getWorldQuaternion(headQuat);
+            camera.getWorldQuaternion(headQuat);
             const f = new THREE.Vector3(0, 0, -1).applyQuaternion(headQuat);
             f.y = 0;
             if (f.lengthSq() > 1e-4) {
@@ -10572,7 +10706,8 @@
                 }
                 if (!rGripNow) releaseHeldGrenade('right', rWorld, vrInput.rHandVel);
               } else {
-                vrInput.fire = (state === 'playing') && rTrigNow;
+                if (!rTrigNow) vrInput.semiLock = false;
+                vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock;
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
                   if (rLocal.distanceTo(hipL) < 0.42 && player.weapons.length >= 3) {
                     switchWeaponBySlot(3);
@@ -10629,7 +10764,7 @@
           }
         };
 
-        eng.startVrSession = async () => {
+        eng.startVrSession = async (forRange = false) => {
           if (!navigator.xr) {
             showToast('⚠️ 当前浏览器不支持 WebXR。请使用 Meta Quest 3 自带浏览器通过 HTTPS 打开！');
             return false;
@@ -10638,11 +10773,13 @@
             const curSess = renderer.xr && renderer.xr.getSession ? renderer.xr.getSession() : null;
             if (curSess) { await curSess.end(); return true; }
 
-            // 先确保成功部署进战场（若因战备/子弹不足被拦截，直接提示并不进入空黑屏VR！）
+            // 先确保成功部署进战场或靶场（若因战备/子弹不足被拦截，直接提示并不进入空黑屏VR！）
             if (state === 'lobby') {
-              startRaid(true);
+              if (forRange) startRange(true);
+              else startRaid(true);
               if (state === 'lobby') return false;
             }
+            vrHmdPrev.valid = false;
 
             // 关键修复1：在 requestSession 前确保 WebGL 上下文已开启 XR 兼容模式，且显示 3D 画布！
             eng.canvas.style.display = 'block';
@@ -10958,7 +11095,8 @@
         // ========== 🔫 Three.js 真 3D 拟真第一人称枪械模型（随69款枪与配件实时构建！） ==========
         const fpGunRoot = new THREE.Group();
         camera.add(fpGunRoot);
-        scene.add(camera);
+        // ⚠️ 绝不能调用 scene.add(camera)，否则会把 camera 从 vrRig 强行拆离导致 VR 视角永远卡在地图外 (0,0,0)！
+        if (camera.parent !== vrRig) vrRig.add(camera);
         let fpGunKey = '';
         let fpGunMesh = null;
 
@@ -11578,6 +11716,7 @@
         };
 
         eng.buildMapScene = () => {
+          vrHmdPrev.valid = false;
           while (mapGroup.children.length) mapGroup.remove(mapGroup.children[0]);
           while (dynGroup.children.length) dynGroup.remove(dynGroup.children[0]);
           doorMeshes.clear(); enemyMeshes.clear(); boxMeshes.clear(); bulletHoleList.length = 0;
@@ -11636,13 +11775,14 @@
             player.y = isRangeMode ? 25.5 : 26.5;
           }
           const eyeY = 1.28 + (player.z + (player.stanceZ || 0)) * 0.85;
+          if (camera.parent !== vrRig) vrRig.add(camera);
           if (isVrNow) {
-            vrRig.position.set(player.x, (player.z + (player.stanceZ || 0)) * 0.85, player.y);
-            vrRig.rotation.set(0, -player.angle - Math.PI / 2, 0);
+            syncVrRigWithRoomScaleCollision(false);
             if (fpGunRoot && fpGunRoot.parent !== vrRightMount) {
               vrRightMount.add(fpGunRoot);
+              fpGunRoot.visible = true;
             }
-            drawVrWristHud(performance.now());
+            try { drawVrWristHud(performance.now()); } catch (hudErr) {}
           } else {
             // 桌面模式必须把 vrRig 归零，杜绝双重坐标偏移飞出靶场外！
             vrRig.position.set(0, 0, 0);
@@ -11670,7 +11810,7 @@
             fpGunKey = newKey;
           }
           if (fpGunMesh) {
-            const hideForTube = player.optic && player.optic.tube && adsLerp > 0.72;
+            const hideForTube = !isVrNow && player.optic && player.optic.tube && adsLerp > 0.72;
             fpGunMesh.visible = !hideForTube && !player.grenadeMode;
             // 当完全进入2D宽框精准瞄具时，隐藏3D镜框自身避免双层重叠遮挡，同时枪身稳稳保留在下方！
             if (fpGunMesh.userData && fpGunMesh.userData.opticGroup) {
@@ -12123,6 +12263,7 @@
     if (laserEl) { laserEl.value = vrCfg.laserColor || '#22c55e'; laserEl.onchange = () => { vrCfg.laserColor = laserEl.value; saveVrCfg(); }; }
     if (btnVrSettings && vrModal) {
       btnVrSettings.onclick = async () => {
+        vrModal.style.display = 'flex';
         vrModal.classList.add('show');
         if (statusEl) {
           if (navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
@@ -12138,13 +12279,21 @@
         }
       };
     }
-    if (btnCloseVr && vrModal) btnCloseVr.onclick = () => vrModal.classList.remove('show');
+    if (btnCloseVr && vrModal) btnCloseVr.onclick = () => { vrModal.classList.remove('show'); vrModal.style.display = 'none'; };
+    if (vrModal) vrModal.onclick = (e) => { if (e.target === vrModal) { vrModal.classList.remove('show'); vrModal.style.display = 'none'; } };
     const btnMagShop = document.getElementById('btn-mag-shop');
+    const btnSupplyMagShop = document.getElementById('btn-supply-mag-shop');
+    const btnVrRange = document.getElementById('btn-vr-range');
     const magModal = document.getElementById('mag-shop-modal');
     const btnCloseMag = document.getElementById('btn-close-mag-shop');
-    if (btnMagShop && magModal) btnMagShop.onclick = () => { renderMagShopModal(); magModal.classList.add('show'); };
-    if (btnCloseMag && magModal) btnCloseMag.onclick = () => magModal.classList.remove('show');
-    if (btnVrDeploy) btnVrDeploy.onclick = () => { if (threeEngine && threeEngine.startVrSession) threeEngine.startVrSession(); };
+    const closeMagShop = () => { if (magModal) { magModal.classList.remove('show'); magModal.style.display = 'none'; } };
+    const openMagShop = () => { renderMagShopModal(); if (magModal) { magModal.style.display = 'flex'; magModal.classList.add('show'); } };
+    if (btnMagShop) btnMagShop.onclick = openMagShop;
+    if (btnSupplyMagShop) btnSupplyMagShop.onclick = openMagShop;
+    if (btnCloseMag) btnCloseMag.onclick = closeMagShop;
+    if (magModal) magModal.onclick = (e) => { if (e.target === magModal) closeMagShop(); };
+    if (btnVrRange) btnVrRange.onclick = () => { if (threeEngine && threeEngine.startVrSession) threeEngine.startVrSession(true); };
+    if (btnVrDeploy) btnVrDeploy.onclick = () => { if (threeEngine && threeEngine.startVrSession) threeEngine.startVrSession(false); };
     if (btnIngameVr) btnIngameVr.onclick = () => { if (threeEngine && threeEngine.startVrSession) threeEngine.startVrSession(); };
   })();
 
