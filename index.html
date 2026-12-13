@@ -4646,7 +4646,7 @@
       speed: isPmc ? 1.85 : (isBoss ? 2.35 : (isElite ? 2.1 : 1.75)), fireCd: 0.75,
       highlightTimer: 0, alertTimer: 0, hitFlash: 0,
       smokeUsed: false, healUsed: false,
-      smokeCharges: isPmc ? 2 : (isElite ? 1 : 0),
+      smokeCharges: 0,
       healCharges: isPmc ? 2 : (isElite ? 1 : 0),
       flashCharges: isPmc ? 1 : 0,
       scanCd: isPmc ? 6 : 99,
@@ -6570,7 +6570,35 @@
     list.innerHTML = rows.length ? rows.join('') : '<div style="text-align:center;color:#64748b;">本局未拾取物资</div>';
     document.getElementById('end-overlay').style.display = 'flex';
   }
-  function returnToLobby() { state = 'lobby'; ['end-overlay','pause-overlay','hud','crosshair','alarm-banner','prompt-box'].forEach(id => document.getElementById(id).style.display = 'none'); if (threeEngine && threeEngine.canvas) threeEngine.canvas.style.display = 'none'; document.getElementById('lobby-screen').style.display = 'flex'; renderLobby(); }
+  function returnToLobby() {
+    state = 'lobby';
+    try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+    ['end-overlay','pause-overlay','hud','crosshair','alarm-banner','prompt-box','loot-modal','bag-modal','morse-modal'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    activeGrenades.length = 0;
+    smokes.length = 0;
+    blastFlashes.length = 0;
+    scanWaves.length = 0;
+    shellCasings.length = 0;
+    vrInput.holdingGun = false;
+    vrInput.heldMag = null;
+    vrInput.heldGrenade = null;
+    vrInput.fire = false;
+    vrInput.ads = false;
+    vrInput.semiLock = false;
+    vrInput.moveX = 0;
+    vrInput.moveY = 0;
+    if (threeEngine) {
+      if (typeof threeEngine.cleanupMatchScene === 'function') {
+        try { threeEngine.cleanupMatchScene(true); } catch (e) {}
+      }
+      if (threeEngine.canvas) threeEngine.canvas.style.display = 'none';
+    }
+    document.getElementById('lobby-screen').style.display = 'flex';
+    renderLobby();
+  }
 
   // ---------- 主循环 Update ----------
   function tickExtractCountdown(dt) {
@@ -6927,12 +6955,7 @@
         e.lastKnownX = player.x; e.lastKnownY = player.y;
       }
       if (e.isPmc && e.scanCd > 0) e.scanCd -= dt;
-      // SAIN 残血战术拉烟与撤退打药
-      if ((e.smokeCharges || 0) > 0 && e.hp < e.maxHp * (e.smokeCharges === 2 ? 0.65 : 0.40)) {
-        e.smokeCharges--; e.smokeUsed = true;
-        smokes.push({ x: e.x, y: e.y, r: 0.55, maxR: 4.4, age: 0, life: 14.0, maxLife: 14.0 }); SFX.smoke();
-        if (e.isPmc) showToast(`💨 SAIN 干员「${e.pmcName}」拉烟掩护撤退！`);
-      }
+      // 已按 Quest 3 性能优化要求关闭敌人投掷烟雾弹、手雷、瞬爆雷与震撼弹，大幅降低 GPU 渲染负载！
       if ((e.healCharges || 0) > 0 && e.hp < e.maxHp * (e.isPmc ? 0.55 : 0.38)) {
         e.healCharges--; e.healUsed = true; e.sainState = 'retreat_heal';
         e.hp = Math.min(e.maxHp, e.hp + (e.isPmc ? 65 : 35));
@@ -6942,20 +6965,6 @@
         e.scanCd = 14; scanWaves.push({ x: e.x, y: e.y, r: 0.4, maxR: 11 }); SFX.scanPulse();
         e.alertTimer = 12;
         showToast(`📡 SAIN 干员「${e.pmcName}」释放侦察脉冲锁定了你的位置！`);
-      }
-      // SAIN 投雷逼位：玩家躲在掩体后时向其最后已知位置抛 3 秒手榴弹逼出掩体！
-      if ((e.isPmc || e.boss || e.elite) && e.alertTimer > 2 && !canSee && e.sainNadeCd <= 0 && dist > 3.8 && dist < 11.5 && e.lastKnownX != null) {
-        e.sainNadeCd = 13 + Math.random() * 6;
-        const na = Math.atan2(e.lastKnownY - e.y, e.lastKnownX - e.x);
-        const nSpd = Math.min(13.5, Math.max(6.5, dist * 1.15));
-        activeGrenades.push({ kind: 'frag', x: e.x + Math.cos(na) * 0.4, y: e.y + Math.sin(na) * 0.4, z: 1.3, vx: Math.cos(na) * nSpd, vy: Math.sin(na) * nSpd, vz: 3.4, fuse: 3.0, life: 10 });
-        SFX.grenadeThrow();
-        showToast(`💣 警告！SAIN 战术AI「${e.pmcName || (e.boss ? '赛伊德' : '精英突击手')}」向你的掩体投掷了手榴弹！`);
-      }
-      if (e.isPmc && canSee && e.flashCharges > 0 && dist < 8.5 && e.hp < e.maxHp * 0.85) {
-        e.flashCharges--;
-        damageFlash = Math.max(damageFlash, 0.72); SFX.smoke();
-        showToast(`⚡ SAIN 干员「${e.pmcName}」投掷了战术震撼弹！`);
       }
       if (e.alertTimer > 0) {
         const tx = (canSee || e.lastKnownX == null) ? player.x : e.lastKnownX;
@@ -10117,7 +10126,7 @@
       try {
         const THREE = window.THREE;
         const renderer = new THREE.WebGLRenderer({ canvas: eng.canvas, antialias: true, powerPreference: 'high-performance', xrCompatible: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
         renderer.setSize(window.innerWidth, window.innerHeight);
         if (typeof THREE.sRGBEncoding !== 'undefined') renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -10415,7 +10424,7 @@
             const spdU = (isLiveRound ? 0.95 : 1.25) + Math.random() * 0.45;
             const vel = rightV.multiplyScalar(spdR).addScaledVector(upV, spdU).addScaledVector(fwdV, (Math.random() - 0.5) * 0.4);
             vrShells3D.push({ mesh: m, vel, rotV: new THREE.Vector3(14 + Math.random() * 10, 11 + Math.random() * 9, 13 + Math.random() * 8), life: 2.4 });
-            if (vrShells3D.length > 36) {
+            if (vrShells3D.length > 14) {
               const old = vrShells3D.shift();
               dynGroup.remove(old.mesh);
             }
@@ -10428,13 +10437,14 @@
         vrHeldNadeRight.position.set(0, 0.01, -0.04); vrHeldNadeRight.visible = false;
 
         const vrDroppedMags = [];
+        const vrDroppedMagGeo = new THREE.BoxGeometry(0.034, 0.14, 0.026);
         const spawnDroppedMag = (worldPos) => {
-          const dm = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.14, 0.026), magMeshMat);
+          const dm = new THREE.Mesh(vrDroppedMagGeo, magMeshMat);
           dm.position.set(worldPos.x, 0.03, worldPos.z);
           dm.rotation.set(Math.PI / 2, Math.random() * Math.PI, 0);
           dynGroup.add(dm);
           vrDroppedMags.push(dm);
-          if (vrDroppedMags.length > 24) { dynGroup.remove(vrDroppedMags.shift()); }
+          if (vrDroppedMags.length > 10) { dynGroup.remove(vrDroppedMags.shift()); }
         };
 
         const attachVrHands = () => {
@@ -11235,6 +11245,9 @@
               try { renderer.xr.setReferenceSpaceType('local-floor'); } catch (refErr) {}
             }
             await renderer.xr.setSession(session);
+            if (typeof renderer.xr.setFoveation === 'function') {
+              try { renderer.xr.setFoveation(1.0); } catch (fovErr) {}
+            }
             eng.vrActive = true;
             if (state === 'paused') {
               state = 'playing';
@@ -11954,7 +11967,7 @@
               }
               dynGroup.add(hole);
               bulletHoleList.push({ mesh: hole, mat: hm, life: 10.0 });
-              if (bulletHoleList.length > 80) { const old = bulletHoleList.shift(); dynGroup.remove(old.mesh); if (old.mat) old.mat.dispose(); }
+              if (bulletHoleList.length > 28) { const old = bulletHoleList.shift(); dynGroup.remove(old.mesh); if (old.mat) old.mat.dispose(); }
               return;
             }
             prevX = px; prevY = py; prevZ = pz;
@@ -12002,7 +12015,7 @@
               }
               dynGroup.add(hole);
               bulletHoleList.push({ mesh: hole, mat: hm, life: 10.0 });
-              if (bulletHoleList.length > 80) {
+              if (bulletHoleList.length > 28) {
                 const old = bulletHoleList.shift();
                 dynGroup.remove(old.mesh);
                 if (old.mat) old.mat.dispose();
@@ -12144,11 +12157,36 @@
           } catch (e) {}
         };
 
-        eng.buildMapScene = () => {
+        eng.cleanupMatchScene = (endXr = false) => {
           vrHmdPrev.valid = false;
-          while (mapGroup.children.length) mapGroup.remove(mapGroup.children[0]);
+          for (let i = 0; i < bulletHoleList.length; i++) {
+            const bh = bulletHoleList[i];
+            if (bh && bh.mat && bh.mat.dispose) try { bh.mat.dispose(); } catch (e) {}
+          }
+          bulletHoleList.length = 0;
+          vrShells3D.length = 0;
+          vrDroppedMags.length = 0;
+          while (mapGroup.children.length) {
+            const ch = mapGroup.children[0];
+            mapGroup.remove(ch);
+            if (ch.geometry && ch.geometry !== wallGeo && ch.geometry.dispose) {
+              try { ch.geometry.dispose(); } catch (e) {}
+            }
+          }
           while (dynGroup.children.length) dynGroup.remove(dynGroup.children[0]);
-          doorMeshes.clear(); enemyMeshes.clear(); boxMeshes.clear(); bulletHoleList.length = 0;
+          doorMeshes.clear(); enemyMeshes.clear(); boxMeshes.clear();
+          mateMesh = null; extractPillar = null; switchMesh = null;
+          if (endXr && renderer && renderer.xr && renderer.xr.getSession) {
+            const curSess = renderer.xr.getSession();
+            if (curSess) {
+              try { curSess.end().catch(() => {}); } catch (e) {}
+            }
+            eng.vrActive = false;
+          }
+        };
+
+        eng.buildMapScene = () => {
+          eng.cleanupMatchScene(false);
           mateMesh = null; extractPillar = null; switchMesh = null;
           const isNight = !isRangeMode && selectedMode === 'night';
           const isSpace = !isRangeMode && selectedMode === 'space';
