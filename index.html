@@ -10190,9 +10190,7 @@
           vrLeftCtrl.add(vrWristHud);
           vrLeftCtrl.add(vrHeldMagMesh);
           vrLeftCtrl.add(vrHeldNadeLeft);
-          if (eng.vrActive && typeof fpGunRoot !== 'undefined') {
-            vrRightMount.add(fpGunRoot);
-          }
+          // fpGunRoot 由 eng.render 实时安全挂载到 vrRightMount（避免 TDZ 异常）
         };
         attachVrHands();
 
@@ -10277,54 +10275,78 @@
         eng.pollVrControllers = (dt) => {
           vrInput.moveX = 0; vrInput.moveY = 0;
           vrInput.sprint = false; vrInput.ads = false; vrInput.fire = false;
-          const session = renderer.xr && renderer.xr.getSession();
+          const session = renderer.xr && renderer.xr.getSession ? renderer.xr.getSession() : null;
           if (!session) return;
 
-          const headPosLocal = camera.position.clone();
-          const headQuat = new THREE.Quaternion();
-          camera.getWorldQuaternion(headQuat);
-          const headFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(headQuat);
-          headFwd.y = 0;
-          if (headFwd.lengthSq() > 1e-4) headFwd.normalize(); else headFwd.set(Math.cos(player.angle), 0, Math.sin(player.angle));
-          const headRight = new THREE.Vector3(-headFwd.z, 0, headFwd.x);
-          const headEulerLocal = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-          vrBodyRig.position.set(headPosLocal.x, headPosLocal.y, headPosLocal.z);
-          vrBodyRig.rotation.set(0, headEulerLocal.y, 0);
-          vrBodyRig.visible = true;
+          // 1. 计算头显真实朝向（独立 try/catch，绝不阻塞摇杆移动）
+          let headFwd = new THREE.Vector3(Math.cos(player.angle), 0, Math.sin(player.angle));
+          let headRight = new THREE.Vector3(-headFwd.z, 0, headFwd.x);
+          try {
+            const xrCam = renderer.xr.getCamera ? renderer.xr.getCamera(camera) : camera;
+            const headQuat = new THREE.Quaternion();
+            xrCam.getWorldQuaternion(headQuat);
+            const f = new THREE.Vector3(0, 0, -1).applyQuaternion(headQuat);
+            f.y = 0;
+            if (f.lengthSq() > 1e-4) {
+              f.normalize();
+              headFwd = f;
+              headRight = new THREE.Vector3(-headFwd.z, 0, headFwd.x);
+            }
+          } catch (e) {}
 
-          vrChestRifleSlot.visible = player.weapons.length >= 1 && player.activeWepIdx !== 0;
-          vrBackRifleSlot.visible = player.weapons.length >= 2 && player.activeWepIdx !== 1;
-          vrHipPistolSlot.visible = player.weapons.length >= 3 && player.activeWepIdx !== 2;
+          // 2. 更新 3D 身体战术背心挂点位置（在 vrRig 局部空间计算，与手柄完全同一坐标系！）
+          let lLocal = new THREE.Vector3(-0.25, 1.0, -0.35), rLocal = new THREE.Vector3(0.25, 1.0, -0.35);
+          let lWorld = new THREE.Vector3(), rWorld = new THREE.Vector3();
+          let chestL = new THREE.Vector3(0, 1.1, -0.25), backL = new THREE.Vector3(0.18, 1.4, 0.25), hipL = new THREE.Vector3(0.24, 0.8, -0.06), nadeL = new THREE.Vector3(0, 0.9, -0.22), magPouchL = new THREE.Vector3(0, 1.05, -0.22);
           const totalNades = (player.frags || 0) + (player.impacts || 0) + (player.smokesNade || 0);
-          vrGrenadePouchGroup.visible = totalNades > 0;
-          vrMagPouchMeshes.forEach((pm, sIdx) => {
-            pm.visible = (player.rigMags || []).some(m => m.slotIdx === sIdx);
-          });
+          try {
+            const headPosLocal = camera.position.clone();
+            if (headPosLocal.y < 0.3) headPosLocal.y = 1.45; // 若未提供身高则用标准站姿高度
+            const headEulerLocal = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+            vrBodyRig.position.set(headPosLocal.x, headPosLocal.y, headPosLocal.z);
+            vrBodyRig.rotation.set(0, headEulerLocal.y, 0);
+            vrBodyRig.visible = true;
 
-          scene.updateMatrixWorld(true);
-          const lWorld = new THREE.Vector3(), rWorld = new THREE.Vector3();
-          vrLeftCtrl.getWorldPosition(lWorld);
-          vrRightCtrl.getWorldPosition(rWorld);
-          if (!vrInput.lHandPrevPos) vrInput.lHandPrevPos = lWorld.clone();
-          if (!vrInput.rHandPrevPos) vrInput.rHandPrevPos = rWorld.clone();
-          const invDt = 1 / Math.max(0.008, dt);
-          vrInput.lHandVel = lWorld.clone().sub(vrInput.lHandPrevPos).multiplyScalar(invDt);
-          vrInput.rHandVel = rWorld.clone().sub(vrInput.rHandPrevPos).multiplyScalar(invDt);
-          vrInput.lHandPrevPos.copy(lWorld);
-          vrInput.rHandPrevPos.copy(rWorld);
+            vrChestRifleSlot.visible = player.weapons.length >= 1 && player.activeWepIdx !== 0;
+            vrBackRifleSlot.visible = player.weapons.length >= 2 && player.activeWepIdx !== 1;
+            vrHipPistolSlot.visible = player.weapons.length >= 3 && player.activeWepIdx !== 2;
+            vrGrenadePouchGroup.visible = totalNades > 0;
+            vrMagPouchMeshes.forEach((pm, sIdx) => {
+              pm.visible = (player.rigMags || []).some(m => m.slotIdx === sIdx);
+            });
 
-          const chestW = new THREE.Vector3(), backW = new THREE.Vector3(), hipW = new THREE.Vector3(), nadePouchW = new THREE.Vector3(), magWellW = new THREE.Vector3();
-          vrChestRifleSlot.getWorldPosition(chestW);
-          vrBackRifleSlot.getWorldPosition(backW);
-          vrHipPistolSlot.getWorldPosition(hipW);
-          vrGrenadePouchGroup.getWorldPosition(nadePouchW);
-          vrRightMount.getWorldPosition(magWellW);
+            vrRig.updateMatrixWorld(true);
+            lLocal.copy(vrLeftCtrl.position);
+            rLocal.copy(vrRightCtrl.position);
+            vrLeftCtrl.getWorldPosition(lWorld);
+            vrRightCtrl.getWorldPosition(rWorld);
 
-          if (vrInput.heldMag && state === 'playing') {
-            vrHeldMagMesh.visible = true;
-            const aw = getActiveWeapon();
-            if (aw && !aw.insertedMag && lWorld.distanceTo(magWellW) < 0.20) {
-              if (vrInput.heldMag.slotIdx === player.activeWepIdx || vrInput.heldMag.weaponId === aw.id) {
+            if (!vrInput.lHandPrevPos) vrInput.lHandPrevPos = lWorld.clone();
+            if (!vrInput.rHandPrevPos) vrInput.rHandPrevPos = rWorld.clone();
+            const invDt = 1 / Math.max(0.008, dt);
+            vrInput.lHandVel = lWorld.clone().sub(vrInput.lHandPrevPos).multiplyScalar(invDt);
+            vrInput.rHandVel = rWorld.clone().sub(vrInput.rHandPrevPos).multiplyScalar(invDt);
+            vrInput.lHandPrevPos.copy(lWorld);
+            vrInput.rHandPrevPos.copy(rWorld);
+
+            // 将背心挂点转换到 vrRig 局部空间，与手柄局部坐标直接比距离！
+            const toRigLocal = (obj) => {
+              const v = new THREE.Vector3();
+              obj.getWorldPosition(v);
+              vrRig.worldToLocal(v);
+              return v;
+            };
+            chestL = toRigLocal(vrChestRifleSlot);
+            backL = toRigLocal(vrBackRifleSlot);
+            hipL = toRigLocal(vrHipPistolSlot);
+            nadeL = toRigLocal(vrGrenadePouchGroup);
+            magPouchL = toRigLocal(vrMagPouchMeshes[1]);
+
+            // 手握独立弹匣靠近右手枪底（放宽到 0.34m，手感顺滑！）-> 自动装弹！
+            if (vrInput.heldMag && state === 'playing') {
+              vrHeldMagMesh.visible = true;
+              const aw = getActiveWeapon();
+              if (aw && !aw.insertedMag && lLocal.distanceTo(rLocal) < 0.34) {
                 aw.insertedMag = vrInput.heldMag;
                 vrInput.heldMag = null;
                 vrHeldMagMesh.visible = false;
@@ -10332,34 +10354,32 @@
                 SFX.reloadClick(false);
                 eng.pulseVrHaptic('left', 0.65, 55);
                 eng.pulseVrHaptic('right', 0.65, 55);
-                showToast(aw.chambered ? `✅ 战术换弹完成（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）` : `✅ 弹匣已插入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），左手抓枪栓拉栓上膛！`);
+                showToast(aw.chambered ? `✅ 战术换弹完成（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）` : `✅ 弹匣已插入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），左手靠近枪按左握把拉栓上膛！`);
                 updateHUD();
-              } else {
-                showToast('⚠️ 弹匣型号与当前手持枪械不匹配！');
+              }
+            } else {
+              vrHeldMagMesh.visible = false;
+            }
+
+            vrHeldNadeLeft.visible = !!(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left');
+            vrHeldNadeRight.visible = !!(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right');
+            if (vrInput.heldGrenade && vrInput.heldGrenade.pinPulled) {
+              vrInput.heldGrenade.fuse -= dt;
+              if (vrInput.heldGrenade.fuse <= 0) {
+                detonateGrenade({ kind: vrInput.heldGrenade.kind, x: player.x, y: player.y, z: 1.1 });
+                vrInput.heldGrenade = null;
               }
             }
-          } else {
-            vrHeldMagMesh.visible = false;
-          }
+          } catch (rigErr) { console.warn('vrBodyRig err:', rigErr); }
 
-          vrHeldNadeLeft.visible = !!(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left');
-          vrHeldNadeRight.visible = !!(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right');
-          if (vrInput.heldGrenade && vrInput.heldGrenade.pinPulled) {
-            vrInput.heldGrenade.fuse -= dt;
-            if (vrInput.heldGrenade.fuse <= 0) {
-              detonateGrenade({ kind: vrInput.heldGrenade.kind, x: player.x, y: player.y, z: 1.1 });
-              vrInput.heldGrenade = null;
-            }
-          }
-
-          const tryGrabGrenade = (hand, handW) => {
+          const tryGrabGrenade = (hand, handLocal) => {
             if (vrInput.heldGrenade || totalNades <= 0) return false;
-            if (handW.distanceTo(nadePouchW) < 0.24) {
+            if (handLocal.distanceTo(nadeL) < 0.30) {
               const kind = player.frags > 0 ? 'frag' : (player.impacts > 0 ? 'impact' : 'smoke');
               if (kind === 'frag') player.frags--; else if (kind === 'impact') player.impacts--; else player.smokesNade--;
               vrInput.heldGrenade = { hand, kind, pinPulled: false, fuse: 3.0 };
               eng.pulseVrHaptic(hand, 0.45, 35);
-              showToast('💣 已从胸挂抽出手雷！按扳机拔掉插销，挥手松开握把即可抛投！');
+              showToast('💣 已抽出胸挂手雷！按扳机拔销，挥手松握把抛出！');
               updateGrenadeHUD();
               return true;
             }
@@ -10376,8 +10396,8 @@
               updateGrenadeHUD();
               return;
             }
-            const spd = Math.max(4.5, Math.min(18.0, vel.length() * 2.4));
-            const dir = vel.lengthSq() > 0.25 ? vel.clone().normalize() : headFwd.clone().setY(0.28).normalize();
+            const spd = Math.max(5.0, Math.min(18.0, (vel ? vel.length() : 3) * 2.4));
+            const dir = (vel && vel.lengthSq() > 0.25) ? vel.clone().normalize() : headFwd.clone().setY(0.28).normalize();
             activeGrenades.push({
               kind: g.kind,
               x: handW.x, y: handW.z, z: Math.max(0.4, handW.y),
@@ -10389,21 +10409,29 @@
             showToast('💣 手雷已物理抛出！');
           };
 
-          for (const src of session.inputSources) {
-            const gp = src.gamepad;
+          // 3. 读取 Meta Quest 3 双 Touch Plus 手柄摇杆与所有按键（兼容 axes[2,3] 与 axes[0,1]！）
+          const srcs = Array.from(session.inputSources || []);
+          for (let si = 0; si < srcs.length; si++) {
+            const src = srcs[si];
+            const gp = src && src.gamepad;
             if (!gp) continue;
             const ax = gp.axes || [];
             const bt = gp.buttons || [];
-            const stickX = ax.length >= 4 ? ax[2] : (ax[0] || 0);
-            const stickY = ax.length >= 4 ? ax[3] : (ax[1] || 0);
-            const trig = bt[0] ? bt[0].value : 0;
-            const grip = bt[1] ? bt[1].value : 0;
+            const ax0 = ax[0] || 0, ax1 = ax[1] || 0, ax2 = ax[2] || 0, ax3 = ax[3] || 0;
+            const usePair23 = ax.length >= 4 && (Math.hypot(ax2, ax3) >= Math.hypot(ax0, ax1));
+            const stickX = usePair23 ? ax2 : ax0;
+            const stickY = usePair23 ? ax3 : ax1;
+            const trig = bt[0] ? (bt[0].value || (bt[0].pressed ? 1 : 0)) : 0;
+            const grip = bt[1] ? (bt[1].value || (bt[1].pressed ? 1 : 0)) : 0;
             const stickBtn = !!(bt[3] && bt[3].pressed);
-            const btn1 = !!(bt[4] && bt[4].pressed);
-            const btn2 = !!(bt[5] && bt[5].pressed);
+            const btn1 = !!(bt[4] && bt[4].pressed); // Left=X, Right=A
+            const btn2 = !!(bt[5] && bt[5].pressed); // Left=Y, Right=B
 
-            if (src.handedness === 'left') {
-              if (Math.hypot(stickX, stickY) > 0.14) {
+            const hand = src.handedness || (si === 0 ? 'left' : 'right');
+
+            if (hand === 'left') {
+              // 左摇杆直接 360° 平移移动！
+              if (Math.hypot(stickX, stickY) > 0.12) {
                 const spdM = vrCfg.moveSpeed || 1.0;
                 const fwdAmt = -stickY * spdM;
                 const strAmt = stickX * spdM;
@@ -10411,7 +10439,7 @@
                 vrInput.moveY += (headFwd.z * fwdAmt + headRight.z * strAmt);
               }
               vrInput.sprint = stickBtn;
-              const lGripNow = grip > 0.55;
+              const lGripNow = grip > 0.45;
               const lTrigNow = trig > 0.35;
 
               if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') {
@@ -10427,14 +10455,11 @@
                   vrInput.packTimer += dt;
                   if (vrInput.packTimer >= 0.22) {
                     vrInput.packTimer = 0;
-                    if (packOneBulletIntoMag(vrInput.heldMag)) {
-                      eng.pulseVrHaptic('left', 0.28, 22);
-                    }
+                    if (packOneBulletIntoMag(vrInput.heldMag)) eng.pulseVrHaptic('left', 0.28, 22);
                   }
                 } else { vrInput.packTimer = 0; }
                 if (!lGripNow) {
-                  const magDistChest = Math.min(...vrMagPouchMeshes.map(pm => { const v = new THREE.Vector3(); pm.getWorldPosition(v); return lWorld.distanceTo(v); }));
-                  if (magDistChest < 0.30) {
+                  if (lLocal.distanceTo(magPouchL) < 0.42) {
                     player.rigMags.push(vrInput.heldMag);
                     showToast(`📥 弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）已插回胸挂`);
                     eng.pulseVrHaptic('left', 0.35, 30);
@@ -10464,49 +10489,41 @@
                     else if (activeLootBox.items.length === 0 && typeof closeLootModal === 'function') closeLootModal();
                   } else if (state === 'playing') {
                     const aw = getActiveWeapon();
-                    if (aw && aw.insertedMag && !aw.chambered && lWorld.distanceTo(magWellW) < 0.28) {
+                    // ① 左手靠近右手枪 + 未上膛 -> 拉栓上膛！
+                    if (aw && aw.insertedMag && !aw.chambered && lLocal.distanceTo(rLocal) < 0.38) {
                       aw.chambered = true;
                       playTone(980, 0.06, 'sawtooth', 0.14, 620);
                       setTimeout(() => playTone(1260, 0.055, 'triangle', 0.16, 860), 140);
                       eng.pulseVrHaptic('left', 0.75, 65);
                       eng.pulseVrHaptic('right', 0.60, 50);
                       showToast('⚡ 拉栓上膛完成！可以开火！');
-                    } else if (tryGrabGrenade('left', lWorld)) {
-                    } else {
-                      let nearPouchIdx = -1, bestPD = 0.28;
-                      vrMagPouchMeshes.forEach((pm, pIdx) => {
-                        const pv = new THREE.Vector3(); pm.getWorldPosition(pv);
-                        const d = lWorld.distanceTo(pv);
-                        if (d < bestPD) { bestPD = d; nearPouchIdx = pIdx; }
+                    } else if (tryGrabGrenade('left', lLocal)) {
+                      // ② 摸弹匣下方雷槽抽手雷
+                    } else if (lLocal.distanceTo(magPouchL) < 0.42) {
+                      // ③ 摸胸挂抽弹匣（优先抽当前枪械最满弹匣）
+                      let mIdx = -1, bestAmmo = -1;
+                      (player.rigMags || []).forEach((m, idx) => {
+                        if (m.slotIdx === player.activeWepIdx && m.ammo > bestAmmo) { bestAmmo = m.ammo; mIdx = idx; }
                       });
-                      if (nearPouchIdx >= 0) {
-                        let mIdx = -1, bestAmmo = -1;
-                        (player.rigMags || []).forEach((m, idx) => {
-                          if (m.slotIdx === player.activeWepIdx && m.ammo > bestAmmo) { bestAmmo = m.ammo; mIdx = idx; }
-                        });
-                        if (mIdx < 0) {
-                          (player.rigMags || []).forEach((m, idx) => {
-                            if (m.slotIdx === nearPouchIdx && m.ammo > bestAmmo) { bestAmmo = m.ammo; mIdx = idx; }
-                          });
-                        }
-                        if (mIdx >= 0) {
-                          vrInput.heldMag = player.rigMags.splice(mIdx, 1)[0];
-                          eng.pulseVrHaptic('left', 0.45, 35);
-                          showToast(`🧲 已抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴枪底装弹 / 按左扳机逐发压弹`);
-                        } else {
-                          showToast('⚠️ 胸挂对应弹匣槽已空！');
-                        }
-                      } else if (aw && aw.insertedMag && lWorld.distanceTo(magWellW) < 0.24) {
-                        vrInput.heldMag = aw.insertedMag;
-                        aw.insertedMag = null;
-                        syncActiveWeaponMag();
+                      if (mIdx < 0 && player.rigMags && player.rigMags.length > 0) mIdx = 0;
+                      if (mIdx >= 0) {
+                        vrInput.heldMag = player.rigMags.splice(mIdx, 1)[0];
                         eng.pulseVrHaptic('left', 0.45, 35);
-                        showToast(`📤 已拔出弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴胸松手插回 / 离胸松手丢弃`);
-                        updateHUD();
+                        showToast(`🧲 已抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴近右手枪装弹 / 按左扳机压弹`);
                       } else {
-                        tryInteract();
-                        eng.pulseVrHaptic('left', 0.35, 30);
+                        showToast('⚠️ 胸挂备用弹匣已空！');
                       }
+                    } else if (aw && aw.insertedMag && lLocal.distanceTo(rLocal) < 0.34) {
+                      // ④ 左手靠近右手枪底拔出弹匣
+                      vrInput.heldMag = aw.insertedMag;
+                      aw.insertedMag = null;
+                      syncActiveWeaponMag();
+                      eng.pulseVrHaptic('left', 0.45, 35);
+                      showToast(`📤 已拔出弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴胸松手插回 / 离胸松手丢弃`);
+                      updateHUD();
+                    } else {
+                      tryInteract();
+                      eng.pulseVrHaptic('left', 0.35, 30);
                     }
                   }
                 }
@@ -10532,7 +10549,7 @@
               }
               vrInput.prevBtn.y = btn2;
 
-            } else if (src.handedness === 'right') {
+            } else if (hand === 'right') {
               if (vrCfg.snapTurn) {
                 if (Math.abs(stickX) > 0.65 && !vrInput.snapLocked) {
                   player.angle += (stickX > 0 ? 1 : -1) * (Math.PI / 6);
@@ -10540,10 +10557,10 @@
                 } else if (Math.abs(stickX) < 0.28) {
                   vrInput.snapLocked = false;
                 }
-              } else if (Math.abs(stickX) > 0.16) {
+              } else if (Math.abs(stickX) > 0.14) {
                 player.angle += stickX * 2.25 * dt;
               }
-              const rGripNow = grip > 0.55;
+              const rGripNow = grip > 0.45;
               const rTrigNow = trig > 0.35;
 
               if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right') {
@@ -10557,20 +10574,20 @@
               } else {
                 vrInput.fire = (state === 'playing') && rTrigNow;
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
-                  if (rWorld.distanceTo(hipW) < 0.30 && player.weapons.length >= 3) {
+                  if (rLocal.distanceTo(hipL) < 0.42 && player.weapons.length >= 3) {
                     switchWeaponBySlot(3);
                     eng.pulseVrHaptic('right', 0.5, 40);
                     showToast('🔫 已从右腰拔出手枪！');
-                  } else if (rWorld.distanceTo(backW) < 0.36 && player.weapons.length >= 2) {
+                  } else if (rLocal.distanceTo(backL) < 0.50 && player.weapons.length >= 2) {
                     const targetSlot = player.activeWepIdx === 1 ? 1 : 2;
                     switchWeaponBySlot(targetSlot);
                     eng.pulseVrHaptic('right', 0.55, 45);
-                    showToast(targetSlot === 2 ? '🔄 已从背后抽出副武器（原主武器挂回胸前，弹匣保留）！' : '🔄 已切回胸前主武器（副武器挂回背后，弹匣保留）！');
-                  } else if (rWorld.distanceTo(chestW) < 0.32 && player.weapons.length >= 1) {
+                    showToast(targetSlot === 2 ? '🔄 已从背后抽出副武器（弹匣完整保留）！' : '🔄 已切回胸前主武器（副武器挂回背后）！');
+                  } else if (rLocal.distanceTo(chestL) < 0.42 && player.weapons.length >= 1) {
                     switchWeaponBySlot(1);
                     eng.pulseVrHaptic('right', 0.5, 40);
                     showToast('🔫 已从胸前拿起主武器！');
-                  } else if (tryGrabGrenade('right', rWorld)) {
+                  } else if (tryGrabGrenade('right', rLocal)) {
                   }
                 }
               }
@@ -10599,10 +10616,10 @@
                     const dropped = aw.insertedMag;
                     aw.insertedMag = null;
                     syncActiveWeaponMag();
-                    spawnDroppedMag(magWellW);
+                    spawnDroppedMag(rWorld);
                     playTone(540, 0.05, 'triangle', 0.12, 320);
                     eng.pulseVrHaptic('right', 0.45, 35);
-                    showToast(`📤 已弹出弹匣（余弹 ${dropped.ammo}）· 请左手从胸挂抽新弹匣装填！`);
+                    showToast(`📤 已弹出弹匣（余弹 ${dropped.ammo}）· 左手摸胸挂抽新弹匣贴枪底装入！`);
                     updateHUD();
                   }
                 }
@@ -10662,11 +10679,9 @@
               vrRig.position.set(0, 0, 0);
               vrRig.rotation.set(0, 0, 0);
               camera.near = 0.005; camera.far = 65; camera.updateProjectionMatrix();
-              if (typeof fpGunRoot !== 'undefined') {
-                camera.add(fpGunRoot);
-                fpGunRoot.position.set(0, 0, 0);
-                fpGunRoot.rotation.set(0, 0, 0);
-              }
+              try {
+                if (fpGunRoot) { camera.add(fpGunRoot); fpGunRoot.position.set(0, 0, 0); fpGunRoot.rotation.set(0, 0, 0); }
+              } catch (e) {}
               const igBtn = document.getElementById('btn-ingame-vr');
               if (igBtn && state === 'playing') igBtn.style.display = 'block';
               showToast('🥽 已退出 VR 沉浸视角，切回桌面模式');
@@ -11615,13 +11630,26 @@
           if (eng.canvas.style.display === 'none') eng.canvas.style.display = 'block';
           const isVrNow = !!(renderer.xr && renderer.xr.isPresenting);
           eng.vrActive = isVrNow;
+          // 防止任何情况下玩家坐标跑出地图范围导致卡在靶场/地图外
+          if (player && (isNaN(player.x) || isNaN(player.y) || player.x < 1.1 || player.x > MAP_SIZE - 1.1 || player.y < 1.1 || player.y > MAP_SIZE - 1.1)) {
+            player.x = isRangeMode ? 15.0 : 2.5;
+            player.y = isRangeMode ? 25.5 : 26.5;
+          }
           const eyeY = 1.28 + (player.z + (player.stanceZ || 0)) * 0.85;
           if (isVrNow) {
-            // VR 模式：绝不覆盖头显 6DoF camera 位姿，仅移动/旋转 vrRig 底座！
-            vrRig.position.set(cam.x, (player.z + (player.stanceZ || 0)) * 0.85, cam.y);
+            vrRig.position.set(player.x, (player.z + (player.stanceZ || 0)) * 0.85, player.y);
             vrRig.rotation.set(0, -player.angle - Math.PI / 2, 0);
+            if (fpGunRoot && fpGunRoot.parent !== vrRightMount) {
+              vrRightMount.add(fpGunRoot);
+            }
             drawVrWristHud(performance.now());
           } else {
+            // 桌面模式必须把 vrRig 归零，杜绝双重坐标偏移飞出靶场外！
+            vrRig.position.set(0, 0, 0);
+            vrRig.rotation.set(0, 0, 0);
+            if (fpGunRoot && fpGunRoot.parent !== camera) {
+              camera.add(fpGunRoot);
+            }
             if (eng.lastW !== W || eng.lastH !== H) { renderer.setSize(W, H, false); camera.aspect = W / H; eng.lastW = W; eng.lastH = H; }
             camera.position.set(cam.x, eyeY, cam.y);
             camera.fov = Math.max(12, Math.min(75, (fovRad * 180 / Math.PI) * 0.92));
