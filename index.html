@@ -6870,9 +6870,31 @@
     }
     for (const b of lootBoxes) if (b.highlightTimer > 0) b.highlightTimer = Math.max(0, b.highlightTimer - dt);
 
-    for (const e of enemies) {
+    for (let _ei = enemies.length - 1; _ei >= 0; _ei--) {
+      const e = enemies[_ei];
       if (e.highlightTimer > 0) e.highlightTimer = Math.max(0, e.highlightTimer - dt);
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      if (e.burnTimer > 0 && !coopIsGuest()) {
+        e.burnTimer = Math.max(0, e.burnTimer - dt);
+        const bDmg = (e.burnDps || 22) * dt;
+        if (!(e.isTarget && e.respawnTimer > 0)) {
+          e.hp -= bDmg;
+          e.burnTickAcc = (e.burnTickAcc || 0) + dt;
+          if (e.burnTickAcc >= 0.35) { e.burnTickAcc = 0; e.hitFlash = Math.max(e.hitFlash, 0.14); }
+          if (e.isTarget) {
+            rangeStats.totalDmg += bDmg; rangeStats.lastDmg = Math.round(bDmg * 10) / 10;
+            if (e.hp <= 0) { e.hp = 0; e.respawnTimer = 1.4; e.burnTimer = 0; updateHUD(); }
+          } else if (e.hp <= 0) {
+            e.burnTimer = 0;
+            spawnEnemyLootBox(e);
+            enemies.splice(_ei, 1);
+            if (typeof kills !== 'undefined') kills++;
+            showToast('🔥 目标被手雷持续烧血击杀！');
+            updateHUD();
+            continue;
+          }
+        }
+      }
       if (coopIsGuest()) {
         // 队员 P2 丝滑插值同步房主敌人位置，不跑重复 AI 避免错位
         if (typeof e.tx === 'number') {
@@ -9471,9 +9493,9 @@
       const rb = player.limbs.rightThigh.blacked || player.limbs.rightCalf.blacked;
       if (lb && rb) pen.push('双腿移速-20%');
       else if (lb || rb) pen.push('单腿移速-10%');
-      if (player.limbs.chest.blacked || player.limbs.head.blacked) pen.push('☠️要害已黑');
+      if (player.limbs.chest.blacked || player.limbs.head.blacked || player.limbs.stomach.blacked) pen.push('☠️要害已黑');
       note.textContent = pen.length ? pen.join(' · ') : (blackCount > 0 ? `黑肢×${blackCount}（按X修复）` : '全身健康 · 白→黄→红→黑');
-      note.style.color = (player.limbs.chest.blacked || player.limbs.head.blacked) ? '#f87171' : (blackCount > 0 ? '#facc15' : '#94a3b8');
+      note.style.color = (player.limbs.chest.blacked || player.limbs.head.blacked || player.limbs.stomach.blacked) ? '#f87171' : (blackCount > 0 ? '#facc15' : '#94a3b8');
     }
   }
 
@@ -9504,8 +9526,8 @@
 
     // 若该部位已经变黑：
     if (l.blacked) {
-      // 胸部或头部变黑后再中一枪 -> 直接死亡！
-      if (partKey === 'chest' || partKey === 'head') {
+      // 头部、胸部或腹部变黑后再中一枪 -> 直接死亡！
+      if (partKey === 'chest' || partKey === 'head' || partKey === 'stomach') {
         showToast(`☠️ 【${l.name}】已变黑并再次中弹，当场阵亡！`);
         return true;
       }
@@ -9537,8 +9559,7 @@
       if (partKey === 'rightArm') showToast('🦴 右手臂变黑骨折！后坐力控制下降 13%（按 X 用手术绷带包修复）');
       else if (partKey === 'leftArm') showToast('🦴 左手臂变黑骨折！后坐力控制下降 8%（按 X 用手术绷带包修复）');
       else if (partKey.includes('Thigh') || partKey.includes('Calf')) showToast(`🦴 【${l.name}】变黑骨折！移速下降（单腿 -10%，双腿 -20%）`);
-      else if (partKey === 'stomach') showToast('⚠️ 腹部已变黑！继续受击将向胸部和两条大腿扩散伤害！');
-      else if (partKey === 'chest' || partKey === 'head') showToast(`☠️ 危险：【${l.name}】已变黑！再被打中一枪将直接死亡！`);
+      else if (partKey === 'chest' || partKey === 'head' || partKey === 'stomach') showToast(`☠️ 危险：【${l.name}】已变黑！再被打中一枪将直接死亡！`);
     }
     syncPlayerHpFromLimbs();
     updateBodySilhouetteHUD();
@@ -9693,8 +9714,11 @@
       if (e.isTarget && e.respawnTimer > 0) continue;
       const d = Math.hypot(e.x - g.x, e.y - g.y);
       if (d <= radius) {
-        const dealt = isImpact ? Math.max(999, e.maxHp || 999) : Math.round(220 * Math.max(0.55, 1 - (d / radius) * 0.45));
-        e.hp -= dealt; e.hitFlash = 0.30; lastBlastDmg = dealt;
+        const dealt = isImpact ? Math.max(999, e.maxHp || 999) : Math.round(145 * Math.max(0.55, 1 - (d / radius) * 0.45));
+        e.hp -= dealt; e.hitFlash = 0.35; lastBlastDmg = dealt;
+        e.burnTimer = Math.max(e.burnTimer || 0, 4.2);
+        e.burnDps = 22;
+        e.burnTickAcc = 0;
         if (e.isTarget) {
           hitTargets++;
           rangeStats.lastDmg = dealt; rangeStats.totalDmg += dealt; rangeStats.hits++;
@@ -10234,43 +10258,68 @@
         vrBackRifleSlot.add(backRifleProxy);
         vrBodyRig.add(vrBackRifleSlot);
 
+        // 手枪枪套：移至左胯部 / 左盆骨（胸前步枪左下方，一抓即出！）
         const vrHipPistolSlot = new THREE.Group();
-        vrHipPistolSlot.position.set(0.24, -0.58, -0.05);
+        vrHipPistolSlot.position.set(-0.22, -0.52, -0.10);
         const hipPistolProxy = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.13, 0.16), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.32 }));
         vrHipPistolSlot.add(hipPistolProxy);
         vrBodyRig.add(vrHipPistolSlot);
 
-        // 胸前实体独立弹匣排（左=主武器弹匣 / 中=副武器弹匣 / 右=手枪弹匣，无背心遮挡！）
+        // 胸前 4 个独立实体弹匣槽位（最多带 4 个，拿走即变空槽，绝不自动补货！）
         const vrMagPouchPositions = [
-          new THREE.Vector3(-0.11, -0.41, -0.21),
-          new THREE.Vector3(0.00,  -0.41, -0.22),
-          new THREE.Vector3(0.11,  -0.41, -0.21)
+          new THREE.Vector3(-0.15, -0.38, -0.22),
+          new THREE.Vector3(-0.05, -0.38, -0.23),
+          new THREE.Vector3( 0.05, -0.38, -0.23),
+          new THREE.Vector3( 0.15, -0.38, -0.22)
         ];
-        const magAccentColors = [0x22c55e, 0x38bdf8, 0xfacc15];
+        const magAccentColors = [0x22c55e, 0x22c55e, 0x38bdf8, 0xfacc15];
+        const vrMagSlotAnchors = [];
         const vrMagPouchMeshes = vrMagPouchPositions.map((pos, idx) => {
+          const anchor = new THREE.Group();
+          anchor.position.copy(pos);
+          // 空槽微弱底座提示（方便玩家把空/半满弹匣插回回收）
+          const emptySlotFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(0.044, 0.016, 0.032),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
+          );
+          emptySlotFrame.position.y = -0.072;
+          anchor.add(emptySlotFrame);
+          vrBodyRig.add(anchor);
+          vrMagSlotAnchors.push(anchor);
+
           const g = new THREE.Group();
-          g.position.copy(pos);
-          const magH = idx === 2 ? 0.105 : 0.148;
-          const magW = idx === 2 ? 0.028 : 0.038;
+          const magH = 0.145;
+          const magW = 0.036;
           const mag = new THREE.Mesh(new THREE.BoxGeometry(magW, magH, 0.026), magMeshMat);
-          mag.rotation.z = idx === 0 ? 0.08 : (idx === 2 ? -0.08 : 0);
           const stripe = new THREE.Mesh(new THREE.BoxGeometry(magW + 0.003, 0.014, 0.028), new THREE.MeshStandardMaterial({ color: magAccentColors[idx], emissive: magAccentColors[idx], emissiveIntensity: 0.35, roughness: 0.4 }));
           stripe.position.y = -magH * 0.28;
           const tip = new THREE.Mesh(new THREE.BoxGeometry(magW - 0.006, 0.016, 0.020), brassTipMat);
           tip.position.y = magH * 0.5 + 0.006;
           g.add(mag); g.add(stripe); g.add(tip);
-          vrBodyRig.add(g);
+          anchor.add(g);
           return g;
         });
 
-        // 胸前最下排实体手雷挂点
-        const vrGrenadePouchPos = new THREE.Vector3(0.0, -0.53, -0.21);
+        // 手雷挂点移至右腰侧（与胸前 4 弹匣槽位彻底物理隔离，绝不再误抓！）
+        const vrGrenadePouchPos = new THREE.Vector3(0.22, -0.50, -0.15);
         const vrGrenadePouchGroup = new THREE.Group();
         vrGrenadePouchGroup.position.copy(vrGrenadePouchPos);
-        const nadeVisual1 = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), nadeMeshMat);
-        nadeVisual1.position.set(-0.055, 0, 0);
-        const nadeVisual2 = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), nadeMeshMat);
-        nadeVisual2.position.set(0.055, 0, 0);
+        const nadePinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2, emissive: 0xca8a04, emissiveIntensity: 0.35 });
+        const buildGrenadeMesh3D = (scale = 1.0) => {
+          const grp = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.042 * scale, 12, 10), nadeMeshMat);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014 * scale, 0.016 * scale, 0.022 * scale, 10), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.35 }));
+          cap.position.y = 0.042 * scale;
+          const pinRing = new THREE.Mesh(new THREE.TorusGeometry(0.018 * scale, 0.0038 * scale, 8, 16), nadePinMat);
+          pinRing.position.set(-0.022 * scale, 0.050 * scale, 0);
+          grp.add(body); grp.add(cap); grp.add(pinRing);
+          grp.userData.pinRing = pinRing;
+          return grp;
+        };
+        const nadeVisual1 = buildGrenadeMesh3D(0.86);
+        nadeVisual1.position.set(-0.04, 0, 0);
+        const nadeVisual2 = buildGrenadeMesh3D(0.86);
+        nadeVisual2.position.set(0.04, 0, 0);
         vrGrenadePouchGroup.add(nadeVisual1); vrGrenadePouchGroup.add(nadeVisual2);
         vrBodyRig.add(vrGrenadePouchGroup);
 
@@ -10282,9 +10331,9 @@
         vrHeldMagMesh.position.set(0, 0.02, -0.04);
         vrHeldMagMesh.visible = false;
 
-        const vrHeldNadeLeft = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), nadeMeshMat);
+        const vrHeldNadeLeft = buildGrenadeMesh3D(1.0);
         vrHeldNadeLeft.position.set(0, 0.01, -0.04); vrHeldNadeLeft.visible = false;
-        const vrHeldNadeRight = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), nadeMeshMat);
+        const vrHeldNadeRight = buildGrenadeMesh3D(1.0);
         vrHeldNadeRight.position.set(0, 0.01, -0.04); vrHeldNadeRight.visible = false;
 
         const vrDroppedMags = [];
@@ -10327,51 +10376,105 @@
           lastWristDraw = nowMs;
           const c = wristCtx;
           c.clearRect(0, 0, 512, 320);
-          c.fillStyle = 'rgba(8, 15, 28, 0.88)';
+          c.fillStyle = 'rgba(8, 15, 28, 0.92)';
           c.fillRect(0, 0, 512, 320);
           c.strokeStyle = '#38bdf8'; c.lineWidth = 4;
           c.strokeRect(4, 4, 504, 312);
+
           // 顶部标题
-          c.fillStyle = '#38bdf8'; c.font = 'bold 22px sans-serif';
-          c.fillText('DELTA FORCE VR · 战术手腕终端', 18, 34);
-          // 血量与护甲条
-          const hpPct = Math.max(0, Math.min(1, (player.hp || 0) / Math.max(1, player.maxHp || 100)));
-          const armPct = Math.max(0, Math.min(1, (player.armor || 0) / Math.max(1, player.maxArmor || 100)));
-          c.fillStyle = '#94a3b8'; c.font = 'bold 18px sans-serif';
-          c.fillText(`❤️ 生命 ${Math.ceil(player.hp || 0)}/${player.maxHp || 100}`, 18, 68);
-          c.fillStyle = '#1e293b'; c.fillRect(190, 50, 300, 22);
-          c.fillStyle = hpPct > 0.45 ? '#22c55e' : (hpPct > 0.2 ? '#f59e0b' : '#ef4444');
-          c.fillRect(190, 50, 300 * hpPct, 22);
-          c.fillStyle = '#94a3b8';
-          c.fillText(`🛡️ 护甲 ${Math.ceil(player.armor || 0)}/${player.maxArmor || 0}`, 18, 102);
-          c.fillStyle = '#1e293b'; c.fillRect(190, 84, 300, 22);
-          c.fillStyle = '#38bdf8';
-          c.fillRect(190, 84, 300 * armPct, 22);
-          // 当前武器与弹药
-          const aw = getActiveWeapon();
-          c.fillStyle = '#facc15'; c.font = 'bold 26px sans-serif';
-          c.fillText(`🔫 ${aw ? aw.name : '空手'}  [${player.ammo} / ${player[getActiveAmmoInfo(aw).reserveKey] || 0}]`, 18, 146);
-          if (player.reloading) {
-            c.fillStyle = '#fb923c'; c.font = 'bold 20px sans-serif';
-            c.fillText('⏳ 正在换弹中...', 18, 176);
+          c.fillStyle = '#38bdf8'; c.font = 'bold 19px sans-serif';
+          c.fillText('DELTA FORCE VR · 部位伤势与头甲终端', 16, 28);
+
+          // 左侧：9分区人体部位状态图（头/胸/腹/双臂/双大腿/双小腿，去掉血条！）
+          const limbs = (player && player.limbs) || {};
+          const partColor = (k) => {
+            const l = limbs[k];
+            if (!l) return '#22c55e';
+            if (l.blacked || l.hp <= 0) return '#0f172a';
+            const r = l.hp / Math.max(1, l.max);
+            if (r < 0.35) return '#ef4444';
+            if (r < 0.72) return '#f59e0b';
+            return '#22c55e';
+          };
+          const drawPart = (k, x, y, w, h, label) => {
+            const l = limbs[k];
+            const isBlk = !!(l && (l.blacked || l.hp <= 0));
+            c.fillStyle = partColor(k);
+            c.fillRect(x, y, w, h);
+            c.strokeStyle = isBlk ? '#ef4444' : '#e2e8f0';
+            c.lineWidth = isBlk ? 2.5 : 1.5;
+            c.strokeRect(x, y, w, h);
+            c.fillStyle = isBlk ? '#f87171' : '#020617';
+            c.font = 'bold 12px sans-serif';
+            c.textAlign = 'center';
+            c.fillText(isBlk ? '黑' : label, x + w / 2, y + h / 2 + 4);
+            c.textAlign = 'left';
+          };
+          // 9 分区人体布局（左侧面板 x: 16..158, y: 38..248）
+          c.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          c.fillRect(14, 36, 148, 212);
+          drawPart('head',       68,  42, 40, 30, '头');
+          drawPart('chest',      60,  76, 56, 36, '胸');
+          drawPart('stomach',    62, 116, 52, 28, '腹');
+          drawPart('leftArm',    26,  76, 28, 66, '左臂');
+          drawPart('rightArm',  122,  76, 28, 66, '右臂');
+          drawPart('leftThigh',  56, 148, 28, 44, '左腿');
+          drawPart('rightThigh', 92, 148, 28, 44, '右腿');
+          drawPart('leftCalf',   58, 196, 26, 44, '左小');
+          drawPart('rightCalf',  92, 196, 26, 44, '右小');
+
+          // 右侧：头盔与护甲防护减伤计算
+          const helmCur = Math.ceil(player.helm || 0), helmMax = Math.max(1, player.maxHelm || 0);
+          const helmPct = player.maxHelm > 0 ? Math.max(0, Math.min(1, helmCur / helmMax)) : 0;
+          const helmRed = Math.round((player.helmReduce || 0) * 100);
+          c.fillStyle = '#e2e8f0'; c.font = 'bold 16px sans-serif';
+          c.fillText(`🪖 头盔 ${helmCur}/${player.maxHelm || 0} (减伤${helmRed}%)`, 174, 56);
+          c.fillStyle = '#1e293b'; c.fillRect(174, 64, 320, 14);
+          c.fillStyle = '#38bdf8'; c.fillRect(174, 64, 320 * helmPct, 14);
+
+          const armCur = Math.ceil(player.armor || 0), armMax = Math.max(1, player.maxArmor || 0);
+          const armPct = player.maxArmor > 0 ? Math.max(0, Math.min(1, armCur / armMax)) : 0;
+          const armRed = Math.round((player.armorReduce || 0) * 100);
+          c.fillStyle = '#e2e8f0';
+          c.fillText(`🛡️ 护甲 ${armCur}/${player.maxArmor || 0} (减伤${armRed}%)`, 174, 100);
+          c.fillStyle = '#1e293b'; c.fillRect(174, 108, 320, 14);
+          c.fillStyle = '#22c55e'; c.fillRect(174, 108, 320 * armPct, 14);
+
+          // 要害变黑警告（头/胸/腹变黑一枪死！）
+          const vitalBlack = (limbs.head && limbs.head.blacked) || (limbs.chest && limbs.chest.blacked) || (limbs.stomach && limbs.stomach.blacked);
+          if (vitalBlack) {
+            c.fillStyle = '#ef4444'; c.font = 'bold 16px sans-serif';
+            c.fillText('☠️ 警告：头/胸/腹已黑！再中1枪即死', 174, 144);
           } else if (player.bleeding > 0) {
-            c.fillStyle = '#ef4444'; c.font = 'bold 20px sans-serif';
-            c.fillText('🩸 流血中！按左手 X 键打药止血', 18, 176);
+            c.fillStyle = '#fb923c'; c.font = 'bold 16px sans-serif';
+            c.fillText('🩸 流血中！按 X/Y 打开背包打药', 174, 144);
           } else {
-            const lootVal = [...(backpack||[]), ...(safebox||[]), ...(rigBag||[])].reduce((s, it) => s + (typeof calcItemTotalValue === 'function' ? calcItemTotalValue(it) : (it.value || 0)), 0);
-            c.fillStyle = '#4ade80'; c.font = 'bold 20px sans-serif';
-            c.fillText(`🎒 背包带出估值: ¥${Math.round(lootVal).toLocaleString()}  · 药品×${(player.meds||0)+(player.medkits||0)}`, 18, 176);
+            c.fillStyle = '#4ade80'; c.font = 'bold 16px sans-serif';
+            c.fillText('✓ 头/胸/腹正常（变黑再中弹即死）', 174, 144);
           }
-          // 撤离/搜包提示
+
+          // 当前武器、枪内子弹 & 胸挂4槽位状态
+          const aw = getActiveWeapon();
+          c.fillStyle = '#facc15'; c.font = 'bold 21px sans-serif';
+          c.fillText(`🔫 ${aw ? aw.name : '空手'} [${player.ammo}/${aw && aw.insertedMag ? aw.insertedMag.maxCap : 0}]`, 174, 176);
+
+          const slotsStr = [0, 1, 2, 3].map(si => {
+            const m = (player.rigMags || []).find(x => x.pouchIdx === si);
+            return m ? `[${m.ammo}]` : '[空]';
+          }).join(' ');
+          c.fillStyle = '#cbd5e1'; c.font = 'bold 16px sans-serif';
+          c.fillText(`胸挂4槽: ${slotsStr}  💣×${(player.frags||0)+(player.impacts||0)+(player.smokesNade||0)}`, 174, 206);
+
           const exDist = Math.hypot((extractPos.x || 0) - player.x, (extractPos.y || 0) - player.y);
-          c.fillStyle = extractState === 'open' ? '#4ade80' : '#cbd5e1';
-          c.font = 'bold 19px sans-serif';
-          c.fillText(extractState === 'open' ? `🚁 撤离点已开启 · 距离 ${exDist.toFixed(1)}m` : `📍 距撤离点 ${exDist.toFixed(1)}m · 拉闸开启撤离`, 18, 212);
+          c.fillStyle = extractState === 'open' ? '#4ade80' : '#94a3b8';
+          c.font = 'bold 15px sans-serif';
+          c.fillText(extractState === 'open' ? `🚁 撤离已开 · ${exDist.toFixed(1)}m` : `📍 距撤离点 ${exDist.toFixed(1)}m`, 174, 234);
+
           // 底部手柄速查
-          c.fillStyle = '#0f172a'; c.fillRect(14, 232, 484, 72);
-          c.fillStyle = '#94a3b8'; c.font = '16px sans-serif';
-          c.fillText('左摇杆:移动  摸胸/背/腰+右抓握:拿枪  A:跳  B:激素针/技能', 24, 260);
-          c.fillText('X/Y:开关背包  左抓握:抽/拔弹匣(贴枪自动吸)  贴枪左抓握:拉栓', 24, 288);
+          c.fillStyle = '#0f172a'; c.fillRect(14, 256, 484, 52);
+          c.fillStyle = '#94a3b8'; c.font = '14px sans-serif';
+          c.fillText('右抓握:胸主枪/背副枪/左胯手枪/右腰雷  左手靠近按左扳机:拔手雷拉环', 22, 278);
+          c.fillText('左抓握:抽4槽弹匣/拔空弹匣/贴枪拉栓  A:跳 B:激素针 X/Y:背包', 22, 298);
           wristTex.needsUpdate = true;
         }
 
@@ -10428,6 +10531,14 @@
           const session = renderer.xr && renderer.xr.getSession ? renderer.xr.getSession() : null;
           if (!session) return;
           eng.vrActive = true;
+          // 防止按下 Quest 菜单键切到虚拟屏幕后按键状态卡死
+          if (session.visibilityState && session.visibilityState !== 'visible') {
+            vrInput.semiLock = false;
+            vrInput.prevBtn.lGrip = false; vrInput.prevBtn.rGrip = false;
+            vrInput.prevBtn.lTrig = false; vrInput.prevBtn.rTrig = false;
+            vrHmdPrev.valid = false;
+            return;
+          }
 
           // 0. 同步现实走位防穿墙碰撞 & 刷新 vrRig 矩阵
           try { syncVrRigWithRoomScaleCollision(true); } catch (colErr) {}
@@ -10469,8 +10580,17 @@
             vrBackRifleSlot.visible = player.weapons.length >= 2 && (!vrInput.holdingGun || player.activeWepIdx !== 1);
             vrHipPistolSlot.visible = player.weapons.length >= 3 && (!vrInput.holdingGun || player.activeWepIdx !== 2);
             vrGrenadePouchGroup.visible = totalNades > 0;
+            // 确保胸挂每个弹匣都有唯一槽位 pouchIdx (0..3)，拿走一个就空一个，绝不自动补货！
+            const rigMagsList = player.rigMags || [];
+            rigMagsList.forEach((m) => {
+              if (typeof m.pouchIdx !== 'number' || m.pouchIdx < 0 || m.pouchIdx > 3) {
+                for (let si = 0; si < 4; si++) {
+                  if (!rigMagsList.some(x => x !== m && x.pouchIdx === si)) { m.pouchIdx = si; break; }
+                }
+              }
+            });
             vrMagPouchMeshes.forEach((pm, sIdx) => {
-              pm.visible = (player.rigMags || []).some(m => m.slotIdx === sIdx);
+              pm.visible = rigMagsList.some(m => m.pouchIdx === sIdx);
             });
 
             vrRig.updateMatrixWorld(true);
@@ -10498,7 +10618,9 @@
             backL = toRigLocal(vrBackRifleSlot);
             hipL = toRigLocal(vrHipPistolSlot);
             nadeL = toRigLocal(vrGrenadePouchGroup);
-            magPouchL = toRigLocal(vrMagPouchMeshes[1]);
+            magPouchL = toRigLocal(vrMagSlotAnchors[1]);
+            const magSlotLocals = vrMagSlotAnchors.map(a => toRigLocal(a));
+            vrInput._magSlotLocals = magSlotLocals;
 
             // 计算右手枪弹匣井真实 3D 位置（位于枪身下方），左手拿弹匣靠近即磁吸卡入！
             const magWellLocal = rLocal.clone().add(new THREE.Vector3(0, -0.05, -0.06));
@@ -10522,6 +10644,12 @@
 
             vrHeldNadeLeft.visible = !!(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left');
             vrHeldNadeRight.visible = !!(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right');
+            if (vrHeldNadeLeft.userData && vrHeldNadeLeft.userData.pinRing) {
+              vrHeldNadeLeft.userData.pinRing.visible = !(vrInput.heldGrenade && vrInput.heldGrenade.pinPulled);
+            }
+            if (vrHeldNadeRight.userData && vrHeldNadeRight.userData.pinRing) {
+              vrHeldNadeRight.userData.pinRing.visible = !(vrInput.heldGrenade && vrInput.heldGrenade.pinPulled);
+            }
             if (vrInput.heldGrenade && vrInput.heldGrenade.pinPulled) {
               vrInput.heldGrenade.fuse -= dt;
               if (vrInput.heldGrenade.fuse <= 0) {
@@ -10533,12 +10661,12 @@
 
           const tryGrabGrenade = (hand, handLocal) => {
             if (vrInput.heldGrenade || totalNades <= 0) return false;
-            if (handLocal.distanceTo(nadeL) < 0.30) {
+            if (handLocal.distanceTo(nadeL) < 0.24) {
               const kind = player.frags > 0 ? 'frag' : (player.impacts > 0 ? 'impact' : 'smoke');
               if (kind === 'frag') player.frags--; else if (kind === 'impact') player.impacts--; else player.smokesNade--;
               vrInput.heldGrenade = { hand, kind, pinPulled: false, fuse: 3.0 };
               eng.pulseVrHaptic(hand, 0.45, 35);
-              showToast('💣 已抽出胸挂手雷！按扳机拔销，挥手松握把抛出！');
+              showToast(hand === 'right' ? '💣 已抓起手雷！左手靠近按【左扳机】拔掉拉环，再挥手松开右握把投出！' : '💣 已抓起手雷！右手靠近按【右扳机】拔掉拉环，再挥手松开左握把投出！');
               updateGrenadeHUD();
               return true;
             }
@@ -10551,7 +10679,7 @@
             vrInput.heldGrenade = null;
             if (!g.pinPulled) {
               if (g.kind === 'frag') player.frags++; else if (g.kind === 'impact') player.impacts++; else player.smokesNade++;
-              showToast('📌 未拔销，手雷已安全放回胸挂');
+              showToast('📌 未拔拉环，手雷已放回右腰（用左手靠近按左扳机拔拉环）');
               updateGrenadeHUD();
               return;
             }
@@ -10601,13 +10729,16 @@
               const lGripNow = grip > 0.45;
               const lTrigNow = trig > 0.35;
 
+              // 双手拔手雷拉环：右手握雷时，左手靠近并按【左扳机】即可拔掉拉环开始倒计时！
+              if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right' && !vrInput.heldGrenade.pinPulled && lTrigNow && !vrInput.prevBtn.lTrig && lLocal.distanceTo(rLocal) < 0.36) {
+                vrInput.heldGrenade.pinPulled = true;
+                playTone(1750, 0.06, 'triangle', 0.16, 2600);
+                eng.pulseVrHaptic('left', 0.70, 55);
+                eng.pulseVrHaptic('right', 0.65, 50);
+                showToast('🔥 拉环已拔掉！3秒倒计时开始，挥手松开右握把投出！');
+              }
+
               if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') {
-                if (lTrigNow && !vrInput.heldGrenade.pinPulled) {
-                  vrInput.heldGrenade.pinPulled = true;
-                  playTone(1750, 0.06, 'triangle', 0.16, 2600);
-                  eng.pulseVrHaptic('left', 0.65, 50);
-                  showToast('🔥 插销已拔！用力向前挥手并松开左握把抛出手雷！');
-                }
                 if (!lGripNow) releaseHeldGrenade('left', lWorld, vrInput.lHandVel);
               } else if (vrInput.heldMag) {
                 if (lTrigNow) {
@@ -10618,9 +10749,20 @@
                   }
                 } else { vrInput.packTimer = 0; }
                 if (!lGripNow) {
-                  if (lLocal.distanceTo(magPouchL) < 0.42) {
+                  // 找胸前最近的空槽位（0..3）回收弹匣；满4槽或离胸太远则直接丢弃
+                  const slotsLoc = vrInput._magSlotLocals || [];
+                  let bestEmptySlot = -1, bestEmptyDist = 0.28;
+                  for (let si = 0; si < 4; si++) {
+                    const occupied = (player.rigMags || []).some(m => m.pouchIdx === si);
+                    if (!occupied && slotsLoc[si]) {
+                      const dd = lLocal.distanceTo(slotsLoc[si]);
+                      if (dd < bestEmptyDist) { bestEmptyDist = dd; bestEmptySlot = si; }
+                    }
+                  }
+                  if (bestEmptySlot >= 0) {
+                    vrInput.heldMag.pouchIdx = bestEmptySlot;
                     player.rigMags.push(vrInput.heldMag);
-                    showToast(`📥 弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）已插回胸挂`);
+                    showToast(`📥 弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）已回收至胸挂 ${bestEmptySlot + 1} 号槽`);
                     eng.pulseVrHaptic('left', 0.35, 30);
                   } else {
                     spawnDroppedMag(lWorld);
@@ -10648,38 +10790,44 @@
                     else if (activeLootBox.items.length === 0 && typeof closeLootModal === 'function') closeLootModal();
                   } else if (state === 'playing') {
                     const aw = getActiveWeapon();
-                    // ① 左手靠近右手枪 + 未上膛 -> 拉栓上膛！
-                    if (aw && aw.insertedMag && !aw.chambered && lLocal.distanceTo(rLocal) < 0.38) {
+                    const nearGun = vrInput.holdingGun && (lLocal.distanceTo(rLocal) < 0.34);
+                    // 计算离左手最近的胸挂有弹匣槽位 vs 右腰手雷槽位（严格就近优先，绝不误抓手雷！）
+                    const slotsLoc = vrInput._magSlotLocals || [];
+                    let nearMagSlot = -1, nearMagDist = 0.24;
+                    for (let si = 0; si < 4; si++) {
+                      if (slotsLoc[si] && (player.rigMags || []).some(m => m.pouchIdx === si)) {
+                        const dd = lLocal.distanceTo(slotsLoc[si]);
+                        if (dd < nearMagDist) { nearMagDist = dd; nearMagSlot = si; }
+                      }
+                    }
+                    const nadeDist = (totalNades > 0 && !vrInput.heldGrenade) ? lLocal.distanceTo(nadeL) : 99;
+
+                    // ① 左手靠近右手枪 + 枪里有【带子弹的未上膛弹匣】-> 拉栓上膛！
+                    if (nearGun && aw && aw.insertedMag && aw.insertedMag.ammo > 0 && !aw.chambered) {
                       aw.chambered = true;
                       playTone(980, 0.06, 'sawtooth', 0.14, 620);
                       setTimeout(() => playTone(1260, 0.055, 'triangle', 0.16, 860), 140);
                       eng.pulseVrHaptic('left', 0.75, 65);
                       eng.pulseVrHaptic('right', 0.60, 50);
                       showToast('⚡ 拉栓上膛完成！可以开火！');
-                    } else if (tryGrabGrenade('left', lLocal)) {
-                      // ② 摸弹匣下方雷槽抽手雷
-                    } else if (lLocal.distanceTo(magPouchL) < 0.42) {
-                      // ③ 摸胸挂抽弹匣（优先抽当前枪械最满弹匣）
-                      let mIdx = -1, bestAmmo = -1;
-                      (player.rigMags || []).forEach((m, idx) => {
-                        if (m.slotIdx === player.activeWepIdx && m.ammo > bestAmmo) { bestAmmo = m.ammo; mIdx = idx; }
-                      });
-                      if (mIdx < 0 && player.rigMags && player.rigMags.length > 0) mIdx = 0;
-                      if (mIdx >= 0) {
-                        vrInput.heldMag = player.rigMags.splice(mIdx, 1)[0];
-                        eng.pulseVrHaptic('left', 0.45, 35);
-                        showToast(`🧲 已抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴近右手枪装弹 / 按左扳机压弹`);
-                      } else {
-                        showToast('⚠️ 胸挂备用弹匣已空！');
-                      }
-                    } else if (aw && aw.insertedMag && lLocal.distanceTo(rLocal) < 0.34) {
-                      // ④ 左手靠近右手枪底拔出弹匣
+                    } else if (nearGun && aw && aw.insertedMag) {
+                      // ② 左手靠近右手枪 + 空弹匣或已上膛弹匣 -> 干净拔出弹匣！
                       vrInput.heldMag = aw.insertedMag;
                       aw.insertedMag = null;
                       syncActiveWeaponMag();
                       eng.pulseVrHaptic('left', 0.45, 35);
-                      showToast(`📤 已拔出弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴胸松手插回 / 离胸松手丢弃`);
+                      showToast(`📤 已拔出弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴胸空槽回收 / 离胸丢弃`);
                       updateHUD();
+                    } else if (nearMagSlot >= 0 && nearMagDist <= nadeDist) {
+                      // ③ 精确抓起胸前对应槽位的实体弹匣（该槽立刻变空，不自动补货！）
+                      const mIdx = (player.rigMags || []).findIndex(m => m.pouchIdx === nearMagSlot);
+                      if (mIdx >= 0) {
+                        vrInput.heldMag = player.rigMags.splice(mIdx, 1)[0];
+                        eng.pulseVrHaptic('left', 0.45, 35);
+                        showToast(`🧲 已从 ${nearMagSlot + 1} 号槽抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴枪自动磁吸装弹`);
+                      }
+                    } else if (nadeDist < 0.24 && tryGrabGrenade('left', lLocal)) {
+                      // ④ 摸右腰手雷位抓手雷
                     } else {
                       tryInteract();
                       eng.pulseVrHaptic('left', 0.35, 30);
@@ -10713,28 +10861,31 @@
               const rGripNow = grip > 0.45;
               const rTrigNow = trig > 0.35;
 
+              // 若左手握雷，右手靠近按右扳机也可拔拉环
+              if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left' && !vrInput.heldGrenade.pinPulled && rTrigNow && !vrInput.prevBtn.rTrig && rLocal.distanceTo(lLocal) < 0.36) {
+                vrInput.heldGrenade.pinPulled = true;
+                playTone(1750, 0.06, 'triangle', 0.16, 2600);
+                eng.pulseVrHaptic('left', 0.65, 50);
+                eng.pulseVrHaptic('right', 0.70, 55);
+                showToast('🔥 拉环已拔掉！3秒倒计时开始，挥手松开左握把投出！');
+              }
+
               if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right') {
-                if (rTrigNow && !vrInput.heldGrenade.pinPulled) {
-                  vrInput.heldGrenade.pinPulled = true;
-                  playTone(1750, 0.06, 'triangle', 0.16, 2600);
-                  eng.pulseVrHaptic('right', 0.65, 50);
-                  showToast('🔥 插销已拔！用力向前挥手并松开右握把抛出手雷！');
-                }
                 if (!rGripNow) releaseHeldGrenade('right', rWorld, vrInput.rHandVel);
               } else {
                 if (!rTrigNow) vrInput.semiLock = false;
                 vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock;
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
-                  if (rLocal.distanceTo(hipL) < 0.44 && player.weapons.length >= 3) {
+                  if (rLocal.distanceTo(hipL) < 0.38 && player.weapons.length >= 3) {
                     if (vrInput.holdingGun && player.activeWepIdx === 2) {
                       vrInput.holdingGun = false;
                       eng.pulseVrHaptic('right', 0.35, 30);
-                      showToast('📥 手枪已插回右腰枪套');
+                      showToast('📥 手枪已插回左胯部枪套');
                     } else {
                       switchWeaponBySlot(3);
                       vrInput.holdingGun = true;
                       eng.pulseVrHaptic('right', 0.55, 42);
-                      showToast('🔫 已从右腰拔出手枪！');
+                      showToast('🔫 已从左胯部拔出手枪！');
                     }
                   } else if (rLocal.distanceTo(backL) < 0.54 && player.weapons.length >= 2) {
                     if (vrInput.holdingGun && player.activeWepIdx === 1) {
@@ -10815,8 +10966,8 @@
               try { await gl.makeXRCompatible(); } catch (xrCompatErr) { console.warn('makeXRCompatible:', xrCompatErr); }
             }
 
-            // 关键修复2：使用安全近裁剪面与清零局部相机偏移，防止 Quest 3 深度缓冲黑屏或穿墙！
-            camera.near = 0.05; camera.far = 85;
+            // 关键修复2：近裁剪面设为 0.02，贴脸开镜/机瞄绝不裁切消失，同时避免深度缓冲黑屏！
+            camera.near = 0.02; camera.far = 85;
             camera.position.set(0, 0, 0);
             camera.rotation.set(0, 0, 0);
             camera.updateProjectionMatrix();
@@ -10829,6 +10980,27 @@
             } catch (e1) {
               session = await navigator.xr.requestSession('immersive-vr');
             }
+
+            // 关键修复：按 Quest 菜单键切到虚拟屏幕再切回游戏时，立刻重置手柄按键锁与会话状态，绝不卡死！
+            session.addEventListener('visibilitychange', () => {
+              vrInput.semiLock = false;
+              vrInput.fire = false;
+              vrInput.ads = false;
+              vrInput.moveX = 0;
+              vrInput.moveY = 0;
+              vrInput.prevBtn = { lGrip: false, lTrig: false, rGrip: false, rTrig: false, rStick: false, a: false, b: false, x: false, y: false };
+              vrHmdPrev.valid = false;
+              if (session.visibilityState === 'visible') {
+                eng.vrActive = true;
+                if (state === 'paused') {
+                  state = 'playing';
+                  const po = document.getElementById('pause-overlay');
+                  if (po) po.style.display = 'none';
+                }
+                try { attachVrHands(); } catch (e) {}
+                showToast('🥽 已切回 VR 战场，双手柄交互已恢复！');
+              }
+            });
 
             session.addEventListener('end', () => {
               eng.vrActive = false;
@@ -10861,7 +11033,7 @@
               const po = document.getElementById('pause-overlay');
               if (po) po.style.display = 'none';
             }
-            // 开局在 VR 里默认空手（主枪挂胸前，按右抓握键抓起），且枪内无弹匣（全部弹匣整齐放在胸前弹匣位，需手动拔插装弹！）
+            // 开局在 VR 里默认空手（主枪挂胸前，按右抓握键抓起），且枪内无弹匣；胸前最多装 4 个独立弹匣槽位（不自动补货！）
             vrInput.holdingGun = false;
             if (player && player.weapons) {
               player.rigMags = player.rigMags || [];
@@ -10873,6 +11045,8 @@
                   w.ammo = 0;
                 }
               });
+              if (player.rigMags.length > 4) player.rigMags = player.rigMags.slice(0, 4);
+              player.rigMags.forEach((m, idx) => { m.pouchIdx = idx; });
               syncActiveWeaponMag();
               updateHUD();
             }
@@ -11861,7 +12035,7 @@
             fpGunMesh.visible = !hideForTube && !player.grenadeMode && (!isVrNow || vrInput.holdingGun);
             // 当完全进入2D宽框精准瞄具时，隐藏3D镜框自身避免双层重叠遮挡，同时枪身稳稳保留在下方！
             if (fpGunMesh.userData && fpGunMesh.userData.opticGroup) {
-              fpGunMesh.userData.opticGroup.visible = adsLerp < 0.62;
+              fpGunMesh.userData.opticGroup.visible = isVrNow ? true : (adsLerp < 0.62);
             }
             const optY = (fpGunMesh.userData && fpGunMesh.userData.opticY) ? fpGunMesh.userData.opticY : 0.114;
             const bobX = Math.cos(bobTime * 1.1) * 0.009 * walkBobAmt * (1 - adsLerp * 0.85);
