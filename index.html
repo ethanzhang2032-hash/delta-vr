@@ -4648,7 +4648,7 @@
       smokeUsed: false, healUsed: false,
       smokeCharges: 0,
       healCharges: isPmc ? 2 : (isElite ? 1 : 0),
-      flashCharges: isPmc ? 1 : 0,
+      flashCharges: 0,
       scanCd: isPmc ? 6 : 99,
       isAds: false, adsTimer: 0, strafeDir: Math.random() < 0.5 ? -1 : 1, strafeTimer: 1.2,
       patrolDir: Math.random() * Math.PI * 2, patrolTimer: 2
@@ -6961,11 +6961,7 @@
         e.hp = Math.min(e.maxHp, e.hp + (e.isPmc ? 65 : 35));
         if (e.isPmc) { SFX.stimHeal(); showToast(`💉 SAIN 干员「${e.pmcName}」退回掩体注射急救针！`); }
       }
-      if (e.isPmc && e.alertTimer > 0 && !canSee && e.scanCd <= 0 && dist < 14) {
-        e.scanCd = 14; scanWaves.push({ x: e.x, y: e.y, r: 0.4, maxR: 11 }); SFX.scanPulse();
-        e.alertTimer = 12;
-        showToast(`📡 SAIN 干员「${e.pmcName}」释放侦察脉冲锁定了你的位置！`);
-      }
+      // 彻底禁止 AI/Bot/敌方干员释放侦察脉冲或任何投掷物特效
       if (e.alertTimer > 0) {
         const tx = (canSee || e.lastKnownX == null) ? player.x : e.lastKnownX;
         const ty = (canSee || e.lastKnownY == null) ? player.y : e.lastKnownY;
