@@ -1347,10 +1347,12 @@
     let magSeq = 1;
     pObj.weapons.forEach((w, slotIdx) => {
       const cap = Math.max(1, w.mag || 30);
-      const wantCnt = isRange ? 4 : Math.max(1, counts[slotIdx] || 2);
+      const isPistolW = (slotIdx === 2) || (w.cat === '手枪');
+      // 手枪位固定给 2 个备用弹匣（枪里1个 + 左胯2个槽位）；步枪位最多 4 个备用弹匣！
+      const wantCnt = isPistolW ? 3 : (isRange ? 5 : Math.min(5, Math.max(2, counts[slotIdx] || 3)));
       const isT6 = requiresT6Ammo(w.id) || (canUseT6Ammo(w.id) && pObj.reserveT6 > 0);
       const firstAmmo = isRange ? cap : Math.min(cap, w.ammo || cap);
-      w.insertedMag = { id: 'mag_' + (magSeq++), slotIdx, weaponId: w.id, weaponName: w.short || w.name, maxCap: cap, ammo: firstAmmo, isT6 };
+      w.insertedMag = { id: 'mag_' + (magSeq++), slotIdx, isPistolMag: isPistolW, weaponId: w.id, weaponName: w.short || w.name, maxCap: cap, ammo: firstAmmo, isT6 };
       w.chambered = firstAmmo > 0;
       w.ammo = firstAmmo;
       for (let m = 1; m < wantCnt; m++) {
@@ -1363,7 +1365,7 @@
           fill = Math.min(cap, avail);
           pObj[resKey] = Math.max(0, avail - fill);
         }
-        pObj.rigMags.push({ id: 'mag_' + (magSeq++), slotIdx, weaponId: w.id, weaponName: w.short || w.name, maxCap: cap, ammo: fill, isT6 });
+        pObj.rigMags.push({ id: 'mag_' + (magSeq++), slotIdx, isPistolMag: isPistolW, weaponId: w.id, weaponName: w.short || w.name, maxCap: cap, ammo: fill, isT6 });
       }
     });
     if (pObj.weapons[0]) {
@@ -4049,7 +4051,6 @@
     const uneqHelmBtn = document.getElementById('btn-unequip-helm');
     if (uneqHelmBtn && helm) uneqHelmBtn.onclick = () => {
       initAudio();
-      if (getStashUsedCells() + 1 > STASH_MAX_CELLS) { showToast('物品栏空间不足（需 1 格）！'); return; }
       profile.stash.push(makeHelmetStashItem(helm.id, ld.helmetHp));
       ld.helmetId = null; ld.helmetHp = 0;
       activeStashTab = 'items'; SFX.drop(); saveProfile(); renderLobby();
@@ -4066,7 +4067,6 @@
     const uneqBtn = document.getElementById('btn-unequip-armor');
     if (uneqBtn && armor) uneqBtn.onclick = () => {
       initAudio();
-      if (getStashUsedCells() + 2 > STASH_MAX_CELLS) { showToast('物品栏空间不足（需 2 格）！'); return; }
       profile.stash.push(makeArmorStashItem(armor.id, ld.armorHp));
       ld.armorId = null; ld.armorHp = 0;
       activeStashTab = 'items';
@@ -4076,8 +4076,11 @@
     const uneqRigBtn = document.getElementById('btn-unequip-rig');
     if (uneqRigBtn && rig) uneqRigBtn.onclick = () => {
       initAudio();
-      if ((ld.rigItems || []).length > 0) { showToast('⚠️ 胸挂里还有物品，必须完全清空后才能取下！'); return; }
-      if (getStashUsedCells() + 2 > STASH_MAX_CELLS) { showToast('物品栏空间不足（需 2 格）！'); return; }
+      if ((ld.rigItems || []).length > 0) {
+        const moved = ld.rigItems.splice(0);
+        moved.forEach(it => profile.stash.push(it));
+        showToast(`📦 胸挂内 ${moved.length} 件物资已自动退回仓库！`);
+      }
       profile.stash.push(makeRigStashItem(rig.id));
       ld.rigId = null; activeStashTab = 'items';
       SFX.drop(); saveProfile(); renderLobby();
@@ -4086,7 +4089,6 @@
     const uneqBagBtn = document.getElementById('btn-unequip-bag');
     if (uneqBagBtn && bag) uneqBagBtn.onclick = () => {
       initAudio();
-      if (getStashUsedCells() + 2 > STASH_MAX_CELLS) { showToast('物品栏空间不足（需 2 格）！'); return; }
       profile.stash.push(makeBagStashItem(bag.id));
       ld.bagId = null; activeStashTab = 'items';
       SFX.drop(); saveProfile(); renderLobby();
@@ -10396,23 +10398,39 @@
         vrHipPistolSlot.add(hipPistolProxy);
         vrBodyRig.add(vrHipPistolSlot);
 
-        // 左胯部独立手枪弹夹套（带实体 3D 弹夹套外壳，专放手枪弹匣！）
-        const vrPistolMagAnchor = new THREE.Group();
-        vrPistolMagAnchor.position.set(-0.22, -0.50, -0.12);
+        // 左胯部双联独立手枪弹夹套（2个独立3D弹夹槽 pouchIdx=4、5，仅放手枪弹匣！）
         const pmWallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, metalness: 0.35 });
-        const pmSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.088, 0.034), pmWallMat);
-        pmSleeve.position.y = -0.02;
-        const pmRim = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.006, 0.038), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.7 }));
-        pmRim.position.y = 0.026;
-        vrPistolMagAnchor.add(pmSleeve); vrPistolMagAnchor.add(pmRim);
-        const vrPistolMagVisual = new THREE.Group();
-        const pmBody = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.108, 0.020), magMeshMat);
-        const pmTip = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.014, 0.016), brassTipMat);
-        pmTip.position.y = 0.058;
-        vrPistolMagVisual.add(pmBody); vrPistolMagVisual.add(pmTip);
-        vrPistolMagVisual.position.y = 0.01;
-        vrPistolMagAnchor.add(vrPistolMagVisual);
-        vrBodyRig.add(vrPistolMagAnchor);
+        const vrPistolMagAnchors = [];
+        const vrPistolMagVisuals = [];
+        const vrPistolMagRims = [];
+        const pistolMagOffsets = [
+          new THREE.Vector3(-0.22, -0.50, -0.155),
+          new THREE.Vector3(-0.22, -0.50, -0.085)
+        ];
+        pistolMagOffsets.forEach((pPos) => {
+          const anc = new THREE.Group();
+          anc.position.copy(pPos);
+          const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.088, 0.034), pmWallMat);
+          sleeve.position.y = -0.02;
+          const rim = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.006, 0.038), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.75 }));
+          rim.position.y = 0.026;
+          anc.add(sleeve, rim);
+          const vis = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.108, 0.020), magMeshMat);
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.014, 0.016), brassTipMat);
+          tip.position.y = 0.058;
+          vis.add(body, tip);
+          vis.position.y = 0.01;
+          vis.userData.tip = tip;
+          anc.add(vis);
+          vrBodyRig.add(anc);
+          vrPistolMagAnchors.push(anc);
+          vrPistolMagVisuals.push(vis);
+          vrPistolMagRims.push(rim);
+        });
+        const vrPistolMagAnchor = vrPistolMagAnchors[0];
+        const vrPistolMagVisual = vrPistolMagVisuals[0];
+        const pmRim = vrPistolMagRims[0];
 
         // 胸前 4 个独立实体弹匣槽位（最多带 4 个，拿走即变空槽，绝不自动补货！）
         const vrMagPouchPositions = [
@@ -11005,11 +11023,20 @@
               for (let si = 0; si < 3; si++) {
                 addBtn(22 + si * 150, 62, 142, 38, slotLabels[si], hui.gsSlot === si ? '#059669' : '#1e293b', '#ffffff', () => { hui.gsSlot = si; drawVrBagPanel(true); });
               }
-              const cats = [...ATTACH_CATEGORIES.map((ac, idx) => ({ idx, label: ac.label.replace(/\(.*\)/, ''), key: ac.key, list: ac.list })), { idx: 99, label: '💣投掷物', key: 'nades', list: [] }];
-              const catBtns = cats.slice(0, 9);
-              catBtns.forEach((ct, ci) => {
-                const bw = Math.floor(980 / catBtns.length) - 6;
-                addBtn(22 + ci * (bw + 6), 108, bw, 42, ct.label.slice(0, 4), hui.gsCat === ct.idx ? '#7e22ce' : '#1e293b', '#ffffff', () => { hui.gsCat = ct.idx; hui.page = 0; drawVrBagPanel(true); });
+              // 双排完整展示全部 10 大配件类别（枪口/瞄准镜/枪管/枪托/前握把/后握把/护木/弹匣/左导轨/右导轨）+ 投掷物，绝不截断！
+              const cats = [
+                ...ATTACH_CATEGORIES.map((ac, idx) => ({ idx, label: ac.label.replace(/\(.*\)/, ''), key: ac.key, list: ac.list })),
+                { idx: 99, label: '💣投掷物', key: 'nades', list: [] }
+              ];
+              const row1 = cats.slice(0, 6);
+              const row2 = cats.slice(6);
+              row1.forEach((ct, ci) => {
+                const bw = Math.floor(980 / row1.length) - 6;
+                addBtn(22 + ci * (bw + 6), 104, bw, 36, ct.label, hui.gsCat === ct.idx ? '#7e22ce' : '#1e293b', '#ffffff', () => { hui.gsCat = ct.idx; hui.page = 0; drawVrBagPanel(true); });
+              });
+              row2.forEach((ct, ci) => {
+                const bw = Math.floor(980 / Math.max(1, row2.length)) - 6;
+                addBtn(22 + ci * (bw + 6), 144, bw, 36, ct.label, hui.gsCat === ct.idx ? '#7e22ce' : '#1e293b', '#ffffff', () => { hui.gsCat = ct.idx; hui.page = 0; drawVrBagPanel(true); });
               });
               if (hui.gsCat === 99) {
                 const nades = [
@@ -11018,7 +11045,7 @@
                   { label: '💨 战术烟雾弹 ×2 (¥22,000)', bg: '#3f1d0b', fg: '#fef08a', onClick: () => { if ((profile.coins||0)<22000){showToast('⚠️ 哈夫币不足！');return;} profile.coins-=22000; profile.loadout.smokesNade=(profile.loadout.smokesNade||0)+2; if(player)player.smokesNade+=2; SFX.buy(); saveProfile(); updateGrenadeHUD(); showToast('💨 已购入烟雾弹×2！'); drawVrBagPanel(true); } },
                   { label: '💣 全套战术投掷物大礼包 (¥120,000)', bg: '#7c2d12', fg: '#fef08a', onClick: () => { if ((profile.coins||0)<120000){showToast('⚠️ 哈夫币不足！');return;} profile.coins-=120000; profile.loadout.frags=(profile.loadout.frags||0)+3; profile.loadout.impacts=(profile.loadout.impacts||0)+1; profile.loadout.smokesNade=(profile.loadout.smokesNade||0)+2; if(player){player.frags+=3;player.impacts+=1;player.smokesNade+=2;} SFX.buy(); saveProfile(); updateGrenadeHUD(); showToast('💣 全套投掷物已挂满腰带！'); drawVrBagPanel(true); } }
                 ];
-                renderPagedGrid(nades, 164, 8);
+                renderPagedGrid(nades, 190, 8);
               } else {
                 const curCat = ATTACH_CATEGORIES[hui.gsCat] || ATTACH_CATEGORIES[0];
                 const gTarget = profile.loadout.weapons && profile.loadout.weapons[hui.gsSlot];
@@ -11036,15 +11063,26 @@
                       gt.attachments = gt.attachments || defaultAttachments();
                       gt.attachments[curCat.key] = md.id;
                       if (player && player.weapons && player.weapons[hui.gsSlot]) {
-                        player.weapons[hui.gsSlot].attachments = { ...gt.attachments };
+                        const pw = player.weapons[hui.gsSlot];
+                        pw.attachments = { ...gt.attachments };
+                        if (curCat.key === 'opticId') player.optic = md;
+                        if (curCat.key === 'muzzleId') player.muzzle = md;
+                        if (curCat.key === 'stockId') player.stock = md;
+                        if (curCat.key === 'gripId') player.grip = md;
+                        if (curCat.key === 'funcId') player.laserLeft = md.id !== 'none';
+                        if (curCat.key === 'rail2Id') player.laserRight = md.id !== 'none';
+                        if (curCat.key === 'magId' && md.magBonus) {
+                          pw.mag = Math.max(pw.mag || 30, (WEAPON_CATALOG.find(x => x.id === pw.id)?.mag || 30) + md.magBonus);
+                          player.maxAmmo = pw.mag;
+                        }
                       }
                       SFX.buy(); saveProfile();
-                      showToast(`🔧 已为武器安装：${md.name}`);
+                      showToast(`🔧 已安装【${curCat.label.replace(/\(.*\)/, '')}】：${md.name}`);
                       drawVrBagPanel(true);
                     }
                   };
                 });
-                renderPagedGrid(modEntries, 164, 8);
+                renderPagedGrid(modEntries, 190, 8);
               }
             }
             vrBagTex.needsUpdate = true;
@@ -11082,13 +11120,42 @@
               c.fillStyle = '#38bdf8'; c.font = '17px sans-serif';
               c.fillText(magInfo, 44, y0 + 82);
               const slotIdxCapture = i;
-              addBtn(44, y0 + 94, 134, 40, isAct ? '✓ 拿在手上' : '🔄 切换装备', '#16a34a', '#ffffff', () => {
+              addBtn(40, y0 + 94, 92, 40, isAct ? '✓ 手持' : '🔄 装备', '#16a34a', '#ffffff', () => {
                 switchWeaponBySlot(slotIdxCapture + 1);
                 vrInput.holdingGun = true;
                 showToast(`🔫 已切换并装备：${w.name}`);
                 drawVrBagPanel(true);
               });
-              addBtn(190, y0 + 94, 134, 40, '🗑️ 丢弃枪械', '#991b1b', '#ffffff', () => {
+              addBtn(138, y0 + 94, 96, 40, '🎒 入包', '#0284c7', '#ffffff', () => {
+                const stowed = player.weapons[slotIdxCapture];
+                if (!stowed) return;
+                const wItem = makeWeaponStashItem(stowed.id, stowed.attachments || defaultAttachments(), stowed.uid);
+                if (isHubMode) {
+                  player.weapons.splice(slotIdxCapture, 1);
+                  if (profile.loadout.weapons && profile.loadout.weapons[slotIdxCapture]) profile.loadout.weapons.splice(slotIdxCapture, 1);
+                  profile.armory.push(wItem);
+                  if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                  saveProfile();
+                } else if (typeof findGridFit === 'function' && player.bag) {
+                  wItem.unlocked = true;
+                  const fit = findGridFit(backpack, player.bag.cols, player.bag.rows, wItem.w || 2, wItem.h || 1);
+                  if (!fit) { showToast('⚠️ 背包空间不足，无法塞入该枪械！'); return; }
+                  wItem.gx = fit.gx; wItem.gy = fit.gy;
+                  if (fit.rotated) { const tw = wItem.w; wItem.w = wItem.h; wItem.h = tw; }
+                  backpack.push(wItem);
+                  player.weapons.splice(slotIdxCapture, 1);
+                } else {
+                  backpack.push(wItem);
+                  player.weapons.splice(slotIdxCapture, 1);
+                }
+                if (player.activeWepIdx >= player.weapons.length) player.activeWepIdx = Math.max(0, player.weapons.length - 1);
+                if (player.weapons.length === 0) vrInput.holdingGun = false;
+                else switchWeaponBySlot(player.activeWepIdx + 1);
+                SFX.buy(); updateHUD();
+                showToast(`🎒 已将「${stowed.short || stowed.name}」收入背包！`);
+                drawVrBagPanel(true);
+              });
+              addBtn(240, y0 + 94, 90, 40, '🗑️ 丢弃', '#991b1b', '#ffffff', () => {
                 const dropped = player.weapons.splice(slotIdxCapture, 1)[0];
                 if (player.activeWepIdx >= player.weapons.length) player.activeWepIdx = Math.max(0, player.weapons.length - 1);
                 if (player.weapons.length === 0) vrInput.holdingGun = false;
@@ -11103,57 +11170,148 @@
             }
           }
 
-          // 中列：快捷药品与弹药管理
+          // 中列：身上装备一键卸下（头盔/护甲/胸挂/背包 -> 进包带回特勤处 或 丢在地上）+ 战地医疗
           c.fillStyle = '#0f172a'; c.fillRect(366, 74, 304, 544);
-          c.fillStyle = '#4ade80'; c.font = 'bold 22px sans-serif';
-          c.fillText('💊 战地医疗与补给', 380, 106);
-          addBtn(380, 126, 276, 56, `💊 止痛药 (×${player.meds||0})`, '#1e3a8a', '#ffffff', () => {
-            if ((player.meds||0) > 0) {
-              player.meds--; consumeOneFromContainers(it => it.isMed);
-              healNonBlackLimbs(110); player.bleeding = 0; SFX.heal(); updateHUD();
-              showToast('💊 已使用止痛药：恢复红/黄伤势并止血！');
-              drawVrBagPanel(true);
-            } else showToast('⚠️ 没有止痛药');
+          c.fillStyle = '#facc15'; c.font = 'bold 20px sans-serif';
+          c.fillText('🦺 身上装备（卸下进包 / 丢地）', 376, 102);
+          const stowGearToBagOrStash = (stItem, label) => {
+            if (isHubMode) {
+              profile.stash.push(stItem); saveProfile();
+              showToast(`📦 已卸下「${label}」存入特勤处仓库！`);
+              return true;
+            }
+            if (typeof findGridFit === 'function' && player.bag) {
+              stItem.unlocked = true;
+              const fit = findGridFit(backpack, player.bag.cols, player.bag.rows, stItem.w || 2, stItem.h || 2);
+              if (fit) {
+                stItem.gx = fit.gx; stItem.gy = fit.gy;
+                if (fit.rotated) { const tw = stItem.w; stItem.w = stItem.h; stItem.h = tw; }
+                backpack.push(stItem);
+                showToast(`🎒 已卸下「${label}」放进背包（撤离可带回特勤处）！`);
+                return true;
+              }
+            }
+            showToast('⚠️ 背包空间不足，可点右侧「丢地」直接脱下！');
+            return false;
+          };
+          const gearRows = [
+            {
+              tag: '🪖头盔', active: !!(player.helmId && player.helm > 0),
+              name: (HELMET_TIERS.find(x => x.id === player.helmId) || {}).name || '无头盔',
+              onPack: () => {
+                if (!player.helmId) return;
+                const it = makeHelmetStashItem(player.helmId, Math.round(player.helm || 0));
+                if (stowGearToBagOrStash(it, it.name)) {
+                  player.helmId = null; player.helm = 0; player.maxHelm = 0; player.helmReduce = 0;
+                  if (isHubMode) { profile.loadout.helmetId = null; profile.loadout.helmetHp = 0; saveProfile(); }
+                  SFX.drop(); updateHUD(); drawVrBagPanel(true);
+                }
+              },
+              onDrop: () => {
+                if (!player.helmId) return;
+                player.helmId = null; player.helm = 0; player.maxHelm = 0; player.helmReduce = 0;
+                if (isHubMode) { profile.loadout.helmetId = null; profile.loadout.helmetHp = 0; saveProfile(); }
+                SFX.drop(); updateHUD(); showToast('🪖 已摘下头盔并丢在地上！'); drawVrBagPanel(true);
+              }
+            },
+            {
+              tag: '🛡️护甲', active: !!(player.armorId && player.armor > 0),
+              name: (ARMOR_TIERS.find(x => x.id === player.armorId) || {}).name || '无护甲',
+              onPack: () => {
+                if (!player.armorId) return;
+                const it = makeArmorStashItem(player.armorId, Math.round(player.armor || 0));
+                if (stowGearToBagOrStash(it, it.name)) {
+                  player.armorId = null; player.armor = 0; player.maxArmor = 0; player.armorReduce = 0;
+                  if (isHubMode) { profile.loadout.armorId = null; profile.loadout.armorHp = 0; saveProfile(); }
+                  SFX.drop(); updateHUD(); drawVrBagPanel(true);
+                }
+              },
+              onDrop: () => {
+                if (!player.armorId) return;
+                const ad = ARMOR_TIERS.find(x => x.id === player.armorId) || ARMOR_TIERS[0];
+                spawnDroppedArmor(new THREE.Vector3(player.x, 0.2, player.y), { armorId: player.armorId, armorHp: player.armor, maxArmor: player.maxArmor, reduce: player.armorReduce, tier: ad ? ad.tier : 4, name: ad ? ad.name : '防弹甲' });
+                player.armorId = null; player.armor = 0; player.maxArmor = 0; player.armorReduce = 0;
+                if (isHubMode) { profile.loadout.armorId = null; profile.loadout.armorHp = 0; saveProfile(); }
+                SFX.drop(); updateHUD(); showToast('🦺 已脱下防弹甲并丢在脚下（靠近按握把可重新捡起）！'); drawVrBagPanel(true);
+              }
+            },
+            {
+              tag: '🎖️胸挂', active: !!(player.rig && player.rig.id),
+              name: (player.rig && player.rig.name) || '无胸挂',
+              onPack: () => {
+                if (!player.rig || !player.rig.id) return;
+                const it = makeRigStashItem(player.rig.id);
+                if (stowGearToBagOrStash(it, it.name)) {
+                  if (isHubMode && (profile.loadout.rigItems || []).length > 0) {
+                    profile.loadout.rigItems.splice(0).forEach(x => profile.stash.push(x));
+                  }
+                  player.rig = null;
+                  if (isHubMode) { profile.loadout.rigId = null; saveProfile(); }
+                  SFX.drop(); updateHUD(); drawVrBagPanel(true);
+                }
+              },
+              onDrop: () => {
+                if (!player.rig || !player.rig.id) return;
+                player.rig = null;
+                if (isHubMode) { profile.loadout.rigId = null; saveProfile(); }
+                SFX.drop(); updateHUD(); showToast('🎖️ 已脱下胸挂并丢在地上！'); drawVrBagPanel(true);
+              }
+            },
+            {
+              tag: '🎒背包', active: !!(player.bag && player.bag.id),
+              name: (player.bag && player.bag.name) || '无背包',
+              onPack: () => {
+                if (!player.bag || !player.bag.id) return;
+                if (!isHubMode && (backpack || []).length > 0) { showToast('⚠️ 战局内卸下背包前请先清空包内物资！'); return; }
+                const it = makeBagStashItem(player.bag.id);
+                if (isHubMode) {
+                  profile.stash.push(it); profile.loadout.bagId = null; player.bag = null;
+                  saveProfile(); SFX.drop(); updateHUD(); showToast(`🎒 已卸下「${it.name}」存入特勤处仓库！`); drawVrBagPanel(true);
+                } else {
+                  player.bag = null; SFX.drop(); updateHUD(); showToast('🎒 已脱下空背包！'); drawVrBagPanel(true);
+                }
+              },
+              onDrop: () => {
+                if (!player.bag || !player.bag.id) return;
+                player.bag = null;
+                if (isHubMode) { profile.loadout.bagId = null; saveProfile(); }
+                SFX.drop(); updateHUD(); showToast('🎒 已脱下背包并丢在地上！'); drawVrBagPanel(true);
+              }
+            }
+          ];
+          gearRows.forEach((gr, gi) => {
+            const gy = 114 + gi * 56;
+            c.fillStyle = '#1e293b'; c.fillRect(376, gy, 284, 48);
+            c.fillStyle = gr.active ? '#f8fafc' : '#64748b'; c.font = 'bold 15px sans-serif';
+            c.fillText(`${gr.tag} ${gr.active ? gr.name.slice(0, 6) : '空'}`, 384, gy + 30);
+            if (gr.active) {
+              addBtn(522, gy + 6, 72, 36, isHubMode ? '入库' : '进包', '#0369a1', '#ffffff', gr.onPack);
+              addBtn(600, gy + 6, 54, 36, '丢地', '#991b1b', '#ffffff', gr.onDrop);
+            }
           });
-          addBtn(380, 198, 276, 56, `🩹 手术绷带包 (×${player.surgs||0})`, '#1e3a8a', '#ffffff', () => {
-            if ((player.surgs||0) > 0) {
-              player.surgs--; consumeOneFromContainers(it => it.isSurg);
-              const fn = fixOneBlackedLimb(); SFX.heal(); updateHUD();
-              showToast(fn ? `🩹 已修复【${fn}】黑色骨折！` : '🩹 已使用手术绷带包');
-              drawVrBagPanel(true);
-            } else showToast('⚠️ 没有手术绷带包');
+          c.fillStyle = '#4ade80'; c.font = 'bold 18px sans-serif';
+          c.fillText('💊 医疗补给与弹匣', 376, 356);
+          addBtn(376, 368, 138, 46, `💊止痛(${player.meds||0})`, '#1e3a8a', '#ffffff', () => {
+            if ((player.meds||0) > 0) { player.meds--; consumeOneFromContainers(it => it.isMed); healNonBlackLimbs(110); player.bleeding = 0; SFX.heal(); updateHUD(); showToast('💊 已使用止痛药！'); drawVrBagPanel(true); } else showToast('⚠️ 没有止痛药');
           });
-          addBtn(380, 270, 276, 56, `🏥 战地急救包 (×${player.medkits||0})`, '#065f46', '#ffffff', () => {
-            if ((player.medkits||0) > 0) {
-              player.medkits--; consumeOneFromContainers(it => it.isKit);
-              fixOneBlackedLimb(); healNonBlackLimbs(220); player.bleeding = 0; SFX.heal(); updateHUD();
-              showToast('🏥 已使用战地急救包：修复骨折并大幅回血！');
-              drawVrBagPanel(true);
-            } else showToast('⚠️ 没有战地急救包');
+          addBtn(522, 368, 138, 46, `🩹手术(${player.surgs||0})`, '#1e3a8a', '#ffffff', () => {
+            if ((player.surgs||0) > 0) { player.surgs--; consumeOneFromContainers(it => it.isSurg); const fn = fixOneBlackedLimb(); SFX.heal(); updateHUD(); showToast(fn ? `🩹 已修复【${fn}】！` : '🩹 已使用手术包'); drawVrBagPanel(true); } else showToast('⚠️ 没有手术包');
           });
-          addBtn(380, 342, 276, 56, `🧪 SPS减伤针 (×${player.dmgShots||0})`, '#581c87', '#ffffff', () => {
-            if ((player.dmgShots||0) > 0) {
-              player.dmgShots--; consumeOneFromContainers(it => it.isDmgShot);
-              player.dmgReduceTimer = 180; player.bleeding = 0; SFX.unlockRed(); updateHUD();
-              showToast('🧪 已注射 SPS-00-1 实验药剂！');
-              drawVrBagPanel(true);
-            } else showToast('⚠️ 没有 SPS 实验药剂');
+          addBtn(376, 424, 138, 46, `🏥急救(${player.medkits||0})`, '#065f46', '#ffffff', () => {
+            if ((player.medkits||0) > 0) { player.medkits--; consumeOneFromContainers(it => it.isKit); fixOneBlackedLimb(); healNonBlackLimbs(220); player.bleeding = 0; SFX.heal(); updateHUD(); showToast('🏥 已使用急救包！'); drawVrBagPanel(true); } else showToast('⚠️ 没有急救包');
           });
-          addBtn(380, 418, 276, 56, '🧲 一键压满胸挂弹匣', '#0e7490', '#ffffff', () => {
+          addBtn(522, 424, 138, 46, `🧪减伤(${player.dmgShots||0})`, '#581c87', '#ffffff', () => {
+            if ((player.dmgShots||0) > 0) { player.dmgShots--; consumeOneFromContainers(it => it.isDmgShot); player.dmgReduceTimer = 180; player.bleeding = 0; SFX.unlockRed(); updateHUD(); showToast('🧪 已注射减伤针！'); drawVrBagPanel(true); } else showToast('⚠️ 没有减伤针');
+          });
+          addBtn(376, 480, 284, 48, '🧲 一键压满胸挂与手枪弹匣', '#0e7490', '#ffffff', () => {
             let packed = 0;
-            (player.rigMags || []).forEach(m => {
-              while (m.ammo < m.maxCap && packOneBulletIntoMag(m)) packed++;
-            });
-            showToast(packed > 0 ? `🧲 已向胸挂弹匣压入 ${packed} 发子弹！` : 'ℹ️ 胸挂弹匣已满或备弹不足');
+            (player.rigMags || []).forEach(m => { while (m.ammo < m.maxCap && packOneBulletIntoMag(m)) packed++; });
+            showToast(packed > 0 ? `🧲 已压入 ${packed} 发子弹！` : 'ℹ️ 所有弹匣已满或备弹不足');
             drawVrBagPanel(true);
           });
-          addBtn(380, 494, 276, 56, '📥 收起手中武器', '#334155', '#ffffff', () => {
-            vrInput.holdingGun = false;
-            showToast('📥 武器已挂回胸前');
-            drawVrBagPanel(true);
+          addBtn(376, 538, 284, 48, '📥 收起手中武器', '#334155', '#ffffff', () => {
+            vrInput.holdingGun = false; showToast('📥 武器已挂回身体槽位'); drawVrBagPanel(true);
           });
-          c.fillStyle = '#94a3b8'; c.font = '15px sans-serif';
-          c.fillText('提示：左右手激光指按钮，按扳机点击', 380, 594);
 
           // 右列：背包战利品列表（可点击丢弃）
           c.fillStyle = '#0f172a'; c.fillRect(686, 74, 318, 544);
@@ -11479,14 +11637,19 @@
             vrHeldArmorLeft.visible = !inVrBag && !!(vrInput.heldArmor && vrInput.heldArmor.hand === 'left');
             vrHeldArmorRight.visible = !inVrBag && !!(vrInput.heldArmor && vrInput.heldArmor.hand === 'right');
             // 拿护甲或未拔环手雷时，右肩后背亮起绿色收纳光环提示！
-            vrBagCueRing.visible = !inVrBag && !!(vrInput.heldArmor || (vrInput.heldGrenade && !vrInput.heldGrenade.pinPulled));
-            // 胸前 4 槽 (0..3) 放主/副枪弹匣，左胯独立手枪弹夹套 (pouchIdx=4) 专放手枪弹匣！
+            vrBagCueRing.visible = !inVrBag && !!(vrInput.holdingGun || vrInput.heldArmor || (vrInput.heldGrenade && !vrInput.heldGrenade.pinPulled));
+            // 胸前 4 槽 (0..3) 专放步枪/长枪弹匣，左胯双联手枪弹夹套 (pouchIdx=4、5) 专放 2 个手枪弹匣！
             const rigMagsList = player.rigMags || [];
             rigMagsList.forEach((m) => {
               const wd = WEAPON_CATALOG.find(x => x.id === m.weaponId);
-              const isPistolMag = (m.slotIdx === 2) || (wd && wd.cat === '手枪');
+              const isPistolMag = !!(m.isPistolMag || (m.slotIdx === 2) || (wd && wd.cat === '手枪'));
+              m.isPistolMag = isPistolMag;
               if (isPistolMag) {
-                m.pouchIdx = 4;
+                if (m.pouchIdx !== 4 && m.pouchIdx !== 5) {
+                  for (const psi of [4, 5]) {
+                    if (!rigMagsList.some(x => x !== m && x.pouchIdx === psi)) { m.pouchIdx = psi; break; }
+                  }
+                }
               } else if (typeof m.pouchIdx !== 'number' || m.pouchIdx < 0 || m.pouchIdx > 3) {
                 for (let si = 0; si < 4; si++) {
                   if (!rigMagsList.some(x => x !== m && x.pouchIdx === si)) { m.pouchIdx = si; break; }
@@ -11502,11 +11665,19 @@
                 vrMagChamberRims[sIdx].material.opacity = slotMag ? 0.28 : 0.72;
               }
             });
-            const hasPistolMag = rigMagsList.some(m => m.pouchIdx === 4);
-            vrPistolMagVisual.visible = hasPistolMag;
-            vrPistolMagAnchor.visible = !inVrBag;
-            pmRim.material.color.set(hasPistolMag ? 0x334155 : 0xfacc15);
-            pmRim.material.opacity = hasPistolMag ? 0.28 : 0.78;
+            [0, 1].forEach((pi) => {
+              const pSlot = 4 + pi;
+              const pMag = rigMagsList.find(m => m.pouchIdx === pSlot);
+              if (vrPistolMagAnchors[pi]) vrPistolMagAnchors[pi].visible = !inVrBag;
+              if (vrPistolMagVisuals[pi]) {
+                vrPistolMagVisuals[pi].visible = !!pMag;
+                if (vrPistolMagVisuals[pi].userData.tip && pMag) vrPistolMagVisuals[pi].userData.tip.visible = (pMag.ammo || 0) > 0;
+              }
+              if (vrPistolMagRims[pi]) {
+                vrPistolMagRims[pi].material.color.set(pMag ? 0x334155 : 0xfacc15);
+                vrPistolMagRims[pi].material.opacity = pMag ? 0.28 : 0.78;
+              }
+            });
 
             vrRig.updateMatrixWorld(true);
             lLocal.copy(vrLeftCtrl.position);
@@ -11565,11 +11736,13 @@
             const nade2L = toRigLocal(nadeVisual2);
             vrInput._nade1L = nade1L;
             vrInput._nade2L = nade2L;
-            const pistolMagL = toRigLocal(vrPistolMagAnchor);
-            vrInput._pistolMagL = pistolMagL;
+            const pistolMagL0 = toRigLocal(vrPistolMagAnchors[0]);
+            const pistolMagL1 = toRigLocal(vrPistolMagAnchors[1]);
+            vrInput._pistolMagL = pistolMagL0;
             magPouchL = toRigLocal(vrMagSlotAnchors[1]);
             const magSlotLocals = vrMagSlotAnchors.map(a => toRigLocal(a));
-            magSlotLocals[4] = pistolMagL;
+            magSlotLocals[4] = pistolMagL0;
+            magSlotLocals[5] = pistolMagL1;
             vrInput._magSlotLocals = magSlotLocals;
 
             // 计算枪上 3D 弹匣碰撞箱 & 枪机拉栓的真实位置（1:1 跟随枪模！）
@@ -11586,25 +11759,32 @@
               vrHeldMagMesh.visible = true;
               updateHeldMagAmmoDisplay(vrInput.heldMag);
               const aw = getActiveWeapon();
-              // A) 靠近枪械弹匣井且冷却结束 -> 自动磁吸装入枪中（防暴盾牌禁止装弹匣！）
+              // A) 靠近枪械弹匣井且冷却结束 -> 严格校验枪型匹配（手枪弹匣只能上手枪，步枪弹匣只能上步枪！）
+              const wdHeldNow = WEAPON_CATALOG.find(x => x.id === vrInput.heldMag.weaponId);
+              const isHeldPistolMagNow = !!(vrInput.heldMag.isPistolMag || (vrInput.heldMag.slotIdx === 2) || (wdHeldNow && wdHeldNow.cat === '手枪'));
+              const isGunPistolNow = !!(aw && (aw.cat === '手枪' || player.activeWepIdx === 2));
               if (vrInput.magWellSnapCd <= 0 && vrInput.holdingGun && aw && !aw.isShield && !aw.insertedMag && (lLocal.distanceTo(gunMagLocal) < 0.26 || lLocal.distanceTo(rLocal) < 0.26)) {
-                aw.insertedMag = vrInput.heldMag;
-                vrInput.heldMag = null;
-                vrHeldMagMesh.visible = false;
-                syncActiveWeaponMag();
-                SFX.reloadClick(false);
-                eng.pulseVrHaptic('left', 0.72, 60);
-                eng.pulseVrHaptic('right', 0.72, 60);
-                showToast(aw.chambered ? `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）！` : `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），左手靠近枪机按【左抓握键】拉栓上膛！`);
-                updateHUD();
+                if (isHeldPistolMagNow !== isGunPistolNow) {
+                  vrInput.magWellSnapCd = 0.65;
+                  eng.pulseVrHaptic('left', 0.35, 45);
+                  showToast(isHeldPistolMagNow ? '⚠️ 手枪弹匣只能装入手枪，不能装入步枪！' : '⚠️ 步枪弹匣只能装入步枪，不能装入手枪！');
+                } else {
+                  aw.insertedMag = vrInput.heldMag;
+                  vrInput.heldMag = null;
+                  vrHeldMagMesh.visible = false;
+                  syncActiveWeaponMag();
+                  SFX.reloadClick(false);
+                  eng.pulseVrHaptic('left', 0.72, 60);
+                  eng.pulseVrHaptic('right', 0.72, 60);
+                  showToast(aw.chambered ? `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）！` : `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），左手靠近枪机按【左抓握键】拉栓上膛！`);
+                  updateHUD();
+                }
               } else if (vrInput.magPouchSnapCd <= 0) {
-                // B) 靠近胸前空弹夹容纳舱（0..3）或左胯手枪弹夹套（4）自动磁吸收纳！
-                const wdHeld = WEAPON_CATALOG.find(x => x.id === vrInput.heldMag.weaponId);
-                const isHeldPistolMag = (vrInput.heldMag.slotIdx === 2) || (wdHeld && wdHeld.cat === '手枪');
+                // B) 靠近胸前空弹夹容纳舱（0..3）或左胯双联手枪弹夹套（4、5）自动磁吸收纳！
                 let snapSlot = -1, snapDist = 0.22;
-                const checkSlots = isHeldPistolMag ? [4] : [0, 1, 2, 3];
+                const checkSlots = isHeldPistolMagNow ? [4, 5] : [0, 1, 2, 3];
                 for (const si of checkSlots) {
-                  const occ = (si < 4) && (player.rigMags || []).some(m => m.pouchIdx === si);
+                  const occ = (player.rigMags || []).some(m => m.pouchIdx === si);
                   if (!occ && magSlotLocals[si]) {
                     const dd = lLocal.distanceTo(magSlotLocals[si]);
                     if (dd < snapDist) { snapDist = dd; snapSlot = si; }
@@ -11970,10 +12150,13 @@
                   }
                 } else { vrInput.packTimer = 0; }
                 if (!lGripNow) {
-                  // 找胸前最近的空槽位（0..3）回收弹匣；满4槽或离胸太远则直接丢弃
+                  // 手枪弹匣只回左胯双槽(4,5)，步枪弹匣只回胸前4槽(0..3)
                   const slotsLoc = vrInput._magSlotLocals || [];
+                  const wdRel = WEAPON_CATALOG.find(x => x.id === vrInput.heldMag.weaponId);
+                  const isRelPistol = !!(vrInput.heldMag.isPistolMag || (vrInput.heldMag.slotIdx === 2) || (wdRel && wdRel.cat === '手枪'));
                   let bestEmptySlot = -1, bestEmptyDist = 0.28;
-                  for (let si = 0; si < 4; si++) {
+                  const relSlots = isRelPistol ? [4, 5] : [0, 1, 2, 3];
+                  for (const si of relSlots) {
                     const occupied = (player.rigMags || []).some(m => m.pouchIdx === si);
                     if (!occupied && slotsLoc[si]) {
                       const dd = lLocal.distanceTo(slotsLoc[si]);
@@ -12027,7 +12210,7 @@
                     // 计算离左手最近的胸挂 4 槽或左胯手枪弹夹套 (slot 4) vs 紧贴手雷本体碰撞箱！
                     const slotsLoc = vrInput._magSlotLocals || [];
                     let nearMagSlot = -1, nearMagDist = 0.24;
-                    for (let si = 0; si <= 4; si++) {
+                    for (let si = 0; si <= 5; si++) {
                       if (slotsLoc[si] && (player.rigMags || []).some(m => m.pouchIdx === si)) {
                         const dd = lLocal.distanceTo(slotsLoc[si]);
                         if (dd < nearMagDist) { nearMagDist = dd; nearMagSlot = si; }
@@ -12264,13 +12447,45 @@
                   const dN2R = vrInput._nade2L ? rLocal.distanceTo(vrInput._nade2L) : 99;
                   const dNade  = (totalNades > 0 && !vrInput.heldGrenade) ? Math.min(dN1R, dN2R) : 99;
                   const cands = [];
+                  const dRightBag = (vrInput.holdingGun && vrInput._rightBagL) ? rLocal.distanceTo(vrInput._rightBagL) : 99;
+                  if (dRightBag < 0.34) cands.push({ k: 'rightBagGun', d: dRightBag - 0.08 });
                   if (dChest < 0.38) cands.push({ k: 'chest', d: dChest });
                   if (dBack  < 0.46) cands.push({ k: 'back',  d: dBack });
                   if (dHip   < 0.34) cands.push({ k: 'hip',   d: dHip });
                   if (dNade  < 0.085) cands.push({ k: 'nade', d: dNade });
                   cands.sort((a, b) => a.d - b.d);
                   const best = cands[0] ? cands[0].k : null;
-                  if (best === 'chest') {
+                  if (best === 'rightBagGun' && vrInput.holdingGun && getActiveWeapon()) {
+                    const awBag = getActiveWeapon();
+                    const wItem = makeWeaponStashItem(awBag.id, awBag.attachments || defaultAttachments(), awBag.uid);
+                    const rmIdx = player.activeWepIdx;
+                    if (isHubMode) {
+                      player.weapons.splice(rmIdx, 1);
+                      if (profile.loadout.weapons && profile.loadout.weapons[rmIdx]) profile.loadout.weapons.splice(rmIdx, 1);
+                      profile.armory.push(wItem);
+                      if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                      saveProfile();
+                      vrInput.holdingGun = false;
+                      player.activeWepIdx = Math.max(0, Math.min(player.activeWepIdx, player.weapons.length - 1));
+                      SFX.buy(); eng.pulseVrHaptic('right', 0.55, 45); updateHUD();
+                      showToast(`🎒 已从右肩将「${awBag.short || awBag.name}」收入武器库/背包！`);
+                    } else if (typeof findGridFit === 'function' && player.bag) {
+                      wItem.unlocked = true;
+                      const fit = findGridFit(backpack, player.bag.cols, player.bag.rows, wItem.w || 2, wItem.h || 1);
+                      if (fit) {
+                        wItem.gx = fit.gx; wItem.gy = fit.gy;
+                        if (fit.rotated) { const tw = wItem.w; wItem.w = wItem.h; wItem.h = tw; }
+                        backpack.push(wItem);
+                        player.weapons.splice(rmIdx, 1);
+                        vrInput.holdingGun = false;
+                        player.activeWepIdx = Math.max(0, Math.min(player.activeWepIdx, player.weapons.length - 1));
+                        SFX.buy(); eng.pulseVrHaptic('right', 0.55, 45); updateHUD();
+                        showToast(`🎒 已从右肩将枪械「${awBag.short || awBag.name}」塞入背包（撤离可带回特勤处）！`);
+                      } else {
+                        showToast('⚠️ 背包空间不足，无法塞入该枪械！');
+                      }
+                    }
+                  } else if (best === 'chest') {
                     if (vrInput.holdingGun && player.activeWepIdx === 0) {
                       vrInput.holdingGun = false;
                       eng.pulseVrHaptic('right', 0.35, 30);
@@ -13472,54 +13687,128 @@
             if (!rg) return;
             while (rg.children.length > 0) rg.remove(rg.children[0]);
             const armList = (profile && profile.armory) ? profile.armory : [];
-            const cols = Math.max(4, Math.ceil(armList.length / 3));
-            const wallW = Math.min(14.5, Math.max(4.6, cols * 0.92 + 0.8));
-            const board = new THREE.Mesh(
-              new THREE.BoxGeometry(wallW, 2.35, 0.12),
-              new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.72, metalness: 0.45 })
-            );
-            board.position.set(0, 1.25, 0);
-            rg.add(board);
-            const ledBar = new THREE.Mesh(
-              new THREE.BoxGeometry(wallW, 0.06, 0.18),
-              new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-            );
-            ledBar.position.set(0, 2.44, 0.04);
-            rg.add(ledBar);
-            const rSign = makeSign(`🔫 无限武器展示架 (${armList.length}把)`, '#38bdf8');
-            rSign.position.set(0, 2.82, 0.08);
+            // 参考图同款：4层阶梯式黑色金属斜架枪架（每组架子4层斜排，无限横向自动扩展！）
+            const numStands = Math.max(2, Math.ceil(armList.length / 4));
+            const standW = 1.18;
+            const standGap = 0.18;
+            const totalW = numStands * standW + (numStands - 1) * standGap;
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.78 });
+            const hookMat  = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.85 });
+            const gunMetal = new THREE.MeshStandardMaterial({ color: 0x262b33, metalness: 0.78, roughness: 0.32 });
+            const gunDark  = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.52 });
+            const gunWood  = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, metalness: 0.12, roughness: 0.65 });
+            const gunGold  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.78, roughness: 0.25 });
+
+            const rSign = makeSign(`🔫 无限容量阶梯枪架 (${armList.length}把)`, '#f97316');
+            rSign.position.set(0, 2.38, -0.18);
             rg.add(rSign);
-            // 挂出武器库里的每一把枪（3 层无限横向延展）
-            const gunMatMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.32 });
-            const gunMatDark  = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.60, roughness: 0.48 });
-            const gunMatGold  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75, roughness: 0.28 });
-            const spacingX = Math.min(0.88, (wallW - 0.6) / Math.max(1, cols));
-            armList.forEach((it, idx) => {
-              const wd = WEAPON_CATALOG.find(x => x.id === it.weaponId) || { cat: '突击步枪', short: 'GUN' };
-              const row = idx % 3;
-              const col = Math.floor(idx / 3);
-              const gx = -((cols - 1) * spacingX) / 2 + col * spacingX;
-              const gy = 2.02 - row * 0.62;
-              const gun3d = new THREE.Group();
-              const isPistol = wd.cat === '手枪';
-              const isShield = !!wd.isShield;
-              if (isShield) {
-                const sh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.04), gunMatMetal);
-                const win = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.05), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-                win.position.y = 0.12;
-                gun3d.add(sh, win);
-              } else {
-                const len = isPistol ? 0.24 : (wd.cat === '狙击步枪' ? 0.74 : 0.56);
-                const body = new THREE.Mesh(new THREE.BoxGeometry(len, 0.075, 0.045), wd.price >= 120000 ? gunMatGold : gunMatMetal);
-                const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.10, 0.038), gunMatDark);
-                grip.position.set(-len * 0.22, -0.07, 0);
-                const mag = new THREE.Mesh(new THREE.BoxGeometry(0.042, isPistol ? 0.07 : 0.13, 0.034), gunMatDark);
-                mag.position.set(len * 0.05, -0.08, 0);
-                gun3d.add(body, grip, mag);
+
+            const makeCradleU = (x, y, z) => {
+              const u = new THREE.Group();
+              const base = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.065), hookMat);
+              const fLip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 0.012), hookMat);
+              fLip.position.set(0, 0.036, 0.028);
+              const bLip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 0.012), hookMat);
+              bLip.position.set(0, 0.036, -0.028);
+              u.add(base, fLip, bLip);
+              u.position.set(x, y, z);
+              return u;
+            };
+
+            for (let s = 0; s < numStands; s++) {
+              const sx = -totalW / 2 + standW / 2 + s * (standW + standGap);
+              const stand = new THREE.Group();
+              stand.position.set(sx, 0, 0);
+              const halfW = standW * 0.42;
+              const backZ = -0.34, frontZ = 0.44;
+              const topY = 1.82, botY = 0.06;
+
+              // 左右两侧黑色金属方管竖柱、底横梁与斜向阶梯梁
+              [-halfW, halfW].forEach(lx => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.036, topY - botY, 0.036), frameMat);
+                post.position.set(lx, (topY + botY) / 2, backZ);
+                const baseBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.036, frontZ - backZ + 0.04), frameMat);
+                baseBar.position.set(lx, botY, (frontZ + backZ) / 2);
+                const dx = frontZ - backZ, dy = topY - (botY + 0.14);
+                const diagLen = Math.hypot(dx, dy);
+                const diag = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.034, diagLen), frameMat);
+                diag.position.set(lx, (topY + botY + 0.14) / 2, (frontZ + backZ) / 2);
+                diag.rotation.x = Math.atan2(dy, dx);
+                stand.add(post, baseBar, diag);
+              });
+              // 前后顶部与底部横向连接钢梁
+              const topBar = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.04, 0.036, 0.036), frameMat);
+              topBar.position.set(0, topY, backZ);
+              const botBackBar = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.04, 0.036, 0.036), frameMat);
+              botBackBar.position.set(0, botY, backZ);
+              const botFrontBar = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.04, 0.036, 0.036), frameMat);
+              botFrontBar.position.set(0, botY, frontZ);
+              // 顶部黑色哑光背板招牌框（类似参考图顶部黑牌）
+              const headerPlate = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.9, 0.28, 0.022), gunDark);
+              headerPlate.position.set(0, topY + 0.15, backZ);
+              stand.add(topBar, botBackBar, botFrontBar, headerPlate);
+
+              // 4 层阶梯斜排双 U 形枪托卡槽 + 水平展示的高细节 3D 枪械
+              for (let tier = 0; tier < 4; tier++) {
+                const tFrac = tier / 3; // 0 = 最上层后方, 1 = 最下层前方
+                const ty = 1.66 - tFrac * 1.12;
+                const tz = -0.22 + tFrac * 0.56;
+                stand.add(makeCradleU(-halfW, ty, tz));
+                stand.add(makeCradleU( halfW, ty, tz));
+
+                const gunIdx = s * 4 + tier;
+                if (gunIdx < armList.length) {
+                  const it = armList[gunIdx];
+                  const wd = WEAPON_CATALOG.find(x => x.id === it.weaponId) || { cat: '突击步枪', short: 'RIFLE', price: 30000 };
+                  const gun3d = new THREE.Group();
+                  const isPistol = wd.cat === '手枪';
+                  const isShotgun = wd.cat === '霰弹枪';
+                  const isShield = !!wd.isShield;
+                  const bodyMat = (wd.price >= 120000) ? gunGold : gunMetal;
+                  if (isShield) {
+                    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.04), gunMetal);
+                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.05), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                    win.position.set(0.08, 0, 0);
+                    gun3d.add(sh, win);
+                  } else if (isPistol) {
+                    const slide = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.036), bodyMat);
+                    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.11, 0.032), gunDark);
+                    grip.position.set(0.08, -0.07, 0); grip.rotation.z = -0.2;
+                    gun3d.add(slide, grip);
+                  } else {
+                    // 高细节水平步枪/霰弹枪/狙击枪模型：消音器+枪管+战术导轨护木+机匣+弹匣+握把+可调枪托
+                    const isLong = (wd.cat === '狙击步枪' || wd.cat === '轻机枪');
+                    const rec = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.048), bodyMat);
+                    const handguard = new THREE.Mesh(new THREE.BoxGeometry(isLong ? 0.38 : 0.28, 0.068, 0.052), isShotgun ? gunWood : gunDark);
+                    handguard.position.set(isLong ? -0.32 : -0.27, 0.006, 0);
+                    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, isLong ? 0.34 : 0.22, 8), gunDark);
+                    barrel.rotation.z = Math.PI / 2;
+                    barrel.position.set(isLong ? -0.58 : -0.46, 0.012, 0);
+                    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.13, 10), gunDark);
+                    muzzle.rotation.z = Math.PI / 2;
+                    muzzle.position.set(isLong ? -0.74 : -0.57, 0.012, 0);
+                    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.105, 0.044), isShotgun ? gunWood : gunDark);
+                    stock.position.set(0.26, -0.012, 0);
+                    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.105, 0.036), gunDark);
+                    grip.position.set(0.08, -0.08, 0); grip.rotation.z = -0.24;
+                    gun3d.add(rec, handguard, barrel, muzzle, stock, grip);
+                    if (!isShotgun) {
+                      const mag = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.145, 0.034), gunDark);
+                      mag.position.set(-0.04, -0.10, 0); mag.rotation.z = 0.12;
+                      gun3d.add(mag);
+                    }
+                    if (it.attachments && it.attachments.opticId && it.attachments.opticId !== 'iron') {
+                      const opt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.048, 0.042), gunDark);
+                      opt.position.set(-0.02, 0.068, 0);
+                      gun3d.add(opt);
+                    }
+                  }
+                  gun3d.position.set(0, ty + 0.052, tz);
+                  stand.add(gun3d);
+                }
               }
-              gun3d.position.set(gx, gy, 0.12);
-              rg.add(gun3d);
-            });
+              rg.add(stand);
+            }
           };
           eng.rebuildHubWeaponRack();
           rebuildCannonWorld();
