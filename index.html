@@ -3410,6 +3410,20 @@
       if (cp) cp.style.display = 'block';
     };
 
+    function trimRigOverflowToStash(newRigId) {
+      const ldCur = profile && profile.loadout;
+      if (!ldCur || !Array.isArray(ldCur.rigItems)) return 0;
+      const newRig = RIG_TIERS.find(x => x.id === newRigId);
+      const maxSlots = newRig ? (newRig.slots || 0) : 0;
+      if (ldCur.rigItems.length > maxSlots) {
+        const overflow = ldCur.rigItems.splice(maxSlots);
+        overflow.forEach(item => profile.stash.push(item));
+        showToast(`📦 新胸挂仅有 ${maxSlots} 格，已自动将多余的 ${overflow.length} 件物资退回仓库！`);
+        return overflow.length;
+      }
+      return 0;
+    }
+    window.trimRigOverflowToStash = trimRigOverflowToStash;
     const rigWrap = document.getElementById('shop-rigs'); rigWrap.innerHTML = '';
     for (const r of RIG_TIERS.filter(matchTier)) {
       const eq = ld.rigId === r.id;
@@ -3420,8 +3434,9 @@
         initAudio();
         if (r.craftOnly) { jumpToCraft(); showToast(`🔨「${r.name}」为5级金色胸挂，请在特勤处制造！`); return; }
         if (profile.coins < r.price) { showToast('哈夫币不足！'); return; }
-        if (ld.rigId && getStashUsedCells() + 2 <= STASH_MAX_CELLS) profile.stash.push(makeRigStashItem(ld.rigId));
+        if (ld.rigId) profile.stash.push(makeRigStashItem(ld.rigId));
         profile.coins -= r.price; ld.rigId = r.id;
+        if (typeof trimRigOverflowToStash === 'function') trimRigOverflowToStash(r.id);
         SFX.buy(); saveProfile(); renderLobby();
       };
       rigWrap.appendChild(div);
@@ -3494,7 +3509,7 @@
         initAudio();
         if (bg.craftOnly) { jumpToCraft(); showToast(`🔨「${bg.name}」仅限特勤处制造！`); return; }
         if (profile.coins < bg.price) { showToast('哈夫币不足！'); return; }
-        if (ld.bagId && getStashUsedCells() + 2 <= STASH_MAX_CELLS) profile.stash.push(makeBagStashItem(ld.bagId));
+        if (ld.bagId) profile.stash.push(makeBagStashItem(ld.bagId));
         profile.coins -= bg.price; ld.bagId = bg.id;
         SFX.buy(); saveProfile(); renderLobby();
       };
@@ -3573,6 +3588,7 @@
               } else if (rec.gearType === 'rig') {
                 if (ld.rigId) profile.stash.push(makeRigStashItem(ld.rigId));
                 ld.rigId = defObj.id;
+                if (typeof trimRigOverflowToStash === 'function') trimRigOverflowToStash(defObj.id);
               } else if (rec.gearType === 'bag') {
                 if (ld.bagId) profile.stash.push(makeBagStashItem(ld.bagId));
                 ld.bagId = defObj.id;
@@ -3846,11 +3862,11 @@
             } else if (isRig) {
               const rDef = RIG_TIERS.find(x => x.id === it.tierId);
               if (!rDef) return;
-              if (ld.rigId && (ld.rigItems || []).length > 0) { showToast('⚠️ 当前胸挂里还有物品，请先清空胸挂后再更换或取下！'); return; }
               const oldId = ld.rigId;
               ld.rigId = rDef.id;
               if (oldId) profile.stash.splice(idx, 1, makeRigStashItem(oldId));
               else profile.stash.splice(idx, 1);
+              if (typeof trimRigOverflowToStash === 'function') trimRigOverflowToStash(rDef.id);
               showToast(`🎖️ 已穿上「${rDef.name}」（${rDef.slots} 格）`);
             } else if (isBag) {
               const bDef = BAG_TIERS.find(x => x.id === it.tierId);
@@ -8592,7 +8608,6 @@
   const closeSaveModal = () => { if (saveModal) { saveModal.classList.remove('show'); saveModal.style.display = 'none'; } };
   const buildExportJson = () => {
     saveProfile();
-    saveTexturesToLocalStorage();
     return JSON.stringify({ ...profile, customTextures: CUSTOM_TEX_URLS }, null, 2);
   };
   const triggerSaveDownload = (jsonStr) => {
@@ -10316,12 +10331,60 @@
         vrChestRifleSlot.add(chestRifleBody); vrChestRifleSlot.add(chestRifleGrip);
         vrBodyRig.add(vrChestRifleSlot);
 
+        // 左肩后背留给副枪（-X 为左肩），右肩后背留给背包收纳区（+X 为右肩）！
         const vrBackRifleSlot = new THREE.Group();
-        vrBackRifleSlot.position.set(0.20, -0.02, 0.24);
+        vrBackRifleSlot.position.set(-0.20, -0.02, 0.24);
         const backRifleProxy = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.42, 0.055), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.55, roughness: 0.45 }));
-        backRifleProxy.rotation.z = 0.28;
+        backRifleProxy.rotation.z = -0.28;
         vrBackRifleSlot.add(backRifleProxy);
         vrBodyRig.add(vrBackRifleSlot);
+
+        // 右肩后背背包收纳区（拿除枪/弹匣以外的物品往右肩后背松手即可塞入背包！）
+        const vrRightBackBagSlot = new THREE.Group();
+        vrRightBackBagSlot.position.set(0.20, -0.02, 0.24);
+        const vrBagCueRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.10, 0.012, 8, 20),
+          new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.75 })
+        );
+        vrBagCueRing.visible = false;
+        vrRightBackBagSlot.add(vrBagCueRing);
+        vrBodyRig.add(vrRightBackBagSlot);
+
+        // ========== 🦺 3D 实体防弹护甲建模（穿在身上 / 手持 / 掉在地上） ==========
+        const buildArmorVest3D = (tier = 4, scale = 1.0) => {
+          const g = new THREE.Group();
+          const tierHex = { 1: 0x94a3b8, 2: 0x4ade80, 3: 0x38bdf8, 4: 0xa855f7, 5: 0xfacc15, 6: 0xef4444 }[tier] || 0x334155;
+          const plateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.35 });
+          const trimMat  = new THREE.MeshStandardMaterial({ color: tierHex, emissive: tierHex, emissiveIntensity: 0.22, roughness: 0.45, metalness: 0.4 });
+          const strapMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, metalness: 0.15 });
+          // 前后防弹插板 + 护腰侧围 + 双肩带 + 胸前等级徽条
+          const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.045), plateMat);
+          frontPlate.position.set(0, 0, -0.10);
+          const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.045), plateMat);
+          backPlate.position.set(0, 0, 0.10);
+          const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.18, 0.20), strapMat);
+          sideL.position.set(-0.145, -0.05, 0);
+          const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.18, 0.20), strapMat);
+          sideR.position.set(0.145, -0.05, 0);
+          const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.035, 0.22), strapMat);
+          shoulderL.position.set(-0.095, 0.175, 0);
+          const shoulderR = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.035, 0.22), strapMat);
+          shoulderR.position.set(0.095, 0.175, 0);
+          const badge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.042, 0.012), trimMat);
+          badge.position.set(0, 0.085, -0.126);
+          const molle1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.012), trimMat);
+          molle1.position.set(0, -0.02, -0.126);
+          const molle2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.012), trimMat);
+          molle2.position.set(0, -0.08, -0.126);
+          g.add(frontPlate, backPlate, sideL, sideR, shoulderL, shoulderR, badge, molle1, molle2);
+          g.scale.setScalar(scale);
+          g.userData.trimMat = trimMat;
+          return g;
+        };
+        const vrArmorVestMesh = buildArmorVest3D(4, 1.0);
+        vrArmorVestMesh.position.set(0, -0.35, -0.02);
+        vrArmorVestMesh.visible = false;
+        vrBodyRig.add(vrArmorVestMesh);
 
         // 独立手枪枪套：移至右胯部（仅存放手枪位武器，右手自然垂下即可拔枪！）
         const vrHipPistolSlot = new THREE.Group();
@@ -10507,15 +10570,52 @@
         const vrHeldNadeRight = buildGrenadeMesh3D(1.0);
         vrHeldNadeRight.position.set(0, 0.01, -0.04); vrHeldNadeRight.visible = false;
 
+        const vrHeldArmorLeft = buildArmorVest3D(4, 0.72);
+        vrHeldArmorLeft.position.set(0, 0.02, -0.14); vrHeldArmorLeft.visible = false;
+        const vrHeldArmorRight = buildArmorVest3D(4, 0.72);
+        vrHeldArmorRight.position.set(0, 0.02, -0.14); vrHeldArmorRight.visible = false;
+
         const vrDroppedMags = [];
-        const vrDroppedMagGeo = new THREE.BoxGeometry(0.034, 0.14, 0.026);
-        const spawnDroppedMag = (worldPos) => {
-          const dm = new THREE.Mesh(vrDroppedMagGeo, magMeshMat);
-          dm.position.set(worldPos.x, 0.03, worldPos.z);
-          dm.rotation.set(Math.PI / 2, Math.random() * Math.PI, 0);
-          dynGroup.add(dm);
-          vrDroppedMags.push(dm);
-          if (vrDroppedMags.length > 10) { dynGroup.remove(vrDroppedMags.shift()); }
+        const vrDroppedArmors = [];
+        const vrDroppedMagGeo = new THREE.BoxGeometry(0.036, 0.145, 0.028);
+        const spawnDroppedMag = (worldPos, magObj = null) => {
+          const grp = new THREE.Group();
+          const body = new THREE.Mesh(vrDroppedMagGeo, magMeshMat);
+          grp.add(body);
+          const ammoCnt = magObj ? (magObj.ammo || 0) : 0;
+          if (ammoCnt > 0) {
+            const tip = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.018, 0.020), brassTipMat);
+            tip.position.y = 0.076;
+            grp.add(tip);
+          }
+          const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.055, 0.072, 16), new THREE.MeshBasicMaterial({ color: ammoCnt > 0 ? 0xfacc15 : 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }));
+          glowRing.rotation.x = -Math.PI / 2;
+          glowRing.position.set(0, -0.015, 0);
+          grp.add(glowRing);
+          grp.position.set(worldPos.x, 0.04, worldPos.z);
+          body.rotation.set(Math.PI / 2, Math.random() * Math.PI, 0);
+          grp.userData.magData = magObj ? { ...magObj, pouchIdx: -1 } : { ammo: 0, maxCap: 30, slotIdx: 0, weaponId: (getActiveWeapon() ? getActiveWeapon().id : 'm4a1'), isT6: false, pouchIdx: -1 };
+          dynGroup.add(grp);
+          vrDroppedMags.push(grp);
+          if (vrDroppedMags.length > 16) { dynGroup.remove(vrDroppedMags.shift()); }
+        };
+        const spawnDroppedArmor = (worldPos, armorData) => {
+          if (!armorData || !armorData.armorId) return;
+          const aDef = ARMOR_TIERS.find(x => x.id === armorData.armorId) || ARMOR_TIERS[0];
+          const mesh = buildArmorVest3D(aDef ? aDef.tier : 4, 0.92);
+          mesh.position.set(worldPos.x, 0.14, worldPos.z);
+          mesh.rotation.set(Math.PI / 2, Math.random() * Math.PI, 0);
+          mesh.userData.armorData = {
+            armorId: armorData.armorId,
+            armorHp: Math.max(0, Math.round(armorData.armorHp || 0)),
+            maxArmor: armorData.maxArmor || (aDef ? aDef.maxArmor : 100),
+            reduce: armorData.reduce || (aDef ? aDef.reduce : 0.4),
+            tier: aDef ? aDef.tier : 4,
+            name: aDef ? aDef.name : '防弹甲'
+          };
+          dynGroup.add(mesh);
+          vrDroppedArmors.push(mesh);
+          if (vrDroppedArmors.length > 8) { dynGroup.remove(vrDroppedArmors.shift()); }
         };
 
         // ========== 🎒 VR 3D 悬浮全息背包面板（按 X/Y 呼出并自动暂停 + 双手变普通手柄带激光点选） ==========
@@ -10623,79 +10723,212 @@
           c.strokeStyle = '#38bdf8'; c.lineWidth = 6;
           c.strokeRect(4, 4, 1016, 632);
 
-          // 若处于 3D VR 特勤处 4 大商店/NPC 对话界面，渲染专属全息商店面板！
+          // 若处于 3D VR 特勤处 4 大商店/NPC 对话界面，渲染全商品分页全息商店面板！
           if (vrActiveHubStation) {
+            if (!window._vrHubUi) window._vrHubUi = { bmTab: 'armor', armCat: '全部', gsCat: 0, gsSlot: 0, page: 0, lastSt: null };
+            const hui = window._vrHubUi;
+            if (hui.lastSt !== vrActiveHubStation) { hui.lastSt = vrActiveHubStation; hui.page = 0; }
             const stTitles = {
-              blackmarket: '🕶️ 北区 · 黑市商人「老鬼」对话与交易',
-              armory:      '🔫 东区 · 武器库商贩对话与军火采购',
-              loadout:     '🦺 南区 · 套装与腰带配装台（独立手枪位）',
-              gunsmith:    '🔧 西区 · 改枪台与投掷物工坊'
+              blackmarket: '🕶️ 北区 · 黑市商人「老鬼」全品类黑市交易',
+              armory:      '🔫 东区 · 武器库商贩全军火采购（身后为无限展示架）',
+              loadout:     '🦺 南区 · 套装与腰带配装台（左肩副枪 / 右胯手枪）',
+              gunsmith:    '🔧 西区 · 专业全配件改枪台 & 投掷物工坊'
             };
-            const stQuotes = {
-              blackmarket: '老鬼：“新货刚从零号大坝走私出来，想要红卡、高爆物资还是把包里的货变现？痛快点！”',
-              armory:      '武器商贩：“货架上步枪、手枪、防爆盾牌全都有，买了直接进武器库，还能顺手配齐备用弹匣！”',
-              loadout:     '配装台：“把武器装到胸前主枪、背后副枪或右胯独立手枪位（仅限手枪），配好就能直接 VR 部署！”',
-              gunsmith:    '改枪台：“在这里给主战武器装红点/高倍镜/消音器，顺手把 3 秒雷、瞬爆雷、烟雾弹挂上腰带！”'
-            };
-            c.fillStyle = '#facc15'; c.font = 'bold 26px sans-serif';
-            c.fillText(stTitles[vrActiveHubStation] || '特勤处终端', 24, 44);
+            c.fillStyle = '#facc15'; c.font = 'bold 24px sans-serif';
+            c.fillText(stTitles[vrActiveHubStation] || '特勤处终端', 22, 42);
             c.fillStyle = '#4ade80'; c.font = 'bold 22px sans-serif';
-            c.fillText(`💰 哈夫币 ¥${Math.round(profile.coins || 0).toLocaleString()}`, 560, 44);
-            addBtn(820, 14, 186, 44, '✖ 结束对话 (X)', '#dc2626', '#ffffff', () => { vrActiveHubStation = null; closeBagModal(); });
-            c.fillStyle = 'rgba(30, 41, 59, 0.88)'; c.fillRect(20, 68, 984, 48);
-            c.fillStyle = '#e2e8f0'; c.font = '18px sans-serif';
-            c.fillText(stQuotes[vrActiveHubStation] || '', 34, 98);
+            c.fillText(`💰 ¥${Math.round(profile.coins || 0).toLocaleString()}`, 620, 42);
+            addBtn(826, 12, 180, 42, '✖ 结束对话 (X)', '#dc2626', '#ffffff', () => { vrActiveHubStation = null; closeBagModal(); });
+
+            const renderPagedGrid = (entries, startY, perPage = 8) => {
+              const totalPages = Math.max(1, Math.ceil(entries.length / perPage));
+              if (hui.page >= totalPages) hui.page = totalPages - 1;
+              if (hui.page < 0) hui.page = 0;
+              const slice = entries.slice(hui.page * perPage, (hui.page + 1) * perPage);
+              slice.forEach((it, idx) => {
+                const col = idx % 2, row = Math.floor(idx / 2);
+                addBtn(22 + col * 494, startY + row * 82, 480, 70, it.label, it.bg || '#1e293b', it.fg || '#f8fafc', it.onClick);
+              });
+              if (totalPages > 1) {
+                addBtn(22, 566, 220, 52, '◀ 上一页', '#334155', '#f8fafc', () => { hui.page = (hui.page - 1 + totalPages) % totalPages; drawVrBagPanel(true); });
+                c.fillStyle = '#94a3b8'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+                c.fillText(`第 ${hui.page + 1} / ${totalPages} 页（共 ${entries.length} 件商品）`, 512, 600);
+                c.textAlign = 'left';
+                addBtn(782, 566, 220, 52, '下一页 ▶', '#334155', '#f8fafc', () => { hui.page = (hui.page + 1) % totalPages; drawVrBagPanel(true); });
+              }
+            };
 
             if (vrActiveHubStation === 'blackmarket') {
-              const items = [
-                { n: '💊 军用止痛药 ×2', p: 24000, fn: () => { profile.loadout.meds = (profile.loadout.meds||0) + 2; if (player) player.meds += 2; } },
-                { n: '🩹 手术绷带包 ×2', p: 30000, fn: () => { profile.loadout.surgs = (profile.loadout.surgs||0) + 2; if (player) player.surgs += 2; } },
-                { n: '🏥 战地急救包 ×1', p: 45000, fn: () => { profile.loadout.medkits = (profile.loadout.medkits||0) + 1; if (player) player.medkits += 1; } },
-                { n: '🧪 SPS-00-1 实验减伤针', p: 120000, fn: () => { profile.loadout.dmgShots = (profile.loadout.dmgShots||0) + 1; if (player) player.dmgShots += 1; } },
-                { n: '🛡️ 6级重型防弹甲补满', p: 180000, fn: () => { if (player) { player.armor = player.maxArmor = 160; player.armorReduce = 0.65; } } },
-                { n: '🪖 6级特种防弹头盔补满', p: 150000, fn: () => { if (player) { player.helm = player.maxHelm = 110; player.helmReduce = 0.65; } } }
+              // 售卖除战局限定(noBlackMarket)外的几乎全部防具、胸挂、背包、医疗、房卡、弹药！
+              const bmTabs = [
+                { id: 'armor', l: '🛡️护甲' }, { id: 'helm', l: '🪖头盔' }, { id: 'rig', l: '🎖️胸挂' },
+                { id: 'bag', l: '🎒背包' }, { id: 'med', l: '💊医疗' }, { id: 'card', l: '🔑房卡' },
+                { id: 'ammo', l: '🔫弹药' }, { id: 'sell', l: '💰变现' }
               ];
-              items.forEach((it, idx) => {
-                const col = idx % 2, row = Math.floor(idx / 2);
-                addBtn(26 + col * 494, 138 + row * 94, 474, 76, `${it.n}  —  ¥${it.p.toLocaleString()}`, '#1e293b', '#f8fafc', () => {
-                  if ((profile.coins || 0) < it.p) { showToast('⚠️ 哈夫币不足！'); return; }
-                  profile.coins -= it.p; it.fn(); SFX.buy(); saveProfile(); updateHUD();
-                  showToast(`🕶️ 老鬼：交易成交！已购入 ${it.n}`);
-                  drawVrBagPanel(true);
+              bmTabs.forEach((t, ti) => {
+                addBtn(22 + ti * 124, 64, 118, 44, t.l, hui.bmTab === t.id ? '#d97706' : '#1e293b', '#ffffff', () => { hui.bmTab = t.id; hui.page = 0; drawVrBagPanel(true); });
+              });
+              const ld = profile.loadout;
+              const list = [];
+              if (hui.bmTab === 'armor') {
+                ARMOR_TIERS.filter(a => !a.craftOnly).forEach(a => {
+                  list.push({
+                    label: `🛡️ ${a.name} (甲${a.maxArmor}) ¥${a.price.toLocaleString()}`,
+                    bg: ld.armorId === a.id ? '#065f46' : '#1e293b',
+                    onClick: () => {
+                      if ((profile.coins || 0) < a.price) { showToast('⚠️ 哈夫币不足！'); return; }
+                      if (ld.armorId) profile.stash.push(makeArmorStashItem(ld.armorId, ld.armorHp));
+                      profile.coins -= a.price; ld.armorId = a.id; ld.armorHp = a.maxArmor;
+                      if (player) { player.armorId = a.id; player.armor = a.maxArmor; player.maxArmor = a.maxArmor; player.armorReduce = a.reduce; }
+                      SFX.buy(); saveProfile(); updateHUD();
+                      showToast(`🛡️ 已购入并穿上「${a.name}」！`);
+                      drawVrBagPanel(true);
+                    }
+                  });
                 });
-              });
-              addBtn(26, 444, 474, 78, '💰 一键出售仓库战利品给老鬼', '#065f46', '#ffffff', () => {
-                let sold = 0;
-                (profile.stash || []).forEach(s => { sold += (s.value || 0); });
-                profile.stash = [];
-                profile.coins = (profile.coins || 0) + sold;
-                SFX.buy(); saveProfile();
-                showToast(sold > 0 ? `🕶️ 老鬼收下了全部战利品，支付 ¥${Math.round(sold).toLocaleString()}！` : '老鬼：“你仓库里目前没货可卖。”');
-                drawVrBagPanel(true);
-              });
-              addBtn(520, 444, 474, 78, '🎁 领取老鬼神秘补给 (+¥100,000)', '#7c2d12', '#fef08a', () => {
-                profile.coins = (profile.coins || 0) + 100000; SFX.unlockGold(); saveProfile();
-                showToast('🕶️ 老鬼：“拿去买点好枪，别死在大坝里！” (+¥100,000)');
-                drawVrBagPanel(true);
-              });
-            } else if (vrActiveHubStation === 'armory') {
-              const gunList = ['m4a1', 'akm', 'hk416', 'mp5', 'awm', 'shield', 'g17', 'deagle', 'g18', 'revolver'];
-              gunList.forEach((gid, idx) => {
-                const wd = WEAPON_CATALOG.find(x => x.id === gid);
-                if (!wd) return;
-                const col = idx % 2, row = Math.floor(idx / 2);
-                const price = wd.price || 35000;
-                const tag = wd.isShield ? '🛡️盾牌' : (wd.cat === '手枪' ? '🔫手枪' : '🔫主/副枪');
-                addBtn(26 + col * 494, 134 + row * 82, 474, 68, `${tag} ${wd.short}  ¥${price.toLocaleString()}`, '#1e293b', '#f8fafc', () => {
-                  if ((profile.coins || 0) < price) { showToast('⚠️ 哈夫币不足！'); return; }
-                  profile.coins -= price;
-                  profile.armory.push(makeWeaponStashItem(wd.id, defaultAttachments()));
+              } else if (hui.bmTab === 'helm') {
+                HELMET_TIERS.forEach(h => {
+                  list.push({
+                    label: `🪖 ${h.name} (耐${h.maxHp}) ¥${h.price.toLocaleString()}`,
+                    bg: ld.helmetId === h.id ? '#065f46' : '#1e293b',
+                    onClick: () => {
+                      if ((profile.coins || 0) < h.price) { showToast('⚠️ 哈夫币不足！'); return; }
+                      if (ld.helmetId) profile.stash.push(makeHelmetStashItem(ld.helmetId, ld.helmetHp));
+                      profile.coins -= h.price; ld.helmetId = h.id; ld.helmetHp = h.maxHp;
+                      if (player) { player.helmId = h.id; player.helm = h.maxHp; player.maxHelm = h.maxHp; player.helmReduce = h.reduce; }
+                      SFX.buy(); saveProfile(); updateHUD();
+                      showToast(`🪖 已购入并戴上「${h.name}」！`);
+                      drawVrBagPanel(true);
+                    }
+                  });
+                });
+              } else if (hui.bmTab === 'rig') {
+                RIG_TIERS.filter(r => !r.craftOnly).forEach(r => {
+                  list.push({
+                    label: `🎖️ ${r.name} (${r.slots}格) ¥${r.price.toLocaleString()}`,
+                    bg: ld.rigId === r.id ? '#065f46' : '#1e293b',
+                    onClick: () => {
+                      if ((profile.coins || 0) < r.price) { showToast('⚠️ 哈夫币不足！'); return; }
+                      if (ld.rigId) profile.stash.push(makeRigStashItem(ld.rigId));
+                      profile.coins -= r.price; ld.rigId = r.id;
+                      if (typeof trimRigOverflowToStash === 'function') trimRigOverflowToStash(r.id);
+                      SFX.buy(); saveProfile(); updateHUD();
+                      showToast(`🎖️ 已购入并穿上「${r.name}」！`);
+                      drawVrBagPanel(true);
+                    }
+                  });
+                });
+              } else if (hui.bmTab === 'bag') {
+                BAG_TIERS.filter(b => !b.craftOnly).forEach(b => {
+                  list.push({
+                    label: `🎒 ${b.name} (${b.cols*b.rows}格) ¥${b.price.toLocaleString()}`,
+                    bg: ld.bagId === b.id ? '#065f46' : '#1e293b',
+                    onClick: () => {
+                      if ((profile.coins || 0) < b.price) { showToast('⚠️ 哈夫币不足！'); return; }
+                      if (ld.bagId) profile.stash.push(makeBagStashItem(ld.bagId));
+                      profile.coins -= b.price; ld.bagId = b.id;
+                      if (player) player.bag = b;
+                      SFX.buy(); saveProfile(); updateHUD();
+                      showToast(`🎒 已购入并背上「${b.name}」！`);
+                      drawVrBagPanel(true);
+                    }
+                  });
+                });
+              } else if (hui.bmTab === 'med') {
+                const meds = [
+                  { n: '💊 军用止痛药 ×2', p: 24000, fn: () => { ld.meds = (ld.meds||0) + 2; if (player) player.meds += 2; } },
+                  { n: '🩹 手术绷带包 ×2', p: 30000, fn: () => { ld.surgs = (ld.surgs||0) + 2; if (player) player.surgs += 2; } },
+                  { n: '🏥 战地急救包 ×1', p: 45000, fn: () => { ld.medkits = (ld.medkits||0) + 1; if (player) player.medkits += 1; } },
+                  { n: '🧪 SPS-00-1 实验减伤针', p: 120000, fn: () => { ld.dmgShots = (ld.dmgShots||0) + 1; if (player) player.dmgShots += 1; } },
+                  { n: '💉 肾上腺素强化针 ×2', p: 65000, fn: () => { ld.meds = (ld.meds||0) + 3; ld.medkits = (ld.medkits||0) + 1; if (player) { player.meds += 3; player.medkits += 1; } } },
+                  { n: '🧰 战地满配医疗箱套装', p: 140000, fn: () => { ld.meds = (ld.meds||0) + 4; ld.surgs = (ld.surgs||0) + 4; ld.medkits = (ld.medkits||0) + 2; if (player) { player.meds += 4; player.surgs += 4; player.medkits += 2; } } }
+                ];
+                meds.forEach(m => list.push({
+                  label: `${m.n}  ¥${m.p.toLocaleString()}`,
+                  onClick: () => {
+                    if ((profile.coins || 0) < m.p) { showToast('⚠️ 哈夫币不足！'); return; }
+                    profile.coins -= m.p; m.fn(); SFX.buy(); saveProfile(); updateHUD();
+                    showToast(`💊 已购入 ${m.n}`);
+                    drawVrBagPanel(true);
+                  }
+                }));
+              } else if (hui.bmTab === 'card') {
+                (CARD_CATALOG || []).forEach(cd => {
+                  const cp = cd.price || 180000;
+                  list.push({
+                    label: `🔑 ${cd.name} (${cd.uses||10}次) ¥${cp.toLocaleString()}`,
+                    bg: '#3b0764',
+                    onClick: () => {
+                      if ((profile.coins || 0) < cp) { showToast('⚠️ 哈夫币不足！'); return; }
+                      profile.coins -= cp;
+                      profile.stash.push(makeCardItem(cd.id));
+                      SFX.buy(); saveProfile();
+                      showToast(`🔑 已购入「${cd.name}」放入仓库！`);
+                      drawVrBagPanel(true);
+                    }
+                  });
+                });
+              } else if (hui.bmTab === 'ammo') {
+                AMMO_TIERS.filter(am => !am.craftOnly).forEach(am => {
+                  const ap = am.price || 12000;
+                  list.push({
+                    label: `🔫 ${am.name} ×60发  ¥${ap.toLocaleString()}`,
+                    onClick: () => {
+                      if ((profile.coins || 0) < ap) { showToast('⚠️ 哈夫币不足！'); return; }
+                      profile.coins -= ap;
+                      profile.stash.push(makeAmmoItem(am.id, 60));
+                      if (player) { player.ammo556 += 60; player.ammo762 += 60; player.ammo9 += 60; player.ammoSnip += 30; player.ammoSg += 30; }
+                      SFX.buy(); saveProfile();
+                      showToast(`🔫 已购入「${am.name}」×60发！`);
+                      drawVrBagPanel(true);
+                    }
+                  });
+                });
+              } else if (hui.bmTab === 'sell') {
+                addBtn(26, 140, 474, 90, '💰 一键出售仓库战利品给老鬼', '#065f46', '#ffffff', () => {
+                  let sold = 0;
+                  const kept = [];
+                  (profile.stash || []).forEach(s => {
+                    if (s && (s.isArmor || s.isHelmet || s.isRig || s.isBag || s.cardType)) kept.push(s);
+                    else sold += (s.value || 0);
+                  });
+                  profile.stash = kept;
+                  profile.coins = (profile.coins || 0) + sold;
                   SFX.buy(); saveProfile();
-                  showToast(`🔫 已购入「${wd.short}」放入武器库！去南区配装台即可装上腰带`);
+                  showToast(sold > 0 ? `🕶️ 老鬼收下了全部战利品，支付 ¥${Math.round(sold).toLocaleString()}！` : '老鬼：“你仓库里目前没战利品可卖。”');
                   drawVrBagPanel(true);
                 });
+                addBtn(520, 140, 474, 90, '🎁 领取老鬼神秘补给 (+¥100,000)', '#7c2d12', '#fef08a', () => {
+                  profile.coins = (profile.coins || 0) + 100000; SFX.unlockGold(); saveProfile();
+                  showToast('🕶️ 老鬼：“拿去买点好枪，别死在大坝里！” (+¥100,000)');
+                  drawVrBagPanel(true);
+                });
+              }
+              if (hui.bmTab !== 'sell') renderPagedGrid(list, 126, 8);
+            } else if (vrActiveHubStation === 'armory') {
+              const armCats = ['全部', '突击步枪', '冲锋枪', '狙击步枪', '霰弹枪', '轻机枪', '手枪', '特殊'];
+              armCats.forEach((cat, ci) => {
+                addBtn(22 + ci * 124, 64, 118, 44, cat.slice(0, 4), hui.armCat === cat ? '#0284c7' : '#1e293b', '#ffffff', () => { hui.armCat = cat; hui.page = 0; drawVrBagPanel(true); });
               });
-              addBtn(26, 550, 968, 66, '🧲 购买全套备用弹匣 & 补满高穿弹药 (¥20,000)', '#0e7490', '#ffffff', () => {
+              const filtered = WEAPON_CATALOG.filter(w => hui.armCat === '全部' || w.cat === hui.armCat || (hui.armCat === '特殊' && (w.isShield || !['突击步枪','冲锋枪','狙击步枪','霰弹枪','轻机枪','手枪'].includes(w.cat))));
+              const wList = filtered.map(wd => {
+                const price = wd.price || 35000;
+                const tag = wd.isShield ? '🛡️' : (wd.cat === '手枪' ? '🔫手枪' : '🔫');
+                return {
+                  label: `${tag} ${wd.short} (${wd.cat.slice(0,2)}) ¥${price.toLocaleString()}`,
+                  onClick: () => {
+                    if ((profile.coins || 0) < price) { showToast('⚠️ 哈夫币不足！'); return; }
+                    profile.coins -= price;
+                    profile.armory.push(makeWeaponStashItem(wd.id, defaultAttachments()));
+                    SFX.buy(); saveProfile();
+                    if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                    showToast(`🔫 已购入「${wd.short}」并上架至身后武器展示架！`);
+                    drawVrBagPanel(true);
+                  }
+                };
+              });
+              renderPagedGrid(wList, 122, 8);
+              addBtn(260, 566, 504, 52, '🧲 补满全部备用弹匣 & 弹药 (¥20,000)', '#0e7490', '#ffffff', () => {
                 if ((profile.coins || 0) < 20000) { showToast('⚠️ 哈夫币不足！'); return; }
                 profile.coins -= 20000;
                 profile.loadout.magCounts = [4, 3, 3];
@@ -10706,38 +10939,38 @@
               });
             } else if (vrActiveHubStation === 'loadout') {
               const ld = profile.loadout;
-              const sNames = ['1. 主武器（胸前）', '2. 副武器（背后）', '3. 独立手枪位（右胯·仅限手枪）'];
+              const sNames = ['1. 主武器（胸前）', '2. 副武器（左肩后背）', '3. 独立手枪位（右胯·仅限手枪）'];
               for (let s = 0; s < 3; s++) {
                 const g = ld.weapons[s];
                 const wd = g ? WEAPON_CATALOG.find(x => x.id === g.weaponId) : null;
-                c.fillStyle = '#0f172a'; c.fillRect(24, 134 + s * 102, 460, 88);
+                c.fillStyle = '#0f172a'; c.fillRect(24, 78 + s * 116, 460, 102);
                 c.fillStyle = '#38bdf8'; c.font = 'bold 18px sans-serif';
-                c.fillText(sNames[s], 38, 162 + s * 102);
+                c.fillText(sNames[s], 38, 108 + s * 116);
                 c.fillStyle = '#f8fafc'; c.font = 'bold 22px sans-serif';
-                c.fillText(wd ? wd.name : '— 空槽 —', 38, 198 + s * 102);
+                c.fillText(wd ? wd.name : '— 空槽 —', 38, 148 + s * 116);
                 const capS = s;
-                addBtn(340, 152 + s * 102, 132, 52, '卸下入库', '#7f1d1d', '#ffffff', () => {
+                addBtn(340, 102 + s * 116, 132, 54, '卸下上架', '#7f1d1d', '#ffffff', () => {
                   if (ld.weapons[capS]) {
                     const rm = ld.weapons.splice(capS, 1)[0];
                     profile.armory.push(makeWeaponStashItem(rm.weaponId, rm.attachments, rm.uid));
                     saveProfile();
-                    showToast('📥 已卸下并放回武器库');
+                    if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                    showToast('📥 已卸下并挂回武器展示架');
                     drawVrBagPanel(true);
                   }
                 });
               }
-              // 右侧：从武器库一键装备到腰带套装（手枪自动进3号独立手枪位，长枪进主/副位！）
               c.fillStyle = '#facc15'; c.font = 'bold 20px sans-serif';
-              c.fillText('📦 武器库点击装备到腰带套装：', 506, 154);
+              c.fillText(`📦 武器库/展示架（共 ${(profile.armory||[]).length} 把）点击装备：`, 506, 98);
               const arm = profile.armory || [];
-              const maxA = Math.min(5, arm.length);
+              const maxA = Math.min(6, arm.length);
               for (let ai = 0; ai < maxA; ai++) {
                 const it = arm[ai];
                 const wd = WEAPON_CATALOG.find(x => x.id === it.weaponId);
                 if (!wd) continue;
                 const capAi = ai;
-                const targetHint = wd.cat === '手枪' ? '→装入手枪位' : '→装入主/副位';
-                addBtn(506, 170 + ai * 64, 492, 54, `${wd.short} (${wd.cat})  ${targetHint}`, '#1e3a8a', '#ffffff', () => {
+                const targetHint = wd.cat === '手枪' ? '→右胯手枪位' : '→胸/左肩';
+                addBtn(506, 114 + ai * 60, 492, 50, `${wd.short} (${wd.cat})  ${targetHint}`, '#1e3a8a', '#ffffff', () => {
                   const picked = profile.armory.splice(capAi, 1)[0];
                   const inst = { uid: picked.uid || makeUid(), weaponId: picked.weaponId, attachments: { ...defaultAttachments(), ...(picked.attachments || {}) } };
                   if (wd.cat === '手枪') {
@@ -10756,53 +10989,63 @@
                   }
                   ld.weapons = ld.weapons.filter(Boolean);
                   SFX.buy(); saveProfile();
+                  if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
                   drawVrBagPanel(true);
                 });
               }
-              addBtn(24, 498, 472, 110, '🚀 直接 VR 部署：零号大坝', '#15803d', '#ffffff', () => {
+              addBtn(24, 498, 472, 112, '🚀 直接 VR 部署：零号大坝', '#15803d', '#ffffff', () => {
                 vrActiveHubStation = null; closeBagModal(); isHubMode = false; startRaid(true);
               });
-              addBtn(516, 498, 482, 110, '🎯 直接进入：VR 靶场试枪', '#0369a1', '#ffffff', () => {
+              addBtn(516, 498, 482, 112, '🎯 直接进入：VR 靶场试枪', '#0369a1', '#ffffff', () => {
                 vrActiveHubStation = null; closeBagModal(); isHubMode = false; startRange(true);
               });
             } else if (vrActiveHubStation === 'gunsmith') {
-              c.fillStyle = '#38bdf8'; c.font = 'bold 21px sans-serif';
-              c.fillText('🔧 主武器一键改装配件：', 28, 152);
-              const mods = [
-                { n: '🔴 全息红点瞄准镜 (¥15,000)', p: 15000, k: 'opticId', v: 'holo' },
-                { n: '🔭 3倍战术瞄准镜 (¥32,000)', p: 32000, k: 'opticId', v: 'acog' },
-                { n: '🔇 高级战术消音器 (¥25,000)', p: 25000, k: 'muzzleId', v: 'silencer' },
-                { n: '✊ 垂直防抖握把 (¥18,000)', p: 18000, k: 'gripId', v: 'vert' },
-                { n: '📏 战术稳固枪托 (¥20,000)', p: 20000, k: 'stockId', v: 'tac' }
-              ];
-              mods.forEach((md, idx) => {
-                addBtn(26, 170 + idx * 82, 468, 68, md.n, '#1e293b', '#f8fafc', () => {
-                  const g0 = profile.loadout.weapons && profile.loadout.weapons[0];
-                  if (!g0) { showToast('⚠️ 请先在南区装备主武器！'); return; }
-                  if ((profile.coins || 0) < md.p) { showToast('⚠️ 哈夫币不足！'); return; }
-                  profile.coins -= md.p;
-                  g0.attachments = g0.attachments || defaultAttachments();
-                  g0.attachments[md.k] = md.v;
-                  SFX.buy(); saveProfile();
-                  showToast(`🔧 已为主武器安装：${md.n}`);
-                  drawVrBagPanel(true);
-                });
+              // 顶部：选择改装哪一把武器 + 全部 ATTACH_CATEGORIES 分类 + 投掷物分类！
+              const slotLabels = ['改装:主武器', '改装:副武器', '改装:手枪'];
+              for (let si = 0; si < 3; si++) {
+                addBtn(22 + si * 150, 62, 142, 38, slotLabels[si], hui.gsSlot === si ? '#059669' : '#1e293b', '#ffffff', () => { hui.gsSlot = si; drawVrBagPanel(true); });
+              }
+              const cats = [...ATTACH_CATEGORIES.map((ac, idx) => ({ idx, label: ac.label.replace(/\(.*\)/, ''), key: ac.key, list: ac.list })), { idx: 99, label: '💣投掷物', key: 'nades', list: [] }];
+              const catBtns = cats.slice(0, 9);
+              catBtns.forEach((ct, ci) => {
+                const bw = Math.floor(980 / catBtns.length) - 6;
+                addBtn(22 + ci * (bw + 6), 108, bw, 42, ct.label.slice(0, 4), hui.gsCat === ct.idx ? '#7e22ce' : '#1e293b', '#ffffff', () => { hui.gsCat = ct.idx; hui.page = 0; drawVrBagPanel(true); });
               });
-              c.fillStyle = '#facc15'; c.font = 'bold 21px sans-serif';
-              c.fillText('💣 投掷物补给（挂至右前腰带）：', 516, 152);
-              const nades = [
-                { n: '💣 3秒定时手榴弹 ×2 (¥35,000)', p: 35000, fn: () => { profile.loadout.frags = (profile.loadout.frags||0) + 2; if (player) player.frags += 2; } },
-                { n: '💥 瞬爆穿透手雷 ×1 (¥90,000)', p: 90000, fn: () => { profile.loadout.impacts = (profile.loadout.impacts||0) + 1; if (player) player.impacts += 1; } },
-                { n: '💨 战术烟雾弹 ×2 (¥22,000)', p: 22000, fn: () => { profile.loadout.smokesNade = (profile.loadout.smokesNade||0) + 2; if (player) player.smokesNade += 2; } }
-              ];
-              nades.forEach((nd, idx) => {
-                addBtn(514, 170 + idx * 100, 484, 84, nd.n, '#3f1d0b', '#fef08a', () => {
-                  if ((profile.coins || 0) < nd.p) { showToast('⚠️ 哈夫币不足！'); return; }
-                  profile.coins -= nd.p; nd.fn(); SFX.buy(); saveProfile(); updateGrenadeHUD();
-                  showToast(`💣 已购入 ${nd.n} 并挂上腰带！`);
-                  drawVrBagPanel(true);
+              if (hui.gsCat === 99) {
+                const nades = [
+                  { label: '💣 3秒定时手榴弹 ×2 (¥35,000)', bg: '#3f1d0b', fg: '#fef08a', onClick: () => { if ((profile.coins||0)<35000){showToast('⚠️ 哈夫币不足！');return;} profile.coins-=35000; profile.loadout.frags=(profile.loadout.frags||0)+2; if(player)player.frags+=2; SFX.buy(); saveProfile(); updateGrenadeHUD(); showToast('💣 已购入3秒手雷×2！'); drawVrBagPanel(true); } },
+                  { label: '💥 瞬爆穿透手雷 ×1 (¥90,000)', bg: '#3f1d0b', fg: '#fef08a', onClick: () => { if ((profile.coins||0)<90000){showToast('⚠️ 哈夫币不足！');return;} profile.coins-=90000; profile.loadout.impacts=(profile.loadout.impacts||0)+1; if(player)player.impacts+=1; SFX.buy(); saveProfile(); updateGrenadeHUD(); showToast('💥 已购入瞬爆雷×1！'); drawVrBagPanel(true); } },
+                  { label: '💨 战术烟雾弹 ×2 (¥22,000)', bg: '#3f1d0b', fg: '#fef08a', onClick: () => { if ((profile.coins||0)<22000){showToast('⚠️ 哈夫币不足！');return;} profile.coins-=22000; profile.loadout.smokesNade=(profile.loadout.smokesNade||0)+2; if(player)player.smokesNade+=2; SFX.buy(); saveProfile(); updateGrenadeHUD(); showToast('💨 已购入烟雾弹×2！'); drawVrBagPanel(true); } },
+                  { label: '💣 全套战术投掷物大礼包 (¥120,000)', bg: '#7c2d12', fg: '#fef08a', onClick: () => { if ((profile.coins||0)<120000){showToast('⚠️ 哈夫币不足！');return;} profile.coins-=120000; profile.loadout.frags=(profile.loadout.frags||0)+3; profile.loadout.impacts=(profile.loadout.impacts||0)+1; profile.loadout.smokesNade=(profile.loadout.smokesNade||0)+2; if(player){player.frags+=3;player.impacts+=1;player.smokesNade+=2;} SFX.buy(); saveProfile(); updateGrenadeHUD(); showToast('💣 全套投掷物已挂满腰带！'); drawVrBagPanel(true); } }
+                ];
+                renderPagedGrid(nades, 164, 8);
+              } else {
+                const curCat = ATTACH_CATEGORIES[hui.gsCat] || ATTACH_CATEGORIES[0];
+                const gTarget = profile.loadout.weapons && profile.loadout.weapons[hui.gsSlot];
+                const modEntries = (curCat.list || []).map(md => {
+                  const isEq = gTarget && gTarget.attachments && gTarget.attachments[curCat.key] === md.id;
+                  const mp = md.price || 0;
+                  return {
+                    label: `${isEq ? '✓ ' : ''}${md.name}  ¥${mp.toLocaleString()}`,
+                    bg: isEq ? '#065f46' : '#1e293b',
+                    onClick: () => {
+                      const gt = profile.loadout.weapons && profile.loadout.weapons[hui.gsSlot];
+                      if (!gt) { showToast('⚠️ 该槽位当前没有装备武器！'); return; }
+                      if ((profile.coins || 0) < mp) { showToast('⚠️ 哈夫币不足！'); return; }
+                      profile.coins -= mp;
+                      gt.attachments = gt.attachments || defaultAttachments();
+                      gt.attachments[curCat.key] = md.id;
+                      if (player && player.weapons && player.weapons[hui.gsSlot]) {
+                        player.weapons[hui.gsSlot].attachments = { ...gt.attachments };
+                      }
+                      SFX.buy(); saveProfile();
+                      showToast(`🔧 已为武器安装：${md.name}`);
+                      drawVrBagPanel(true);
+                    }
+                  };
                 });
-              });
+                renderPagedGrid(modEntries, 164, 8);
+              }
             }
             vrBagTex.needsUpdate = true;
             return;
@@ -10947,12 +11190,12 @@
         const attachVrHands = () => {
           vrRightCtrl.add(vrRightGlove);
           vrRightCtrl.add(vrRightMount);
-          vrRightCtrl.add(vrHeldNadeRight);
+          vrRightCtrl.add(vrHeldNadeRight); vrRightCtrl.add(vrHeldArmorRight);
           vrRightCtrl.add(vrUiLaserRight);
           vrLeftCtrl.add(vrLeftGlove);
           vrLeftCtrl.add(vrWristHud);
           vrLeftCtrl.add(vrHeldMagMesh);
-          vrLeftCtrl.add(vrHeldNadeLeft);
+          vrLeftCtrl.add(vrHeldNadeLeft); vrLeftCtrl.add(vrHeldArmorLeft);
           vrLeftCtrl.add(vrUiLaserLeft);
           // fpGunRoot 由 eng.render 实时安全挂载到 vrRightMount（避免 TDZ 异常）
         };
@@ -11223,6 +11466,20 @@
             vrBackRifleSlot.visible = !inVrBag && player.weapons.length >= 2 && (!vrInput.holdingGun || player.activeWepIdx !== 1);
             vrHipPistolSlot.visible = !inVrBag && player.weapons.length >= 3 && (!vrInput.holdingGun || player.activeWepIdx !== 2);
             vrGrenadePouchGroup.visible = !inVrBag && totalNades > 0;
+            // 3D 防弹护甲实时显示在身上（没穿甲时隐藏，穿甲时按等级变色显示！）
+            const hasArmorOn = !!(player.armorId && player.armor > 0);
+            vrArmorVestMesh.visible = !inVrBag && hasArmorOn;
+            if (hasArmorOn && vrArmorVestMesh.userData.trimMat) {
+              const ad = ARMOR_TIERS.find(x => x.id === player.armorId);
+              const tHex = { 1: 0x94a3b8, 2: 0x4ade80, 3: 0x38bdf8, 4: 0xa855f7, 5: 0xfacc15, 6: 0xef4444 }[ad ? ad.tier : 4] || 0x38bdf8;
+              vrArmorVestMesh.userData.trimMat.color.setHex(tHex);
+              vrArmorVestMesh.userData.trimMat.emissive.setHex(tHex);
+            }
+            if (vrInput.armorSnapCd > 0) vrInput.armorSnapCd = Math.max(0, vrInput.armorSnapCd - dt);
+            vrHeldArmorLeft.visible = !inVrBag && !!(vrInput.heldArmor && vrInput.heldArmor.hand === 'left');
+            vrHeldArmorRight.visible = !inVrBag && !!(vrInput.heldArmor && vrInput.heldArmor.hand === 'right');
+            // 拿护甲或未拔环手雷时，右肩后背亮起绿色收纳光环提示！
+            vrBagCueRing.visible = !inVrBag && !!(vrInput.heldArmor || (vrInput.heldGrenade && !vrInput.heldGrenade.pinPulled));
             // 胸前 4 槽 (0..3) 放主/副枪弹匣，左胯独立手枪弹夹套 (pouchIdx=4) 专放手枪弹匣！
             const rigMagsList = player.rigMags || [];
             rigMagsList.forEach((m) => {
@@ -11276,6 +11533,33 @@
             chestGripL = toRigLocal(chestRifleGrip);
             backL = toRigLocal(vrBackRifleSlot);
             hipL = toRigLocal(vrHipPistolSlot);
+            const rightBagL = toRigLocal(vrRightBackBagSlot);
+            const armorTorsoL = toRigLocal(vrArmorVestMesh);
+            vrInput._rightBagL = rightBagL;
+            vrInput._armorTorsoL = armorTorsoL;
+
+            // 没穿护甲时：手拿 3D 护甲贴近胸口自动磁吸穿戴！
+            if (vrInput.heldArmor && (!player.armorId || player.armor <= 0) && (vrInput.armorSnapCd || 0) <= 0 && state === 'playing') {
+              const haHandL = vrInput.heldArmor.hand === 'left' ? lLocal : rLocal;
+              if (haHandL.distanceTo(armorTorsoL) < 0.28) {
+                const ha = vrInput.heldArmor;
+                player.armorId = ha.armorId;
+                player.armor = ha.armorHp;
+                player.maxArmor = ha.maxArmor;
+                player.armorReduce = ha.reduce;
+                if (isHubMode && profile && profile.loadout) {
+                  profile.loadout.armorId = ha.armorId;
+                  profile.loadout.armorHp = ha.armorHp;
+                  saveProfile();
+                }
+                vrInput.heldArmor = null;
+                vrInput.armorSnapCd = 0.5;
+                SFX.reloadClick(false);
+                eng.pulseVrHaptic(ha.hand, 0.72, 60);
+                updateHUD();
+                showToast(`🦺 护甲「${ha.name}」已贴身自动穿戴（耐久 ${ha.armorHp}/${ha.maxArmor}）！`);
+              }
+            }
             nadeL = toRigLocal(vrGrenadePouchGroup);
             const nade1L = toRigLocal(nadeVisual1);
             const nade2L = toRigLocal(nadeVisual2);
@@ -11397,9 +11681,13 @@
             // 3D 世界互动浮标检测（特勤处 4 大商店/NPC 支持左/右握把键对话；战场拉闸/吃包/开门支持左握把键）
             vrNearInteractable = null;
             if (state === 'playing' && isHubMode) {
+              const rackSub = (vrInput.holdingGun && getActiveWeapon())
+                ? `按【右手握把键】将「${getActiveWeapon().short || getActiveWeapon().name}」挂上展示架`
+                : `展示架存枪 ${(profile.armory||[]).length} 把 · 按【右手握把键】取枪`;
               const hubSpots = [
                 { kind: 'hub', st: 'blackmarket', x: 10.0, y: 1.75, z: 4.2,  t: '黑市商人「老鬼」', sub: '按左手或右手握把键对话与交易' },
-                { kind: 'hub', st: 'armory',      x: 15.8, y: 1.75, z: 10.0, t: '武器库商贩',       sub: '按左手或右手握把键对话与买枪' },
+                { kind: 'hub', st: 'armory',      x: 15.6, y: 1.75, z: 10.0, t: '武器库商贩',       sub: '按左手或右手握把键对话与买枪' },
+                { kind: 'rack',                   x: 18.1, y: 1.85, z: 10.0, t: '无限容量武器展示架', sub: rackSub },
                 { kind: 'hub', st: 'loadout',     x: 10.0, y: 1.75, z: 15.8, t: '套装与腰带配装台', sub: '按左手或右手握把键配装/部署' },
                 { kind: 'hub', st: 'gunsmith',    x: 4.2,  y: 1.75, z: 10.0, t: '改枪台 & 投掷物',  sub: '按左手或右手握把键改枪/买雷' }
               ];
@@ -11466,8 +11754,24 @@
             if (!g || g.hand !== hand) return;
             vrInput.heldGrenade = null;
             if (!g.pinPulled) {
+              const hLoc = (hand === 'left') ? lLocal : rLocal;
+              const inRightBag = vrInput._rightBagL && hLoc.distanceTo(vrInput._rightBagL) < 0.36;
+              if (inRightBag && !isHubMode && !isRangeMode && typeof findGridFit === 'function' && player.bag) {
+                const nNames = { frag: '💣 3秒定时手榴弹', impact: '💥 瞬爆穿透手雷', smoke: '💨 战术烟雾弹' };
+                const nVals  = { frag: 18000, impact: 45000, smoke: 11000 };
+                const nItem = { name: nNames[g.kind] || '💣 手雷', rarity: g.kind === 'impact' ? 'purple' : 'blue', tag: '投掷物', value: nVals[g.kind] || 15000, w: 1, h: 1, unlocked: true, nadeKind: g.kind };
+                const fit = findGridFit(backpack, player.bag.cols, player.bag.rows, 1, 1);
+                if (fit) {
+                  nItem.gx = fit.gx; nItem.gy = fit.gy;
+                  backpack.push(nItem);
+                  SFX.buy(); updateHUD(); updateGrenadeHUD();
+                  eng.pulseVrHaptic(hand, 0.45, 35);
+                  showToast(`🎒 已从右肩将「${nItem.name}」塞入背包！`);
+                  return;
+                }
+              }
               if (g.kind === 'frag') player.frags++; else if (g.kind === 'impact') player.impacts++; else player.smokesNade++;
-              showToast('📌 未拔拉环，手雷已放回右腰（用左手靠近按左扳机拔拉环）');
+              showToast('📌 未拔拉环，手雷已放回右腰（往右肩后背松手可塞进背包 / 左手按左扳机拔拉环）');
               updateGrenadeHUD();
               return;
             }
@@ -11482,6 +11786,115 @@
             SFX.grenadeThrow();
             eng.pulseVrHaptic(hand, 0.5, 40);
             showToast('💣 手雷已物理抛出！');
+          };
+
+          const tryDoffArmor = (hand, handLocal) => {
+            if (vrInput.heldArmor || !player.armorId || player.armor <= 0) return false;
+            if (!vrInput._armorTorsoL || handLocal.distanceTo(vrInput._armorTorsoL) > 0.28) return false;
+            // 必须先清空胸前武器（特勤处挂武器架/战场先丢掉）和胸前4槽弹匣，才能脱下防弹甲！
+            const hasChestWep = player.weapons.length >= 1 && (!vrInput.holdingGun || player.activeWepIdx !== 0);
+            const hasChestMags = (player.rigMags || []).some(m => m.pouchIdx >= 0 && m.pouchIdx <= 3);
+            if (hasChestWep || hasChestMags) {
+              eng.pulseVrHaptic(hand, 0.35, 45);
+              showToast(isHubMode
+                ? '⚠️ 请先把胸前枪械挂到东区武器展示架，并清空胸挂弹匣后再脱防弹甲！'
+                : '⚠️ 必须先清空胸前枪械与胸挂弹匣，才能脱下防弹甲！');
+              return true;
+            }
+            const aDef = ARMOR_TIERS.find(x => x.id === player.armorId) || ARMOR_TIERS[0];
+            vrInput.heldArmor = {
+              hand,
+              armorId: player.armorId,
+              armorHp: Math.round(player.armor),
+              maxArmor: player.maxArmor || (aDef ? aDef.maxArmor : 100),
+              reduce: player.armorReduce || (aDef ? aDef.reduce : 0.4),
+              tier: aDef ? aDef.tier : 4,
+              name: aDef ? aDef.name : '防弹甲'
+            };
+            player.armorId = null; player.armor = 0; player.maxArmor = 0; player.armorReduce = 0;
+            if (isHubMode && profile && profile.loadout) {
+              profile.loadout.armorId = null; profile.loadout.armorHp = 0; saveProfile();
+            }
+            vrInput.armorSnapCd = 0.65;
+            eng.pulseVrHaptic(hand, 0.55, 45);
+            updateHUD();
+            showToast(`🦺 已脱下「${vrInput.heldArmor.name}」！贴胸自动穿戴 / 右肩后背塞背包 / 松手丢地上`);
+            return true;
+          };
+
+          const releaseHeldArmor = (hand, handLocal, handW) => {
+            const ha = vrInput.heldArmor;
+            if (!ha || ha.hand !== hand) return;
+            vrInput.heldArmor = null;
+            const inRightBag = vrInput._rightBagL && handLocal.distanceTo(vrInput._rightBagL) < 0.38;
+            if (inRightBag) {
+              const stItem = makeArmorStashItem(ha.armorId, ha.armorHp);
+              if (isHubMode) {
+                profile.stash.push(stItem);
+                saveProfile();
+                SFX.buy(); eng.pulseVrHaptic(hand, 0.5, 40);
+                showToast(`🎒 已从右肩将「${ha.name}」收入仓库背包！`);
+                return;
+              } else if (typeof findGridFit === 'function' && player.bag) {
+                stItem.unlocked = true;
+                const fit = findGridFit(backpack, player.bag.cols, player.bag.rows, stItem.w || 2, stItem.h || 2);
+                if (fit) {
+                  stItem.gx = fit.gx; stItem.gy = fit.gy;
+                  if (fit.rotated) { const tw = stItem.w; stItem.w = stItem.h; stItem.h = tw; }
+                  backpack.push(stItem);
+                  SFX.buy(); updateHUD(); eng.pulseVrHaptic(hand, 0.5, 40);
+                  showToast(`🎒 已从右肩将「${ha.name}」塞入背包！`);
+                  return;
+                } else {
+                  showToast('⚠️ 背包空间不足，护甲已掉落在地面！');
+                }
+              }
+            }
+            spawnDroppedArmor(handW, ha);
+            eng.pulseVrHaptic(hand, 0.35, 30);
+            showToast(`🦺 已将「${ha.name}」丢在地上（靠近按握把键可重新捡起）`);
+          };
+
+          const tryPickupDroppedArmor = (hand, handW) => {
+            if (vrInput.heldArmor || !vrDroppedArmors.length) return false;
+            let bestI = -1, bestD = 0.85;
+            for (let i = 0; i < vrDroppedArmors.length; i++) {
+              const m = vrDroppedArmors[i];
+              const d = Math.hypot(handW.x - m.position.x, handW.z - m.position.z);
+              if (d < bestD && Math.abs(handW.y - m.position.y) < 1.15) { bestD = d; bestI = i; }
+            }
+            if (bestI >= 0) {
+              const mesh = vrDroppedArmors.splice(bestI, 1)[0];
+              dynGroup.remove(mesh);
+              vrInput.heldArmor = { hand, ...mesh.userData.armorData };
+              vrInput.armorSnapCd = 0.35;
+              eng.pulseVrHaptic(hand, 0.5, 40);
+              showToast(`🦺 已捡起「${vrInput.heldArmor.name}」！贴近胸口自动穿戴 / 右肩塞背包`);
+              return true;
+            }
+            return false;
+          };
+
+          const tryPickupDroppedMag = (handW) => {
+            if (vrInput.heldMag || !vrDroppedMags.length) return false;
+            let bestI = -1, bestD = 0.80;
+            for (let i = 0; i < vrDroppedMags.length; i++) {
+              const m = vrDroppedMags[i];
+              const d = Math.hypot(handW.x - m.position.x, handW.z - m.position.z);
+              if (d < bestD && Math.abs(handW.y - m.position.y) < 1.15) { bestD = d; bestI = i; }
+            }
+            if (bestI >= 0) {
+              const mesh = vrDroppedMags.splice(bestI, 1)[0];
+              dynGroup.remove(mesh);
+              vrInput.heldMag = { ...(mesh.userData.magData || { ammo: 0, maxCap: 30, slotIdx: 0, weaponId: 'm4a1', isT6: false }), pouchIdx: -1 };
+              vrInput.magWellSnapCd = 0.30;
+              vrInput.magPouchSnapCd = 0.30;
+              updateHeldMagAmmoDisplay(vrInput.heldMag);
+              eng.pulseVrHaptic('left', 0.48, 35);
+              showToast(`🧲 已从地上捡起弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）！`);
+              return true;
+            }
+            return false;
           };
 
           // 3. 读取 Meta Quest 3 双 Touch Plus 手柄摇杆与所有按键（兼容 axes[2,3] 与 axes[0,1]！）
@@ -11544,7 +11957,9 @@
                 showToast('🔥 拉环已拔掉！3秒倒计时开始，挥手松开右握把投出！');
               }
 
-              if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') {
+              if (vrInput.heldArmor && vrInput.heldArmor.hand === 'left') {
+                if (!lGripNow) releaseHeldArmor('left', lLocal, lWorld);
+              } else if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') {
                 if (!lGripNow) releaseHeldGrenade('left', lWorld, vrInput.lHandVel);
               } else if (vrInput.heldMag) {
                 if (lTrigNow) {
@@ -11571,7 +11986,7 @@
                     showToast(`📥 弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）已回收至胸挂 ${bestEmptySlot + 1} 号槽`);
                     eng.pulseVrHaptic('left', 0.35, 30);
                   } else {
-                    spawnDroppedMag(lWorld);
+                    spawnDroppedMag(lWorld, vrInput.heldMag);
                     showToast(`🗑️ 已丢弃弹匣（余弹 ${vrInput.heldMag.ammo}）`);
                   }
                   vrInput.heldMag = null;
@@ -11679,6 +12094,12 @@
                       }
                     } else if (nadeDist < 0.085 && tryGrabGrenade('left', lLocal)) {
                       // ④ 摸右腰手雷位抓手雷
+                    } else if (tryPickupDroppedMag(lWorld)) {
+                      // 从地面捡起掉落的弹匣
+                    } else if (tryPickupDroppedArmor('left', lWorld)) {
+                      // 从地面捡起掉落的 3D 防弹甲
+                    } else if (tryDoffArmor('left', lLocal)) {
+                      // 胸口脱下防弹甲（需先清空胸前枪与弹匣）
                     } else if (vrNearInteractable) {
                       // ⑥ 靠近拉闸 / 敌人盒子 / 物资箱 / 刷卡门且浮标显示时，仅左手按握把键直接拉闸、互动或一键吃包！
                       if (vrNearInteractable.kind === 'switch') {
@@ -11771,14 +12192,67 @@
                 showToast('🔥 拉环已拔掉！3秒倒计时开始，挥手松开左握把投出！');
               }
 
-              if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right') {
+              if (vrInput.heldArmor && vrInput.heldArmor.hand === 'right') {
+                if (!rGripNow) releaseHeldArmor('right', rLocal, rWorld);
+              } else if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right') {
                 if (!rGripNow) releaseHeldGrenade('right', rWorld, vrInput.rHandVel);
               } else {
                 if (!rTrigNow) vrInput.semiLock = false;
                 vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock;
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
-                  // 特勤处基地内靠近黑市老鬼/武器商贩/功能台时，右手按握把键也可直接开启对话！
-                  if (vrNearInteractable && vrNearInteractable.kind === 'hub') {
+                  // 特勤处东区武器商贩后方：无限容量武器展示架（右手握把挂枪入库 / 取枪！）
+                  if (vrNearInteractable && vrNearInteractable.kind === 'rack' && isHubMode) {
+                    const awNow = getActiveWeapon();
+                    if (vrInput.holdingGun && awNow) {
+                      const rmIdx = player.activeWepIdx;
+                      const rmWep = player.weapons.splice(rmIdx, 1)[0];
+                      const ldW = profile.loadout.weapons || [];
+                      if (ldW[rmIdx]) ldW.splice(rmIdx, 1);
+                      profile.armory.push(makeWeaponStashItem(rmWep.id, rmWep.attachments || defaultAttachments(), rmWep.uid));
+                      vrInput.holdingGun = false;
+                      player.activeWepIdx = Math.max(0, Math.min(player.activeWepIdx, player.weapons.length - 1));
+                      saveProfile();
+                      if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                      SFX.reloadClick(false);
+                      eng.pulseVrHaptic('right', 0.65, 55);
+                      updateHUD();
+                      showToast(`🔫 已将「${rmWep.short || rmWep.name}」挂上无限武器展示架（架上共 ${profile.armory.length} 把）！`);
+                    } else if ((profile.armory || []).length > 0) {
+                      const picked = profile.armory.pop();
+                      const wd = WEAPON_CATALOG.find(x => x.id === picked.weaponId);
+                      if (wd) {
+                        const inst = { uid: picked.uid || makeUid(), weaponId: picked.weaponId, attachments: { ...defaultAttachments(), ...(picked.attachments || {}) } };
+                        const ld = profile.loadout;
+                        if (wd.cat === '手枪') {
+                          while (ld.weapons.length < 2) ld.weapons.push(null);
+                          if (ld.weapons[2]) profile.armory.push(makeWeaponStashItem(ld.weapons[2].weaponId, ld.weapons[2].attachments, ld.weapons[2].uid));
+                          ld.weapons[2] = inst;
+                        } else if (!ld.weapons[0]) ld.weapons[0] = inst;
+                        else if (!ld.weapons[1]) ld.weapons[1] = inst;
+                        else {
+                          profile.armory.push(makeWeaponStashItem(ld.weapons[0].weaponId, ld.weapons[0].attachments, ld.weapons[0].uid));
+                          ld.weapons[0] = inst;
+                        }
+                        ld.weapons = ld.weapons.filter(Boolean);
+                        // 同步到当前特勤处 3D 玩家手部武器列表
+                        const runtimeW = (typeof makeRuntimeWeapon === 'function') ? makeRuntimeWeapon(inst) : null;
+                        if (runtimeW) {
+                          player.weapons.push(runtimeW);
+                          player.activeWepIdx = player.weapons.length - 1;
+                          switchWeaponBySlot(player.activeWepIdx + 1);
+                          vrInput.holdingGun = true;
+                        }
+                        saveProfile();
+                        if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                        SFX.buy();
+                        eng.pulseVrHaptic('right', 0.55, 45);
+                        updateHUD();
+                        showToast(`🔫 已从武器展示架取下「${wd.short}」！`);
+                      }
+                    } else {
+                      showToast('📦 武器展示架目前为空，可在东区商贩处买枪或手拿枪靠近按右握把挂枪！');
+                    }
+                  } else if (vrNearInteractable && vrNearInteractable.kind === 'hub') {
                     vrActiveHubStation = vrNearInteractable.st;
                     openBagModal();
                     eng.pulseVrHaptic('right', 0.50, 40);
@@ -11831,6 +12305,10 @@
                     }
                   } else if (best === 'nade') {
                     tryGrabGrenade('right', rLocal);
+                  } else if (!vrInput.holdingGun && tryPickupDroppedArmor('right', rWorld)) {
+                    // 右手从地上捡起防弹甲
+                  } else if (!vrInput.holdingGun && tryDoffArmor('right', rLocal)) {
+                    // 右手脱下胸口防弹甲
                   }
                   }
                 }
@@ -12898,7 +13376,7 @@
           }
           bulletHoleList.length = 0;
           vrShells3D.length = 0;
-          vrDroppedMags.length = 0;
+          vrDroppedMags.length = 0; vrDroppedArmors.length = 0;
           while (mapGroup.children.length) {
             const ch = mapGroup.children[0];
             mapGroup.remove(ch);
@@ -12981,6 +13459,69 @@
           addStation(16.5, 10.0, -Math.PI/2,  '东 · 武器库商贩',       '#38bdf8', true,  0x1e3a8a);
           addStation(10.0, 16.5, Math.PI,     '南 · 套装与腰带配装台', '#22c55e', false, 0x065f46);
           addStation( 3.5, 10.0, Math.PI/2,   '西 · 改枪台 & 投掷物',  '#a855f7', false, 0x581c87);
+
+          // 东区武器商贩后方：无限容量 3D 武器展示架（实时同步 profile.armory 全部武器！）
+          const vrWeaponRackGroup = new THREE.Group();
+          vrWeaponRackGroup.position.set(18.65, 0, 10.0);
+          vrWeaponRackGroup.rotation.y = -Math.PI / 2;
+          mapGroup.add(vrWeaponRackGroup);
+          eng._vrWeaponRackGroup = vrWeaponRackGroup;
+
+          eng.rebuildHubWeaponRack = () => {
+            const rg = eng._vrWeaponRackGroup;
+            if (!rg) return;
+            while (rg.children.length > 0) rg.remove(rg.children[0]);
+            const armList = (profile && profile.armory) ? profile.armory : [];
+            const cols = Math.max(4, Math.ceil(armList.length / 3));
+            const wallW = Math.min(14.5, Math.max(4.6, cols * 0.92 + 0.8));
+            const board = new THREE.Mesh(
+              new THREE.BoxGeometry(wallW, 2.35, 0.12),
+              new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.72, metalness: 0.45 })
+            );
+            board.position.set(0, 1.25, 0);
+            rg.add(board);
+            const ledBar = new THREE.Mesh(
+              new THREE.BoxGeometry(wallW, 0.06, 0.18),
+              new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            ledBar.position.set(0, 2.44, 0.04);
+            rg.add(ledBar);
+            const rSign = makeSign(`🔫 无限武器展示架 (${armList.length}把)`, '#38bdf8');
+            rSign.position.set(0, 2.82, 0.08);
+            rg.add(rSign);
+            // 挂出武器库里的每一把枪（3 层无限横向延展）
+            const gunMatMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.32 });
+            const gunMatDark  = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.60, roughness: 0.48 });
+            const gunMatGold  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75, roughness: 0.28 });
+            const spacingX = Math.min(0.88, (wallW - 0.6) / Math.max(1, cols));
+            armList.forEach((it, idx) => {
+              const wd = WEAPON_CATALOG.find(x => x.id === it.weaponId) || { cat: '突击步枪', short: 'GUN' };
+              const row = idx % 3;
+              const col = Math.floor(idx / 3);
+              const gx = -((cols - 1) * spacingX) / 2 + col * spacingX;
+              const gy = 2.02 - row * 0.62;
+              const gun3d = new THREE.Group();
+              const isPistol = wd.cat === '手枪';
+              const isShield = !!wd.isShield;
+              if (isShield) {
+                const sh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.04), gunMatMetal);
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.05), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                win.position.y = 0.12;
+                gun3d.add(sh, win);
+              } else {
+                const len = isPistol ? 0.24 : (wd.cat === '狙击步枪' ? 0.74 : 0.56);
+                const body = new THREE.Mesh(new THREE.BoxGeometry(len, 0.075, 0.045), wd.price >= 120000 ? gunMatGold : gunMatMetal);
+                const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.10, 0.038), gunMatDark);
+                grip.position.set(-len * 0.22, -0.07, 0);
+                const mag = new THREE.Mesh(new THREE.BoxGeometry(0.042, isPistol ? 0.07 : 0.13, 0.034), gunMatDark);
+                mag.position.set(len * 0.05, -0.08, 0);
+                gun3d.add(body, grip, mag);
+              }
+              gun3d.position.set(gx, gy, 0.12);
+              rg.add(gun3d);
+            });
+          };
+          eng.rebuildHubWeaponRack();
           rebuildCannonWorld();
         };
 
