@@ -1323,6 +1323,7 @@
     heldMag: null,
     heldGrenade: null,
     magWellSnapCd: 0,
+    rackCd: 0,
     magPouchSnapCd: 0,
     packTimer: 0,
     lHandPrevPos: null,
@@ -4357,6 +4358,21 @@
       w.usesT6 = false;
     }
     return { tier: player.normalAmmoInfo, isT6: false, reserveKey: 'reserve' };
+  }
+  function makeRuntimeWeapon(g, slotNum = 1, isUnlimited = true) {
+    if (!g) return null;
+    const tmp = buildInGameGun(g, slotNum, 0);
+    const useT6 = requiresT6Ammo(tmp.id) || (canUseT6Ammo(tmp.id) && (isUnlimited ? getTotalRigT6Ammo() > 0 : false));
+    tmp.usesT6 = useT6;
+    tmp.ammo = tmp.isShield ? 0 : (isUnlimited ? tmp.mag : Math.min(tmp.mag, useT6 ? (player ? player.reserveT6 : tmp.mag) : (player ? player.reserve : tmp.mag)));
+    if (!tmp.isShield) {
+      tmp.insertedMag = { ammo: tmp.ammo, maxCap: tmp.mag, isPistol: (tmp.cat === '手枪'), weaponId: tmp.id };
+      tmp.chambered = tmp.ammo > 0;
+    } else {
+      tmp.insertedMag = null;
+      tmp.chambered = false;
+    }
+    return tmp;
   }
   function buildPlayerObject(isRange) {
     const ld = profile.loadout;
@@ -10384,7 +10400,9 @@
           return g;
         };
         const vrArmorVestMesh = buildArmorVest3D(4, 1.0);
-        vrArmorVestMesh.position.set(0, -0.35, -0.02);
+        // 穿在身上的护甲呈超薄纸片贴合胸口（不挡视线与换弹抓取；拿在手上与丢地上仍为完整3D防弹甲）
+        vrArmorVestMesh.scale.set(0.95, 0.92, 0.06);
+        vrArmorVestMesh.position.set(0, -0.35, -0.14);
         vrArmorVestMesh.visible = false;
         vrBodyRig.add(vrArmorVestMesh);
 
@@ -10536,8 +10554,8 @@
           return g;
         });
 
-        // 手雷挂点（下移至右前下腰带，身上呈超薄纸片贴合不挡操作；拿在手上与丢地上仍为完整3D手雷！）
-        const vrGrenadePouchPos = new THREE.Vector3(0.12, -0.58, -0.20);
+        // 手雷挂点（恢复完整3D原尺寸，并整体下调数格至右前低腰位置，方便伸手直接拔取不挡胸前操作）
+        const vrGrenadePouchPos = new THREE.Vector3(0.12, -0.68, -0.20);
         const vrGrenadePouchGroup = new THREE.Group();
         vrGrenadePouchGroup.position.copy(vrGrenadePouchPos);
         const nadePinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2, emissive: 0xca8a04, emissiveIntensity: 0.35 });
@@ -10553,11 +10571,9 @@
           return grp;
         };
         const nadeVisual1 = buildGrenadeMesh3D(0.86);
-        nadeVisual1.scale.set(0.42, 0.42, 0.08);
-        nadeVisual1.position.set(-0.036, 0, 0);
+        nadeVisual1.position.set(-0.052, 0, 0);
         const nadeVisual2 = buildGrenadeMesh3D(0.86);
-        nadeVisual2.scale.set(0.42, 0.42, 0.08);
-        nadeVisual2.position.set(0.036, 0, 0);
+        nadeVisual2.position.set(0.052, 0, 0);
         vrGrenadePouchGroup.add(nadeVisual1); vrGrenadePouchGroup.add(nadeVisual2);
         vrBodyRig.add(vrGrenadePouchGroup);
 
@@ -11656,6 +11672,7 @@
 
           // 0. 同步现实走位防穿墙碰撞 & 刷新 vrRig 矩阵 + 冷却计时 & 3D 抛壳物理
           if (vrInput.magWellSnapCd > 0) vrInput.magWellSnapCd = Math.max(0, vrInput.magWellSnapCd - dt);
+          if (vrInput.rackCd > 0) vrInput.rackCd = Math.max(0, vrInput.rackCd - dt);
           if (vrInput.magPouchSnapCd > 0) vrInput.magPouchSnapCd = Math.max(0, vrInput.magPouchSnapCd - dt);
           for (let si = vrShells3D.length - 1; si >= 0; si--) {
             const sh = vrShells3D[si];
@@ -12053,7 +12070,7 @@
             if (vrInput.heldGrenade || totalNades <= 0) return false;
             const dN1 = vrInput._nade1L ? handLocal.distanceTo(vrInput._nade1L) : 99;
             const dN2 = vrInput._nade2L ? handLocal.distanceTo(vrInput._nade2L) : 99;
-            if (Math.min(dN1, dN2) < 0.065) {
+            if (Math.min(dN1, dN2) < 0.075) {
               const kind = player.frags > 0 ? 'frag' : (player.impacts > 0 ? 'impact' : 'smoke');
               if (kind === 'frag') player.frags--; else if (kind === 'impact') player.impacts--; else player.smokesNade--;
               vrInput.heldGrenade = { hand, kind, pinPulled: false, fuse: 3.0 };
@@ -12500,7 +12517,7 @@
                         eng.pulseVrHaptic('left', 0.45, 35);
                         showToast(`🧲 已从 ${nearMagSlot + 1} 号舱抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴枪自动磁吸装弹`);
                       }
-                    } else if (nadeDist < 0.065 && tryGrabGrenade('left', lLocal)) {
+                    } else if (nadeDist < 0.075 && tryGrabGrenade('left', lLocal)) {
                       // ④ 摸右腰手雷位抓手雷
                     } else if (tryPickupDroppedMag(lWorld)) {
                       // 从地面捡起掉落的弹匣
@@ -12612,57 +12629,89 @@
                 if (!rTrigNow) vrInput.semiLock = false;
                 vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock;
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
-                  // 特勤处东区武器商贩后方：无限容量武器展示架（右手握把挂枪入库 / 取枪！）
+                  // 特勤处东区武器商贩后方：无限容量武器展示架（右手握把挂枪入库 / 取枪，带防抖冷却与1对1武器槽同步！）
                   if (vrNearInteractable && vrNearInteractable.kind === 'rack' && isHubMode) {
-                    const awNow = getActiveWeapon();
-                    if (vrInput.holdingGun && awNow) {
-                      const rmIdx = player.activeWepIdx;
-                      const rmWep = player.weapons.splice(rmIdx, 1)[0];
-                      const ldW = profile.loadout.weapons || [];
-                      if (ldW[rmIdx]) ldW.splice(rmIdx, 1);
-                      profile.armory.push(makeWeaponStashItem(rmWep.id, rmWep.attachments || defaultAttachments(), rmWep.uid));
-                      vrInput.holdingGun = false;
-                      player.activeWepIdx = Math.max(0, Math.min(player.activeWepIdx, player.weapons.length - 1));
-                      saveProfile();
-                      if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
-                      SFX.reloadClick(false);
-                      eng.pulseVrHaptic('right', 0.65, 55);
-                      updateHUD();
-                      showToast(`🔫 已将「${rmWep.short || rmWep.name}」挂上无限武器展示架（架上共 ${profile.armory.length} 把）！`);
-                    } else if ((profile.armory || []).length > 0) {
-                      const picked = profile.armory.pop();
-                      const wd = WEAPON_CATALOG.find(x => x.id === picked.weaponId);
-                      if (wd) {
-                        const inst = { uid: picked.uid || makeUid(), weaponId: picked.weaponId, attachments: { ...defaultAttachments(), ...(picked.attachments || {}) } };
-                        const ld = profile.loadout;
-                        if (wd.cat === '手枪') {
-                          while (ld.weapons.length < 2) ld.weapons.push(null);
-                          if (ld.weapons[2]) profile.armory.push(makeWeaponStashItem(ld.weapons[2].weaponId, ld.weapons[2].attachments, ld.weapons[2].uid));
-                          ld.weapons[2] = inst;
-                        } else if (!ld.weapons[0]) ld.weapons[0] = inst;
-                        else if (!ld.weapons[1]) ld.weapons[1] = inst;
-                        else {
-                          profile.armory.push(makeWeaponStashItem(ld.weapons[0].weaponId, ld.weapons[0].attachments, ld.weapons[0].uid));
-                          ld.weapons[0] = inst;
-                        }
-                        ld.weapons = ld.weapons.filter(Boolean);
-                        // 同步到当前特勤处 3D 玩家手部武器列表
-                        const runtimeW = (typeof makeRuntimeWeapon === 'function') ? makeRuntimeWeapon(inst) : null;
-                        if (runtimeW) {
-                          player.weapons.push(runtimeW);
-                          player.activeWepIdx = player.weapons.length - 1;
-                          switchWeaponBySlot(player.activeWepIdx + 1);
-                          vrInput.holdingGun = true;
-                        }
-                        saveProfile();
-                        if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
-                        SFX.buy();
-                        eng.pulseVrHaptic('right', 0.55, 45);
-                        updateHUD();
-                        showToast(`🔫 已从武器展示架取下「${wd.short}」！`);
-                      }
+                    if (vrInput.rackCd > 0) {
+                      // 防连点防抖，避免重复触发卡顿
                     } else {
-                      showToast('📦 武器展示架目前为空，可在东区商贩处买枪或手拿枪靠近按右握把挂枪！');
+                      vrInput.rackCd = 0.35;
+                      const awNow = getActiveWeapon();
+                      const ld = profile.loadout;
+                      if (!Array.isArray(ld.weapons)) ld.weapons = [];
+                      if (vrInput.holdingGun && awNow) {
+                        const rmIdx = player.activeWepIdx;
+                        const rmWep = player.weapons.splice(rmIdx, 1)[0];
+                        if (rmWep) {
+                          const ldIdx = ld.weapons.findIndex(w => w && w.uid && w.uid === rmWep.uid);
+                          if (ldIdx >= 0) ld.weapons.splice(ldIdx, 1);
+                          else if (rmIdx >= 0 && rmIdx < ld.weapons.length) ld.weapons.splice(rmIdx, 1);
+                          ld.weapons = ld.weapons.filter(Boolean);
+                          profile.armory.push(makeWeaponStashItem(rmWep.id, rmWep.attachments || defaultAttachments(), rmWep.uid));
+                          vrInput.holdingGun = false;
+                          player.activeWepIdx = Math.max(0, Math.min(player.activeWepIdx, player.weapons.length - 1));
+                          if (player.weapons.length > 0) switchWeaponBySlot(player.activeWepIdx + 1);
+                          else if (typeof syncActiveWeaponMag === 'function') syncActiveWeaponMag();
+                          saveProfile();
+                          if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                          SFX.reloadClick(false);
+                          eng.pulseVrHaptic('right', 0.65, 55);
+                          updateHUD();
+                          showToast(`🔫 已将「${rmWep.short || rmWep.name}」挂上无限武器展示架（库存 ${profile.armory.length} 把）！`);
+                        }
+                      } else if ((profile.armory || []).length > 0) {
+                        const picked = profile.armory.pop();
+                        const wd = picked ? WEAPON_CATALOG.find(x => x.id === picked.weaponId) : null;
+                        if (wd) {
+                          const inst = { uid: picked.uid || makeUid(), weaponId: picked.weaponId, attachments: { ...defaultAttachments(), ...(picked.attachments || {}) } };
+                          // 保持原有有效配装武器，不产生 null 空洞也不凭空刷出鬼枪
+                          ld.weapons = ld.weapons.filter(Boolean);
+                          if (wd.cat === '手枪') {
+                            const existingPistolIdx = ld.weapons.findIndex(w => {
+                              const d = WEAPON_CATALOG.find(x => x.id === w.weaponId);
+                              return d && d.cat === '手枪';
+                            });
+                            if (existingPistolIdx >= 0) {
+                              const oldP = ld.weapons[existingPistolIdx];
+                              profile.armory.push(makeWeaponStashItem(oldP.weaponId, oldP.attachments, oldP.uid));
+                              ld.weapons[existingPistolIdx] = inst;
+                            } else {
+                              ld.weapons.push(inst);
+                            }
+                          } else {
+                            const nonPistols = ld.weapons.filter(w => {
+                              const d = WEAPON_CATALOG.find(x => x.id === w.weaponId);
+                              return !d || d.cat !== '手枪';
+                            });
+                            if (nonPistols.length < 2) {
+                              ld.weapons.unshift(inst);
+                            } else {
+                              const replaceIdx = ld.weapons.findIndex(w => w === nonPistols[0]);
+                              const oldMain = ld.weapons[replaceIdx];
+                              profile.armory.push(makeWeaponStashItem(oldMain.weaponId, oldMain.attachments, oldMain.uid));
+                              ld.weapons[replaceIdx] = inst;
+                            }
+                          }
+                          // 1对1 严格同步 player.weapons 与 profile.loadout.weapons
+                          const prevByUid = new Map((player.weapons || []).map(w => [w.uid, w]));
+                          player.weapons = ld.weapons.map((wInst, idx) => {
+                            const reused = wInst.uid ? prevByUid.get(wInst.uid) : null;
+                            if (reused) { reused.slot = idx + 1; return reused; }
+                            return makeRuntimeWeapon(wInst, idx + 1, true);
+                          }).filter(Boolean);
+                          const pickedSlotIdx = Math.max(0, player.weapons.findIndex(w => w.uid === inst.uid));
+                          player.activeWepIdx = pickedSlotIdx;
+                          switchWeaponBySlot(pickedSlotIdx + 1);
+                          vrInput.holdingGun = true;
+                          saveProfile();
+                          if (eng.rebuildHubWeaponRack) eng.rebuildHubWeaponRack();
+                          SFX.buy();
+                          eng.pulseVrHaptic('right', 0.55, 45);
+                          updateHUD();
+                          showToast(`🔫 已从武器展示架取下「${wd.short}」（库存余 ${profile.armory.length} 把）！`);
+                        }
+                      } else {
+                        showToast('📦 武器展示架目前为空，可在东区商贩处买枪或手拿枪靠近按右握把挂枪！');
+                      }
                     }
                   } else if (vrNearInteractable && vrNearInteractable.kind === 'hub') {
                     vrActiveHubStation = vrNearInteractable.st;
@@ -12681,7 +12730,7 @@
                   if (dChest < 0.38) cands.push({ k: 'chest', d: dChest });
                   if (dBack  < 0.46) cands.push({ k: 'back',  d: dBack });
                   if (dHip   < 0.34) cands.push({ k: 'hip',   d: dHip });
-                  if (dNade  < 0.065) cands.push({ k: 'nade', d: dNade });
+                  if (dNade  < 0.075) cands.push({ k: 'nade', d: dNade });
                   cands.sort((a, b) => a.d - b.d);
                   const best = cands[0] ? cands[0].k : null;
                   if (best === 'rightBagGun' && vrInput.holdingGun && getActiveWeapon()) {
@@ -13948,30 +13997,87 @@
           eng.rebuildHubWeaponRack = () => {
             const rg = eng._vrWeaponRackGroup;
             if (!rg) return;
+            // 释放旧招牌纹理，防止反复增删武器时显存泄漏
+            if (rg.userData._signMesh) {
+              const sm = rg.userData._signMesh;
+              if (sm.material) {
+                if (sm.material.map) sm.material.map.dispose();
+                sm.material.dispose();
+              }
+              if (sm.geometry) sm.geometry.dispose();
+              rg.userData._signMesh = null;
+            }
             while (rg.children.length > 0) rg.remove(rg.children[0]);
-            const armList = (profile && profile.armory) ? profile.armory : [];
-            // 参考图同款：4层阶梯式黑色金属斜架枪架（每组架子4层斜排，无限横向自动扩展！）
-            const numStands = Math.max(2, Math.ceil(armList.length / 4));
+
+            // 缓存共享几何体与材质：即使武器库有 2000+ 把枪也绝不重复分配显存、绝不闪退！
+            if (!eng._rackAssets) {
+              const halfW = 1.18 * 0.42;
+              const backZ = -0.34, frontZ = 0.44, topY = 1.82, botY = 0.06;
+              const dx = frontZ - backZ, dy = topY - (botY + 0.14);
+              const diagLen = Math.hypot(dx, dy);
+              eng._rackAssets = {
+                frameMat: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.78 }),
+                hookMat:  new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.85 }),
+                gunMetal: new THREE.MeshStandardMaterial({ color: 0x262b33, metalness: 0.78, roughness: 0.32 }),
+                gunDark:  new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.52 }),
+                gunWood:  new THREE.MeshStandardMaterial({ color: 0x7c4a2d, metalness: 0.12, roughness: 0.65 }),
+                gunGold:  new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.78, roughness: 0.25 }),
+                shieldWinMat: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+                geo: {
+                  cradleBase: new THREE.BoxGeometry(0.018, 0.014, 0.065),
+                  cradleLip:  new THREE.BoxGeometry(0.018, 0.075, 0.012),
+                  post:       new THREE.BoxGeometry(0.036, topY - botY, 0.036),
+                  baseBar:    new THREE.BoxGeometry(0.036, 0.036, frontZ - backZ + 0.04),
+                  diag:       new THREE.BoxGeometry(0.034, 0.034, diagLen),
+                  hBar:       new THREE.BoxGeometry(halfW * 2 + 0.04, 0.036, 0.036),
+                  header:     new THREE.BoxGeometry(halfW * 1.9, 0.28, 0.022),
+                  shield:     new THREE.BoxGeometry(0.46, 0.28, 0.04),
+                  shieldWin:  new THREE.BoxGeometry(0.22, 0.09, 0.05),
+                  pSlide:     new THREE.BoxGeometry(0.28, 0.055, 0.036),
+                  pGrip:      new THREE.BoxGeometry(0.048, 0.11, 0.032),
+                  rec:        new THREE.BoxGeometry(0.28, 0.085, 0.048),
+                  hgShort:    new THREE.BoxGeometry(0.28, 0.068, 0.052),
+                  hgLong:     new THREE.BoxGeometry(0.38, 0.068, 0.052),
+                  brlShort:   new THREE.CylinderGeometry(0.014, 0.014, 0.22, 8),
+                  brlLong:    new THREE.CylinderGeometry(0.014, 0.014, 0.34, 8),
+                  muzzle:     new THREE.CylinderGeometry(0.024, 0.024, 0.13, 10),
+                  stock:      new THREE.BoxGeometry(0.28, 0.105, 0.044),
+                  grip:       new THREE.BoxGeometry(0.042, 0.105, 0.036),
+                  mag:        new THREE.BoxGeometry(0.056, 0.145, 0.034),
+                  optic:      new THREE.BoxGeometry(0.11, 0.048, 0.042),
+                },
+                diagAngle: Math.atan2(dy, dx),
+              };
+            }
+            const A = eng._rackAssets;
+            const G = A.geo;
+
+            const armList = (profile && Array.isArray(profile.armory)) ? profile.armory : [];
+            // 仓库容量保持无限，3D 实体展示虚拟化封顶为 3 组 4 层阶梯架（最多同屏渲染最新 12 把 3D 枪，杜绝上千把枪闪退卡顿！）
+            const MAX_VISIBLE_STANDS = 3;
+            const MAX_VISIBLE_GUNS = MAX_VISIBLE_STANDS * 4;
+            const visibleList = armList.length > MAX_VISIBLE_GUNS
+              ? armList.slice(-MAX_VISIBLE_GUNS).reverse()
+              : armList.slice().reverse();
+            const numStands = Math.min(MAX_VISIBLE_STANDS, Math.max(2, Math.ceil(visibleList.length / 4)));
             const standW = 1.18;
             const standGap = 0.18;
             const totalW = numStands * standW + (numStands - 1) * standGap;
-            const frameMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.78 });
-            const hookMat  = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.85 });
-            const gunMetal = new THREE.MeshStandardMaterial({ color: 0x262b33, metalness: 0.78, roughness: 0.32 });
-            const gunDark  = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.52 });
-            const gunWood  = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, metalness: 0.12, roughness: 0.65 });
-            const gunGold  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.78, roughness: 0.25 });
 
-            const rSign = makeSign(`🔫 无限容量阶梯枪架 (${armList.length}把)`, '#f97316');
+            const signTxt = armList.length > MAX_VISIBLE_GUNS
+              ? `🔫 无限阶梯枪架 (库存 ${armList.length} 把 · 展示最新 ${visibleList.length} 把)`
+              : `🔫 无限容量阶梯枪架 (${armList.length}把)`;
+            const rSign = makeSign(signTxt, '#f97316');
             rSign.position.set(0, 2.38, -0.18);
+            rg.userData._signMesh = rSign;
             rg.add(rSign);
 
             const makeCradleU = (x, y, z) => {
               const u = new THREE.Group();
-              const base = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.065), hookMat);
-              const fLip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 0.012), hookMat);
+              const base = new THREE.Mesh(G.cradleBase, A.hookMat);
+              const fLip = new THREE.Mesh(G.cradleLip, A.hookMat);
               fLip.position.set(0, 0.036, 0.028);
-              const bLip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 0.012), hookMat);
+              const bLip = new THREE.Mesh(G.cradleLip, A.hookMat);
               bLip.position.set(0, 0.036, -0.028);
               u.add(base, fLip, bLip);
               u.position.set(x, y, z);
@@ -13986,82 +14092,76 @@
               const backZ = -0.34, frontZ = 0.44;
               const topY = 1.82, botY = 0.06;
 
-              // 左右两侧黑色金属方管竖柱、底横梁与斜向阶梯梁
               [-halfW, halfW].forEach(lx => {
-                const post = new THREE.Mesh(new THREE.BoxGeometry(0.036, topY - botY, 0.036), frameMat);
+                const post = new THREE.Mesh(G.post, A.frameMat);
                 post.position.set(lx, (topY + botY) / 2, backZ);
-                const baseBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.036, frontZ - backZ + 0.04), frameMat);
+                const baseBar = new THREE.Mesh(G.baseBar, A.frameMat);
                 baseBar.position.set(lx, botY, (frontZ + backZ) / 2);
-                const dx = frontZ - backZ, dy = topY - (botY + 0.14);
-                const diagLen = Math.hypot(dx, dy);
-                const diag = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.034, diagLen), frameMat);
+                const diag = new THREE.Mesh(G.diag, A.frameMat);
                 diag.position.set(lx, (topY + botY + 0.14) / 2, (frontZ + backZ) / 2);
-                diag.rotation.x = Math.atan2(dy, dx);
+                diag.rotation.x = A.diagAngle;
                 stand.add(post, baseBar, diag);
               });
-              // 前后顶部与底部横向连接钢梁
-              const topBar = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.04, 0.036, 0.036), frameMat);
+              const topBar = new THREE.Mesh(G.hBar, A.frameMat);
               topBar.position.set(0, topY, backZ);
-              const botBackBar = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.04, 0.036, 0.036), frameMat);
+              const botBackBar = new THREE.Mesh(G.hBar, A.frameMat);
               botBackBar.position.set(0, botY, backZ);
-              const botFrontBar = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.04, 0.036, 0.036), frameMat);
+              const botFrontBar = new THREE.Mesh(G.hBar, A.frameMat);
               botFrontBar.position.set(0, botY, frontZ);
-              // 顶部黑色哑光背板招牌框（类似参考图顶部黑牌）
-              const headerPlate = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.9, 0.28, 0.022), gunDark);
+              const headerPlate = new THREE.Mesh(G.header, A.gunDark);
               headerPlate.position.set(0, topY + 0.15, backZ);
               stand.add(topBar, botBackBar, botFrontBar, headerPlate);
 
-              // 4 层阶梯斜排双 U 形枪托卡槽 + 水平展示的高细节 3D 枪械
               for (let tier = 0; tier < 4; tier++) {
-                const tFrac = tier / 3; // 0 = 最上层后方, 1 = 最下层前方
+                const tFrac = tier / 3;
                 const ty = 1.66 - tFrac * 1.12;
                 const tz = -0.22 + tFrac * 0.56;
                 stand.add(makeCradleU(-halfW, ty, tz));
                 stand.add(makeCradleU( halfW, ty, tz));
 
                 const gunIdx = s * 4 + tier;
-                if (gunIdx < armList.length) {
-                  const it = armList[gunIdx];
+                if (gunIdx < visibleList.length) {
+                  const it = visibleList[gunIdx];
+                  if (!it) continue;
                   const wd = WEAPON_CATALOG.find(x => x.id === it.weaponId) || { cat: '突击步枪', short: 'RIFLE', price: 30000 };
                   const gun3d = new THREE.Group();
                   const isPistol = wd.cat === '手枪';
                   const isShotgun = wd.cat === '霰弹枪';
                   const isShield = !!wd.isShield;
-                  const bodyMat = (wd.price >= 120000) ? gunGold : gunMetal;
+                  const bodyMat = (wd.price >= 120000) ? A.gunGold : A.gunMetal;
                   if (isShield) {
-                    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.04), gunMetal);
-                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.05), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                    const sh = new THREE.Mesh(G.shield, A.gunMetal);
+                    const win = new THREE.Mesh(G.shieldWin, A.shieldWinMat);
                     win.position.set(0.08, 0, 0);
                     gun3d.add(sh, win);
                   } else if (isPistol) {
-                    const slide = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.036), bodyMat);
-                    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.11, 0.032), gunDark);
+                    const slide = new THREE.Mesh(G.pSlide, bodyMat);
+                    const grip = new THREE.Mesh(G.pGrip, A.gunDark);
                     grip.position.set(0.08, -0.07, 0); grip.rotation.z = -0.2;
                     gun3d.add(slide, grip);
                   } else {
-                    // 高细节水平步枪/霰弹枪/狙击枪模型：消音器+枪管+战术导轨护木+机匣+弹匣+握把+可调枪托
                     const isLong = (wd.cat === '狙击步枪' || wd.cat === '轻机枪');
-                    const rec = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.048), bodyMat);
-                    const handguard = new THREE.Mesh(new THREE.BoxGeometry(isLong ? 0.38 : 0.28, 0.068, 0.052), isShotgun ? gunWood : gunDark);
+                    const rec = new THREE.Mesh(G.rec, bodyMat);
+                    const handguard = new THREE.Mesh(isLong ? G.hgLong : G.hgShort, isShotgun ? A.gunWood : A.gunDark);
                     handguard.position.set(isLong ? -0.32 : -0.27, 0.006, 0);
-                    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, isLong ? 0.34 : 0.22, 8), gunDark);
+                    const barrel = new THREE.Mesh(isLong ? G.brlLong : G.brlShort, A.gunDark);
                     barrel.rotation.z = Math.PI / 2;
                     barrel.position.set(isLong ? -0.58 : -0.46, 0.012, 0);
-                    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.13, 10), gunDark);
+                    const muzzle = new THREE.Mesh(G.muzzle, A.gunDark);
                     muzzle.rotation.z = Math.PI / 2;
                     muzzle.position.set(isLong ? -0.74 : -0.57, 0.012, 0);
-                    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.105, 0.044), isShotgun ? gunWood : gunDark);
+                    const stock = new THREE.Mesh(G.stock, isShotgun ? A.gunWood : A.gunDark);
                     stock.position.set(0.26, -0.012, 0);
-                    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.105, 0.036), gunDark);
+                    const grip = new THREE.Mesh(G.grip, A.gunDark);
                     grip.position.set(0.08, -0.08, 0); grip.rotation.z = -0.24;
                     gun3d.add(rec, handguard, barrel, muzzle, stock, grip);
                     if (!isShotgun) {
-                      const mag = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.145, 0.034), gunDark);
+                      const mag = new THREE.Mesh(G.mag, A.gunDark);
                       mag.position.set(-0.04, -0.10, 0); mag.rotation.z = 0.12;
                       gun3d.add(mag);
                     }
                     if (it.attachments && it.attachments.opticId && it.attachments.opticId !== 'iron') {
-                      const opt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.048, 0.042), gunDark);
+                      const opt = new THREE.Mesh(G.optic, A.gunDark);
                       opt.position.set(-0.02, 0.068, 0);
                       gun3d.add(opt);
                     }
