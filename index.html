@@ -10209,7 +10209,7 @@
       if (eng.ready || typeof window.THREE === 'undefined' || !eng.canvas) return false;
       try {
         const THREE = window.THREE;
-        const renderer = new THREE.WebGLRenderer({ canvas: eng.canvas, antialias: true, stencil: true, powerPreference: 'high-performance', xrCompatible: true });
+        const renderer = new THREE.WebGLRenderer({ canvas: eng.canvas, antialias: true, powerPreference: 'high-performance', xrCompatible: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
         renderer.setSize(window.innerWidth, window.innerHeight);
         if (typeof THREE.sRGBEncoding !== 'undefined') renderer.outputEncoding = THREE.sRGBEncoding;
@@ -13454,12 +13454,13 @@
         }
 
         // 画中画（PiP）高倍狙击镜独立副相机 + 320x320 低开销 RenderTarget（仅靠近眼前 28cm 内唤醒渲染）
-        const vrScopeRT = new THREE.WebGLRenderTarget(320, 320, {
+        const vrScopeRT = new THREE.WebGLRenderTarget(256, 256, {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           depthBuffer: true,
           stencilBuffer: false,
         });
+        let vrScopeFrameTick = 0;
         const vrScopeCam = new THREE.PerspectiveCamera(18, 1.0, 0.12, 120);
         const vrScopeDarkMat = new THREE.MeshStandardMaterial({ color: 0x09111f, roughness: 0.08, metalness: 0.92 });
         const vrScopePipMat  = new THREE.MeshBasicMaterial({ map: vrScopeRT.texture });
@@ -13785,40 +13786,28 @@
             riser.position.set(0, RAIL_TOP_Y + 0.022, -0.055); optGrp.add(riser);
             const housingCenterY = RAIL_TOP_Y + 0.060;
             optCenterY = housingCenterY;
-            // 真视差红点/全息镜模板缓冲遮罩材质 + 远距(15m)准星投影工厂
-            const addParallaxReticle = (apertureGeo, aperturePos, apertureRotZ = 0) => {
-              const stencilMaskMat = new THREE.MeshBasicMaterial({
-                colorWrite: false,
-                depthWrite: false,
-                stencilWrite: true,
-                stencilRef: 1,
-                stencilFunc: THREE.AlwaysStencilFunc,
-                stencilFail: THREE.KeepStencilOp,
-                stencilZFail: THREE.KeepStencilOp,
-                stencilZPass: THREE.ReplaceStencilOp,
-              });
-              const maskMesh = new THREE.Mesh(apertureGeo, stencilMaskMat);
-              maskMesh.position.copy(aperturePos);
-              if (apertureRotZ) maskMesh.rotation.z = apertureRotZ;
-              maskMesh.renderOrder = 20;
-              optGrp.add(maskMesh);
-
+            // 真视差红点/全息镜：基于真实准直光学几何射线投影（零模板缓冲兼容风险，Quest 3 零闪屏 + 100% 物理无视差！）
+            let parallaxReticle = null, parallaxLensAnchor = null, parallaxBounds = null;
+            const addParallaxReticle = (aperturePos, bounds) => {
+              const anchor = new THREE.Object3D();
+              anchor.position.copy(aperturePos);
+              optGrp.add(anchor);
               const retTex = makeVrParallaxReticleTex(optId);
               const retMat = new THREE.MeshBasicMaterial({
                 map: retTex,
                 transparent: true,
                 blending: THREE.AdditiveBlending,
-                depthTest: false,
+                depthTest: true,
                 depthWrite: false,
-                stencilWrite: true,
-                stencilRef: 1,
-                stencilFunc: THREE.EqualStencilFunc,
               });
-              // 准星放置在枪口前方 15 米光轴处，靠模板缓冲只在镜片窗口内可见 -> 100% 物理无视差！
-              const retPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.56), retMat);
-              retPlane.position.set(0, housingCenterY, -15.0);
-              retPlane.renderOrder = 21;
-              optGrp.add(retPlane);
+              const retSize = bounds.retSize || 0.024;
+              const retPlane = new THREE.Mesh(new THREE.PlaneGeometry(retSize, retSize), retMat);
+              retPlane.position.set(0, 0, -0.0015);
+              retPlane.renderOrder = 18;
+              anchor.add(retPlane);
+              parallaxReticle = retPlane;
+              parallaxLensAnchor = anchor;
+              parallaxBounds = bounds;
             };
 
             let scopeLens = null, scopeFront = null, scopeReticle = null, opticAnchor = null;
@@ -13864,7 +13853,7 @@
               const lensGeo = new THREE.PlaneGeometry(wFrame - 0.016, hFrame - 0.016);
               const lens = new THREE.Mesh(lensGeo, glassMat);
               lens.position.set(0, housingCenterY, -0.055); lens.renderOrder = 22; optGrp.add(lens);
-              addParallaxReticle(lensGeo, new THREE.Vector3(0, housingCenterY, -0.055));
+              addParallaxReticle(new THREE.Vector3(0, housingCenterY, -0.055), { shape: 'rect', hw: (wFrame - 0.022) * 0.5, hh: (hFrame - 0.022) * 0.5, retSize: 0.026 });
               opticAnchor = lens;
             } else if (optId === 'diamond_holo') {
               const dGrp = new THREE.Group(); dGrp.position.set(0, housingCenterY, -0.055); dGrp.rotation.z = Math.PI / 4;
@@ -13876,7 +13865,7 @@
               const lens = new THREE.Mesh(lensGeo, glassMat); lens.renderOrder = 22;
               dGrp.add(lens);
               optGrp.add(dGrp);
-              addParallaxReticle(lensGeo, new THREE.Vector3(0, housingCenterY, -0.055), Math.PI / 4);
+              addParallaxReticle(new THREE.Vector3(0, housingCenterY, -0.055), { shape: 'circle', r: 0.022, retSize: 0.024 });
               opticAnchor = dGrp;
             } else {
               const fMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.25, metalness: 0.88 });
@@ -13885,7 +13874,7 @@
               const lensGeo = new THREE.CircleGeometry(0.030, 24);
               const lens = new THREE.Mesh(lensGeo, glassMat);
               lens.position.set(0, housingCenterY, -0.055); lens.renderOrder = 22; optGrp.add(lens);
-              addParallaxReticle(lensGeo, new THREE.Vector3(0, housingCenterY, -0.055));
+              addParallaxReticle(new THREE.Vector3(0, housingCenterY, -0.055), { shape: 'circle', r: 0.025, retSize: 0.022 });
               opticAnchor = lens;
               if (optId === 'cat_holo') {
                 const earGeo = new THREE.ConeGeometry(0.011, 0.022, 4);
@@ -13897,6 +13886,9 @@
             optGrp.userData.scopeFront = scopeFront;
             optGrp.userData.scopeReticle = scopeReticle;
             optGrp.userData.opticAnchor = opticAnchor;
+            optGrp.userData.parallaxReticle = parallaxReticle;
+            optGrp.userData.parallaxLensAnchor = parallaxLensAnchor;
+            optGrp.userData.parallaxBounds = parallaxBounds;
             g.add(optGrp);
           } else {
             // 机械瞄具：紧贴导轨顶面，绿色夜光准星与照门平齐
@@ -13914,7 +13906,7 @@
           const ejectOrigin = new THREE.Object3D();
           ejectOrigin.position.set(recW * 0.62, recH * 0.16, -bodyLen * 0.28);
           g.add(ejectOrigin);
-          g.userData = { opticY: optCenterY, opticGroup: optGrp, scopeLens: optGrp.userData.scopeLens || null, scopeFront: optGrp.userData.scopeFront || null, scopeReticle: optGrp.userData.scopeReticle || null, opticAnchor: optGrp.userData.opticAnchor || optGrp, opticInfo: player.optic || null, laserBeams, mechType, magMesh, magRestX: 0, magRestY, magRestZ, magRestRx, boltMesh, boltRestZ, topCoverMesh, bulletMesh, bulletRestPos, ejectOrigin };
+          g.userData = { opticY: optCenterY, opticGroup: optGrp, scopeLens: optGrp.userData.scopeLens || null, scopeFront: optGrp.userData.scopeFront || null, scopeReticle: optGrp.userData.scopeReticle || null, opticAnchor: optGrp.userData.opticAnchor || optGrp, parallaxReticle: optGrp.userData.parallaxReticle || null, parallaxLensAnchor: optGrp.userData.parallaxLensAnchor || null, parallaxBounds: optGrp.userData.parallaxBounds || null, opticInfo: player.optic || null, laserBeams, mechType, magMesh, magRestX: 0, magRestY, magRestZ, magRestRx, boltMesh, boltRestZ, topCoverMesh, bulletMesh, bulletRestPos, ejectOrigin };
           return g;
         }
 
@@ -14783,10 +14775,41 @@
                 vrSmoothedGunInit = true;
               }
 
-              // 将平滑后的世界四元数转回 vrRightMount 局部旋转并叠加真实后坐力上跳
-              const localQ = mountWorldQ.clone().invert().multiply(vrSmoothedGunQuat);
-              const recoilQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(recoil * 0.16, 0, 0));
-              fpGunRoot.quaternion.copy(localQ).multiply(recoilQ);
+              // 将平滑后的世界四元数转回 vrRightMount 局部旋转并叠加真实后坐力上跳（使用全版本兼容的 conjugate() 替代 invert()，杜绝旧版 Three.js 报错卡死！）
+              try {
+                const invMountQ = mountWorldQ.clone().conjugate();
+                const localQ = invMountQ.multiply(vrSmoothedGunQuat);
+                const recoilQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(recoil * 0.16, 0, 0));
+                fpGunRoot.quaternion.copy(localQ).multiply(recoilQ);
+              } catch (qErr) {
+                fpGunRoot.rotation.set(recoil * 0.16, 0, 0);
+              }
+
+              // ③ 更新红点/全息镜真视差光学准星位置（眼睛到枪口前方 15m 目标点的连线与镜片平面的精确交点）
+              if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.parallaxReticle && fpGunMesh.userData.parallaxLensAnchor) {
+                try {
+                  fpGunRoot.updateMatrixWorld(true);
+                  const anchor = fpGunMesh.userData.parallaxLensAnchor;
+                  const retMesh = fpGunMesh.userData.parallaxReticle;
+                  const bnd = fpGunMesh.userData.parallaxBounds || { shape: 'circle', r: 0.025 };
+                  const xrCamNow = renderer.xr.getCamera ? renderer.xr.getCamera(camera) : camera;
+                  const eyeLocal = xrCamNow.getWorldPosition(new THREE.Vector3());
+                  anchor.worldToLocal(eyeLocal);
+                  if (eyeLocal.z > 0.03) {
+                    // 从眼位 eyeLocal 连向 (0, 0, -15) 交镜片 z=0 的精确点
+                    const ratio = 15.0 / (eyeLocal.z + 15.0);
+                    const px = eyeLocal.x * ratio;
+                    const py = eyeLocal.y * ratio;
+                    const inBounds = (bnd.shape === 'rect')
+                      ? (Math.abs(px) <= bnd.hw && Math.abs(py) <= bnd.hh)
+                      : (Math.hypot(px, py) <= bnd.r);
+                    retMesh.visible = inBounds;
+                    if (inBounds) retMesh.position.set(px, py, -0.0015);
+                  } else {
+                    retMesh.visible = false;
+                  }
+                } catch (pRetErr) {}
+              }
 
               if (vrLaserBeam.parent !== fpGunRoot) {
                 fpGunRoot.add(vrLaserBeam);
@@ -15017,10 +15040,12 @@
             const scopeReticle = udScope.scopeReticle;
             const scopeFront = udScope.scopeFront;
             const optInfo = udScope.opticInfo || player.optic;
-            const canPip = vrInput.holdingGun && state !== 'bag' && fpGunMesh.visible && scopeFront && (vrLastScopeEyeDist <= 0.28);
+            const canPip = vrInput.holdingGun && state !== 'bag' && fpGunMesh.visible && scopeFront && (vrLastScopeEyeDist > 0.04 && vrLastScopeEyeDist <= 0.28);
             if (canPip) {
               scopeLens.material = vrScopePipMat;
               if (scopeReticle) scopeReticle.visible = true;
+              vrScopeFrameTick = (vrScopeFrameTick + 1) & 1;
+              if (vrScopeFrameTick === 0) {
               const mag = parseOpticMag(optInfo);
               const targetFov = Math.max(5.5, Math.min(26, 72 / mag));
               if (Math.abs(vrScopeCam.fov - targetFov) > 0.05) {
@@ -15044,6 +15069,7 @@
               const prevFogCol = (scene.fog && scene.fog.color) ? scene.fog.color.clone() : null;
               const prevFogDens = scene.fog ? scene.fog.density : 0;
               const prevXrEnabled = renderer.xr.enabled;
+              const prevRT = renderer.getRenderTarget ? renderer.getRenderTarget() : null;
 
               try {
                 fpGunRoot.visible = false;
@@ -15080,14 +15106,15 @@
                   }
                 }
 
+                // 必须先恢复 renderer.xr.enabled 再切回原 RenderTarget，绝不破坏 Quest 3 WebXR 帧缓冲！
                 renderer.xr.enabled = false;
                 renderer.setRenderTarget(vrScopeRT);
                 renderer.clear();
                 renderer.render(scene, vrScopeCam);
-                renderer.setRenderTarget(null);
               } catch (pipErr) {
               } finally {
                 renderer.xr.enabled = prevXrEnabled;
+                renderer.setRenderTarget(prevRT);
                 for (let si = 0; si < swappedMats.length; si++) {
                   swappedMats[si][0].material = swappedMats[si][1];
                 }
@@ -15102,6 +15129,7 @@
                 if (vrBodyRig) vrBodyRig.visible = prevRigVis;
                 if (vrLaserBeam) vrLaserBeam.visible = prevLaserVis;
                 if (vrLaserDot) vrLaserDot.visible = prevDotVis;
+              }
               }
             } else {
               scopeLens.material = vrScopeDarkMat;
