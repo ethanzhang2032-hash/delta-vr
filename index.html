@@ -1350,8 +1350,8 @@
     pObj.weapons.forEach((w, slotIdx) => {
       const cap = Math.max(1, w.mag || 30);
       const isPistolW = (slotIdx === 2) || (w.cat === '手枪');
-      // 手枪位固定给 2 个备用弹匣（枪里1个 + 左胯2个槽位）；步枪位最多 4 个备用弹匣！
-      const wantCnt = isPistolW ? 3 : (isRange ? 5 : Math.min(5, Math.max(2, counts[slotIdx] || 3)));
+      // 同步特勤处弹匣商店配置（含手枪位与步枪位，靶场固定满配 5 个弹匣）
+      const wantCnt = isRange ? 5 : Math.min(5, Math.max(2, counts[slotIdx] || 3));
       const isT6 = requiresT6Ammo(w.id) || (canUseT6Ammo(w.id) && pObj.reserveT6 > 0);
       const firstAmmo = isRange ? cap : Math.min(cap, w.ammo || cap);
       w.insertedMag = { id: 'mag_' + (magSeq++), slotIdx, isPistolMag: isPistolW, weaponId: w.id, weaponName: w.short || w.name, maxCap: cap, ammo: firstAmmo, isT6 };
@@ -4367,7 +4367,7 @@
     tmp.usesT6 = useT6;
     tmp.ammo = tmp.isShield ? 0 : (isUnlimited ? tmp.mag : Math.min(tmp.mag, useT6 ? (player ? player.reserveT6 : tmp.mag) : (player ? player.reserve : tmp.mag)));
     if (!tmp.isShield) {
-      tmp.insertedMag = { ammo: tmp.ammo, maxCap: tmp.mag, isPistol: (tmp.cat === '手枪'), weaponId: tmp.id };
+      tmp.insertedMag = { id: 'mag_rt_' + Date.now() + '_' + Math.floor(Math.random() * 1000), slotIdx: Math.max(0, (slotNum || 1) - 1), isPistolMag: (tmp.cat === '手枪'), weaponId: tmp.id, weaponName: tmp.short || tmp.name, maxCap: Math.max(1, tmp.mag || 30), ammo: tmp.ammo, isT6: !!tmp.usesT6 };
       tmp.chambered = tmp.ammo > 0;
     } else {
       tmp.insertedMag = null;
@@ -4506,7 +4506,7 @@
     document.getElementById('hud').style.display = 'flex';
     document.getElementById('crosshair').style.display = 'none';
     ['alarm-banner','loot-modal','morse-modal','bag-modal','pause-overlay','end-overlay'].forEach(id => document.getElementById(id).style.display = 'none');
-    if (threeEngine && threeEngine.ready) { try { threeEngine.buildMapScene(); } catch (e) { console.error(e); } }
+    if (!isHubMode && threeEngine && threeEngine.ready) { try { threeEngine.buildMapScene(); } catch (e) { console.error(e); } }
     state = 'playing'; updateHUD();
     if (!skipPointerLock && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} }
   }
@@ -5049,8 +5049,11 @@
     muzzleTimer = noFlash ? 0.015 : (w.auto ? 0.045 : 0.08);
     if (!w.isShield) {
       const has3DPhysShell = !!(use3DProj && ((threeEngine.isPhysWorldActive && threeEngine.isPhysWorldActive()) || threeEngine.hasPhysWorld));
-      if (use3DProj && threeEngine.spawnPhysShell) threeEngine.spawnPhysShell();
-      if (isVrNow && threeEngine.spawnVrShellCasing) threeEngine.spawnVrShellCasing(false);
+      if (isVrNow && threeEngine.spawnVrShellCasing) {
+        threeEngine.spawnVrShellCasing(false);
+      } else if (use3DProj && threeEngine.spawnPhysShell) {
+        threeEngine.spawnPhysShell();
+      }
       if (use3DProj && threeEngine.applyBulletImpulse) threeEngine.applyBulletImpulse(baseAimX, baseAimY, W, H);
       if (!has3DPhysShell) {
         const ejX = W * (0.68 - adsLerp * 0.12), ejY = H * (0.77 - adsLerp * 0.02);
@@ -5663,7 +5666,24 @@
   }
 
   function makeInGameWeaponObj(weaponId, slotNum, atts = null, uid = null) {
-    return buildInGameGun({ uid: uid || makeUid(), weaponId, attachments: atts || defaultAttachments() }, slotNum);
+    const g = buildInGameGun({ uid: uid || makeUid(), weaponId, attachments: atts || defaultAttachments() }, slotNum);
+    if (!g.isShield) {
+      g.insertedMag = {
+        id: 'mag_loot_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        slotIdx: Math.max(0, (slotNum || 1) - 1),
+        isPistolMag: (g.cat === '手枪'),
+        weaponId: g.id,
+        weaponName: g.short || g.name,
+        maxCap: Math.max(1, g.mag || 30),
+        ammo: g.ammo,
+        isT6: !!g.usesT6
+      };
+      g.chambered = g.ammo > 0;
+    } else {
+      g.insertedMag = null;
+      g.chambered = false;
+    }
+    return g;
   }
   function refreshOpenInventoryUI() {
     updateHUD();
@@ -7147,6 +7167,11 @@
 
     if (threeEngine && threeEngine.ready) {
       ctx.restore();
+      const _vrPresenting = !!(threeEngine.vrActive || (threeEngine.renderer && threeEngine.renderer.xr && threeEngine.renderer.xr.isPresenting));
+      if (_vrPresenting) {
+        threeEngine.render(W, H, cam, fov, isNight, flashBoost, isThermal, isNvg);
+        return;
+      }
       ctx.clearRect(0, 0, W, H);
       const centerDist = threeEngine.render(W, H, cam, fov, isNight, flashBoost, isThermal, isNvg);
       const visEnemies3D = [];
@@ -10257,7 +10282,7 @@
           return t;
         })();
         const hasSkel = (typeof THREE.SkeletonUtils !== 'undefined');
-        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.005, 65);
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.03, 75);
         camera.rotation.order = 'YXZ';
         if (renderer.xr) {
           renderer.xr.enabled = true;
@@ -11489,7 +11514,7 @@
         if (vrCtrl1.addEventListener) vrCtrl1.addEventListener('connected', (e) => onCtrlConnected(vrCtrl1, e));
 
         function drawVrWristHud(nowMs) {
-          if (!eng.vrActive || nowMs - lastWristDraw < 95) return;
+          if (!eng.vrActive || nowMs - lastWristDraw < 250) return;
           lastWristDraw = nowMs;
           const c = wristCtx;
           c.clearRect(0, 0, 512, 320);
@@ -12912,8 +12937,8 @@
               try { await gl.makeXRCompatible(); } catch (xrCompatErr) { console.warn('makeXRCompatible:', xrCompatErr); }
             }
 
-            // 关键修复2：近裁剪面设为 0.02，贴脸开镜/机瞄绝不裁切消失，同时避免深度缓冲黑屏！
-            camera.near = 0.02; camera.far = 85;
+            // 关键修复2：近裁剪面设为 0.03，兼顾贴脸开镜与 Quest 3 深度缓冲精度，彻底消除墙面闪烁！
+            camera.near = 0.03; camera.far = 75;
             camera.position.set(0, 0, 0);
             camera.rotation.set(0, 0, 0);
             camera.updateProjectionMatrix();
@@ -12981,9 +13006,12 @@
             if (typeof renderer.xr.setReferenceSpaceType === 'function') {
               try { renderer.xr.setReferenceSpaceType('local-floor'); } catch (refErr) {}
             }
+            if (typeof renderer.xr.setFramebufferScaleFactor === 'function') {
+              try { renderer.xr.setFramebufferScaleFactor(0.85); } catch (fbErr) {}
+            }
             await renderer.xr.setSession(session);
             if (typeof renderer.xr.setFoveation === 'function') {
-              try { renderer.xr.setFoveation(1.0); } catch (fovErr) {}
+              try { renderer.xr.setFoveation(0.5); } catch (fovErr) {}
             }
             eng.vrActive = true;
             if (state === 'paused') {
@@ -13386,67 +13414,256 @@
         const vrScopeReticleTexCache = new Map();
         function makeVrScopeReticleTex(optId) {
           if (vrScopeReticleTexCache.has(optId)) return vrScopeReticleTexCache.get(optId);
+          const S = 1024;
           const c = document.createElement('canvas');
-          c.width = 512; c.height = 512;
+          c.width = S; c.height = S;
           const g = c.getContext('2d');
-          const cx = 256, cy = 256;
-          g.clearRect(0, 0, 512, 512);
-          // 圆形目镜暗角遮罩，增强真光学镜筒沉浸感
-          const vig = g.createRadialGradient(cx, cy, 195, cx, cy, 256);
+          const cx = S / 2, cy = S / 2;
+          g.clearRect(0, 0, S, S);
+
+          // 圆形光学目镜边缘暗角遮罩，增强真实镜筒沉浸感
+          const vig = g.createRadialGradient(cx, cy, 415, cx, cy, 512);
           vig.addColorStop(0, 'rgba(0,0,0,0)');
-          vig.addColorStop(0.82, 'rgba(0,0,0,0.22)');
-          vig.addColorStop(1, 'rgba(0,0,0,0.92)');
+          vig.addColorStop(0.84, 'rgba(0,0,0,0.20)');
+          vig.addColorStop(1, 'rgba(0,0,0,0.95)');
           g.fillStyle = vig;
-          g.beginPath(); g.arc(cx, cy, 256, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(cx, cy, 512, 0, Math.PI * 2); g.fill();
 
           const isThermal = (optId === 'thermal' || optId === 'thermal_sniper');
           const isNvg = (optId === 'nvg6x');
-          const lineCol = isThermal ? 'rgba(255,255,255,0.88)' : (isNvg ? 'rgba(134,239,172,0.92)' : 'rgba(15,23,42,0.92)');
+          const lineCol = isThermal ? 'rgba(255,255,255,0.92)' : (isNvg ? 'rgba(134,239,172,0.94)' : 'rgba(10,14,22,0.95)');
+          const subCol  = isThermal ? 'rgba(255,255,255,0.72)' : (isNvg ? 'rgba(134,239,172,0.75)' : 'rgba(15,23,42,0.82)');
           const glowCol = isThermal ? '#fb923c' : (isNvg ? '#4ade80' : '#ef4444');
 
-          g.strokeStyle = lineCol; g.lineWidth = 2.5;
-          g.beginPath();
-          g.moveTo(20, cy); g.lineTo(234, cy);
-          g.moveTo(278, cy); g.lineTo(492, cy);
-          g.moveTo(cx, 20); g.lineTo(cx, 234);
-          g.moveTo(cx, 278); g.lineTo(cx, 492);
-          g.stroke();
+          // 三大军用内镜分划板分类：
+          // 1) 精密测距与“圣诞树”网格（sniper10x / sniper12x / rangefinder8x / thermal_sniper）
+          // 2) 制式战术棱镜 + 发光人字尖 + PSO-1 测距弧（acog3x / lpvo6x / nvg6x）
+          // 3) 经典 Duplex 粗细十字线 + Mil-Dot 简易测距分划（elcan4x / sniper8x / thermal）
+          const isTree = (optId === 'sniper10x' || optId === 'sniper12x' || optId === 'rangefinder8x' || optId === 'thermal_sniper');
+          const isTacticalArc = (optId === 'acog3x' || optId === 'lpvo6x' || optId === 'nvg6x');
 
-          // 外圈粗黑线柱
-          g.lineWidth = 6;
-          g.beginPath();
-          g.moveTo(16, cy); g.lineTo(120, cy);
-          g.moveTo(392, cy); g.lineTo(496, cy);
-          g.moveTo(cx, 392); g.lineTo(cx, 496);
-          g.stroke();
+          g.lineCap = 'butt';
+          g.strokeStyle = lineCol;
+          g.fillStyle = lineCol;
 
-          // 密位刻度与专属准心
-          g.lineWidth = 2.2;
-          for (let k = 1; k <= 4; k++) {
-            const d = k * 32;
-            const tw = (k % 2 === 0) ? 10 : 6;
+          if (isTree) {
+            // ===== 1. 精密测距与“圣诞树”网格分划板（中心十字精确交汇于 cx, cy） =====
+            // 贯穿中心交汇处的极细主十字线
+            g.lineWidth = 2.4;
             g.beginPath();
-            g.moveTo(cx - d, cy - tw); g.lineTo(cx - d, cy + tw);
-            g.moveTo(cx + d, cy - tw); g.lineTo(cx + d, cy + tw);
-            g.moveTo(cx - tw, cy + d); g.lineTo(cx + tw, cy + d);
+            g.moveTo(40, cy); g.lineTo(S - 40, cy);
+            g.moveTo(cx, 40); g.lineTo(cx, S - 40);
             g.stroke();
-            if (optId === 'sniper10x' || optId === 'sniper12x') {
-              // 圣诞树风偏密位横点
-              const spread = k * 18;
-              g.beginPath(); g.moveTo(cx - spread, cy + d); g.lineTo(cx + spread, cy + d); g.stroke();
+
+            // 外圈 Duplex 粗线柱
+            g.lineWidth = 9;
+            g.beginPath();
+            g.moveTo(32, cy); g.lineTo(200, cy);
+            g.moveTo(S - 200, cy); g.lineTo(S - 32, cy);
+            g.moveTo(cx, 32); g.lineTo(cx, 175);
+            g.moveTo(cx, S - 125); g.lineTo(cx, S - 32);
+            g.stroke();
+
+            const step = 46; // 1 MRAD 像素间距
+            g.font = 'bold 17px monospace';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+
+            // 水平密位刻度线（左右各 6 密位 + 半密位细刻线）
+            for (let i = 1; i <= 6; i++) {
+              const dx = i * step;
+              const hMajor = (i % 2 === 0) ? 16 : 10;
+              g.lineWidth = (i % 2 === 0) ? 2.6 : 2.0;
+              g.beginPath();
+              g.moveTo(cx - dx, cy - hMajor); g.lineTo(cx - dx, cy + hMajor);
+              g.moveTo(cx + dx, cy - hMajor); g.lineTo(cx + dx, cy + hMajor);
+              // 半密位短刻线
+              const dHalf = dx - step * 0.5;
+              g.moveTo(cx - dHalf, cy - 6); g.lineTo(cx - dHalf, cy + 6);
+              g.moveTo(cx + dHalf, cy - 6); g.lineTo(cx + dHalf, cy + 6);
+              g.stroke();
+              if (i % 2 === 0 && i <= 6) {
+                g.fillText(String(i), cx - dx, cy - 28);
+                g.fillText(String(i), cx + dx, cy - 28);
+              }
+            }
+            // 上方垂直密位刻线
+            for (let j = 1; j <= 5; j++) {
+              const dy = j * step;
+              const wTick = (j % 2 === 0) ? 14 : 8;
+              g.lineWidth = 2.2;
+              g.beginPath();
+              g.moveTo(cx - wTick, cy - dy); g.lineTo(cx + wTick, cy - dy);
+              g.stroke();
+            }
+
+            // 下半区 Horus 风格“圣诞树”下坠与风偏密位点阵（逐层加宽）
+            g.strokeStyle = subCol;
+            g.fillStyle = lineCol;
+            for (let row = 1; row <= 6; row++) {
+              const ry = cy + row * step;
+              const halfCols = row + 1; // 逐层外扩形成标准圣诞树轮廓
+              // 极细下坠参考横线
+              g.lineWidth = 1.6;
+              g.beginPath();
+              g.moveTo(cx - halfCols * step * 0.72, ry);
+              g.lineTo(cx + halfCols * step * 0.72, ry);
+              g.stroke();
+
+              // 每一层的左右风偏密位点阵（整密位大点 + 半密位小点）
+              for (let col = 1; col <= halfCols; col++) {
+                const pxL = cx - col * step * 0.72;
+                const pxR = cx + col * step * 0.72;
+                const rDot = (col % 2 === 0) ? 4.2 : 3.2;
+                g.beginPath(); g.arc(pxL, ry, rDot, 0, Math.PI * 2); g.fill();
+                g.beginPath(); g.arc(pxR, ry, rDot, 0, Math.PI * 2); g.fill();
+                // 0.5 密位微点
+                const pxHL = cx - (col - 0.5) * step * 0.72;
+                const pxHR = cx + (col - 0.5) * step * 0.72;
+                g.beginPath(); g.arc(pxHL, ry, 2.0, 0, Math.PI * 2); g.fill();
+                g.beginPath(); g.arc(pxHR, ry, 2.0, 0, Math.PI * 2); g.fill();
+              }
+              // 侧边下坠数字标号 (2, 4, 6)
+              if (row % 2 === 0) {
+                g.fillText(String(row), cx + halfCols * step * 0.72 + 22, ry);
+              }
+            }
+          } else if (isTacticalArc) {
+            // ===== 2. 制式战术棱镜与 PSO-1 / ACOG 测距弧分划（十字中心交点即为瞄准点） =====
+            // 清晰通透的主十字线（精确交汇于 cx, cy）
+            g.lineWidth = 2.6;
+            g.beginPath();
+            g.moveTo(46, cy); g.lineTo(S - 46, cy);
+            g.moveTo(cx, 64); g.lineTo(cx, S - 46);
+            g.stroke();
+
+            // 外侧粗黑战术线柱
+            g.lineWidth = 10;
+            g.beginPath();
+            g.moveTo(36, cy); g.lineTo(225, cy);
+            g.moveTo(S - 225, cy); g.lineTo(S - 36, cy);
+            g.moveTo(cx, S - 150); g.lineTo(cx, S - 36);
+            g.stroke();
+
+            // 水平密位风偏刻线
+            g.lineWidth = 2.4;
+            for (let k = 1; k <= 5; k++) {
+              const dx = k * 42;
+              const h = (k % 2 === 0) ? 16 : 10;
+              g.beginPath();
+              g.moveTo(cx - dx, cy - h); g.lineTo(cx - dx, cy + h);
+              g.moveTo(cx + dx, cy - h); g.lineTo(cx + dx, cy + h);
+              g.stroke();
+            }
+
+            // BDC 弹道下坠横杠（300m / 400m / 500m / 600m）
+            g.font = 'bold 18px monospace';
+            g.textAlign = 'left';
+            g.textBaseline = 'middle';
+            const bdcRows = [
+              { y: cy + 56,  w: 38, lbl: '3' },
+              { y: cy + 114, w: 30, lbl: '4' },
+              { y: cy + 178, w: 24, lbl: '5' },
+              { y: cy + 248, w: 18, lbl: '6' },
+            ];
+            g.lineWidth = 3.0;
+            for (const b of bdcRows) {
+              g.beginPath(); g.moveTo(cx - b.w, b.y); g.lineTo(cx + b.w, b.y); g.stroke();
+              g.fillText(b.lbl, cx + b.w + 10, b.y);
+            }
+
+            // 左下象限经典 PSO-1 1.7m 身高抛物线测距标尺（2 - 4 - 6 - 8 - 10 百米）
+            const arcBaseY = cy + 255;
+            const arcX0 = cx - 255, arcX1 = cx - 75;
+            g.lineWidth = 2.6;
+            g.beginPath(); g.moveTo(arcX0, arcBaseY); g.lineTo(arcX1, arcBaseY); g.stroke();
+            g.beginPath();
+            for (let t = 0; t <= 40; t++) {
+              const f = t / 40;
+              const ax = arcX0 + f * (arcX1 - arcX0);
+              const distM = 2 + f * 8; // 200m ~ 1000m
+              const ay = arcBaseY - (290 / distM);
+              if (t === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
+            }
+            g.stroke();
+            g.font = 'bold 16px monospace';
+            g.textAlign = 'center';
+            for (const dm of [2, 4, 6, 8, 10]) {
+              const f = (dm - 2) / 8;
+              const ax = arcX0 + f * (arcX1 - arcX0);
+              const ay = arcBaseY - (290 / dm);
+              g.lineWidth = 2.0;
+              g.beginPath(); g.moveTo(ax, arcBaseY); g.lineTo(ax, arcBaseY + 8); g.stroke();
+              g.fillText(String(dm), ax, ay - 14);
+            }
+            g.fillText('1.7m', arcX0 - 24, arcBaseY - 4);
+
+            // 发光战术人字尖（顶点精准压在十字交点 cx, cy 上！）
+            g.save();
+            g.strokeStyle = glowCol; g.shadowColor = glowCol; g.shadowBlur = 12;
+            g.lineWidth = 4.5;
+            g.beginPath();
+            g.moveTo(cx - 24, cy + 26);
+            g.lineTo(cx, cy);
+            g.lineTo(cx + 24, cy + 26);
+            g.stroke();
+            if (optId === 'lpvo6x') {
+              // LPVO 额外带发光马蹄快瞄环
+              g.lineWidth = 4.0;
+              g.beginPath(); g.arc(cx, cy, 56, -Math.PI * 0.78, Math.PI * 0.78); g.stroke();
+            }
+            g.restore();
+          } else {
+            // ===== 3. 经典 Duplex 粗细十字线 + Mil-Dot 简易测距分划（视野干净通透，交汇处即为瞄准中心） =====
+            // 贯穿中心的极细十字线
+            g.lineWidth = 2.4;
+            g.beginPath();
+            g.moveTo(40, cy); g.lineTo(S - 40, cy);
+            g.moveTo(cx, 40); g.lineTo(cx, S - 40);
+            g.stroke();
+
+            // 四向经典 Duplex 粗外柱（视野极净，快速引导视线至中心交点）
+            g.lineWidth = 11;
+            g.beginPath();
+            g.moveTo(32, cy); g.lineTo(245, cy);
+            g.moveTo(S - 245, cy); g.lineTo(S - 32, cy);
+            g.moveTo(cx, 32); g.lineTo(cx, 245);
+            g.moveTo(cx, S - 245); g.lineTo(cx, S - 32);
+            g.stroke();
+
+            // 四向标准 Mil-Dot 椭圆密位点 + 半密位细刻线
+            const mStep = 56;
+            for (let k = 1; k <= 4; k++) {
+              const d = k * mStep;
+              // 椭圆密位点
+              for (const [mx, my, rx, ry] of [
+                [cx - d, cy, 5.2, 3.8], [cx + d, cy, 5.2, 3.8],
+                [cx, cy - d, 3.8, 5.2], [cx, cy + d, 3.8, 5.2]
+              ]) {
+                g.beginPath(); g.ellipse(mx, my, rx, ry, 0, 0, Math.PI * 2); g.fill();
+              }
+              // 半密位短细线
+              const dh = d - mStep * 0.5;
+              g.lineWidth = 2.0;
+              g.beginPath();
+              g.moveTo(cx - dh, cy - 6); g.lineTo(cx - dh, cy + 6);
+              g.moveTo(cx + dh, cy - 6); g.lineTo(cx + dh, cy + 6);
+              g.moveTo(cx - 6, cy - dh); g.lineTo(cx + 6, cy - dh);
+              g.moveTo(cx - 6, cy + dh); g.lineTo(cx + 6, cy + dh);
+              g.stroke();
             }
           }
-          g.strokeStyle = glowCol; g.fillStyle = glowCol; g.shadowColor = glowCol; g.shadowBlur = 10;
-          if (optId === 'acog3x') {
-            g.lineWidth = 4;
-            g.beginPath(); g.moveTo(cx - 18, cy + 16); g.lineTo(cx, cy - 2); g.lineTo(cx + 18, cy + 16); g.stroke();
-          } else if (optId === 'lpvo6x') {
-            g.lineWidth = 4;
-            g.beginPath(); g.arc(cx, cy, 28, -Math.PI * 0.8, Math.PI * 0.8); g.stroke();
-            g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fill();
-          } else {
-            g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fill();
-          }
+
+          // 所有内镜分划板统一在【十字正交汇处 cx, cy】叠加高辨识度发光中心微点，一眼锁定落弹点！
+          g.save();
+          g.fillStyle = glowCol;
+          g.shadowColor = glowCol;
+          g.shadowBlur = 12;
+          g.beginPath(); g.arc(cx, cy, 5.2, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#ffffff';
+          g.beginPath(); g.arc(cx, cy, 2.0, 0, Math.PI * 2); g.fill();
+          g.restore();
+
           const tex = new THREE.CanvasTexture(c);
           tex.needsUpdate = true;
           vrScopeReticleTexCache.set(optId, tex);
@@ -14045,10 +14262,14 @@
           physProps.length = 0; physShells.length = 0;
           if (!hasCannon) { physWorld = null; eng.hasPhysWorld = false; return; }
           try {
+            if (isHubMode) { physWorld = null; eng.hasPhysWorld = false; return; }
             physWorld = new CANNON.World();
             physWorld.gravity.set(0, -9.82, 0);
-            physWorld.broadphase = new CANNON.NaiveBroadphase();
-            physWorld.solver.iterations = 6;
+            physWorld.broadphase = (typeof CANNON.SAPBroadphase === 'function')
+              ? new CANNON.SAPBroadphase(physWorld)
+              : new CANNON.NaiveBroadphase();
+            physWorld.allowSleep = true;
+            physWorld.solver.iterations = 4;
             const gBody = new CANNON.Body({ mass: 0 });
             gBody.addShape(new CANNON.Plane());
             gBody.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -Math.PI / 2);
@@ -14058,6 +14279,10 @@
             for (let y = 0; y < MAP.length; y++) {
               for (let x = 0; x < MAP[y].length; x++) {
                 if (MAP[y][x] > 0) {
+                  // 仅给暴露在空地边缘的墙体生成物理碰撞体，内部实心墙跳过，大幅降低物理计算量！
+                  const exposed = (y > 0 && MAP[y - 1][x] === 0) || (y < MAP.length - 1 && MAP[y + 1][x] === 0)
+                    || (x > 0 && MAP[y][x - 1] === 0) || (x < MAP[y].length - 1 && MAP[y][x + 1] === 0);
+                  if (!exposed) continue;
                   const wb = new CANNON.Body({ mass: 0, shape: wallShape });
                   wb.position.set(x + 0.5, 1.175, y + 0.5);
                   physWorld.addBody(wb);
@@ -14207,13 +14432,26 @@
           const ceil = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), mats.ceil);
           ceil.rotation.x = Math.PI / 2; ceil.position.set(10, 3.2, 10);
           mapGroup.add(ceil);
+          const hubWallCoords = [];
           for (let y = 0; y < 20; y++) {
             for (let x = 0; x < 20; x++) {
-              if (MAP[y][x] > 0) {
-                const wm = new THREE.Mesh(wallGeo, mats.concrete);
-                wm.position.set(x + 0.5, 1.175, y + 0.5);
-                mapGroup.add(wm);
-              }
+              if (MAP[y][x] > 0) hubWallCoords.push([x + 0.5, 1.175, y + 0.5]);
+            }
+          }
+          if (typeof THREE.InstancedMesh === 'function' && hubWallCoords.length > 0) {
+            const inst = new THREE.InstancedMesh(wallGeo, mats.concrete, hubWallCoords.length);
+            const _dm = new THREE.Matrix4();
+            for (let wi = 0; wi < hubWallCoords.length; wi++) {
+              _dm.makeTranslation(hubWallCoords[wi][0], hubWallCoords[wi][1], hubWallCoords[wi][2]);
+              inst.setMatrixAt(wi, _dm);
+            }
+            inst.instanceMatrix.needsUpdate = true;
+            mapGroup.add(inst);
+          } else {
+            for (const c of hubWallCoords) {
+              const wm = new THREE.Mesh(wallGeo, mats.concrete);
+              wm.position.set(c[0], c[1], c[2]);
+              mapGroup.add(wm);
             }
           }
           // 辅助构建 4 大方位商店柜台、NPC 角色与头顶招牌
@@ -14461,15 +14699,41 @@
           const ceil = new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE + 2, MAP_SIZE + 2), mats.ceil);
           ceil.rotation.x = Math.PI / 2; ceil.position.set(MAP_SIZE / 2, 2.35, MAP_SIZE / 2);
           mapGroup.add(ceil);
+          const wallBuckets = { wood: [], hazard: [], concrete: [] };
           for (let y = 0; y < MAP.length; y++) {
             for (let x = 0; x < MAP[y].length; x++) {
               const v = MAP[y][x];
               if (v <= 0) continue;
-              const mat = v === 6 ? mats.wood : (v === 3 ? mats.doorPower : (v === 4 ? mats.doorCeo : (v === 5 ? mats.doorVault : (v === 2 ? mats.hazard : mats.concrete))));
-              const m = new THREE.Mesh(wallGeo, mat);
-              m.position.set(x + 0.5, 1.175, y + 0.5);
-              mapGroup.add(m);
-              if (v === 3 || v === 4 || v === 5) doorMeshes.set(`${x},${y}`, m);
+              if (v === 3 || v === 4 || v === 5) {
+                const mat = v === 3 ? mats.doorPower : (v === 4 ? mats.doorCeo : mats.doorVault);
+                const m = new THREE.Mesh(wallGeo, mat);
+                m.position.set(x + 0.5, 1.175, y + 0.5);
+                mapGroup.add(m);
+                doorMeshes.set(`${x},${y}`, m);
+              } else {
+                const bk = v === 6 ? 'wood' : (v === 2 ? 'hazard' : 'concrete');
+                wallBuckets[bk].push([x + 0.5, 1.175, y + 0.5]);
+              }
+            }
+          }
+          for (const bk of ['concrete', 'hazard', 'wood']) {
+            const coords = wallBuckets[bk];
+            if (!coords.length) continue;
+            if (typeof THREE.InstancedMesh === 'function') {
+              const inst = new THREE.InstancedMesh(wallGeo, mats[bk], coords.length);
+              const _dm = new THREE.Matrix4();
+              for (let wi = 0; wi < coords.length; wi++) {
+                _dm.makeTranslation(coords[wi][0], coords[wi][1], coords[wi][2]);
+                inst.setMatrixAt(wi, _dm);
+              }
+              inst.instanceMatrix.needsUpdate = true;
+              mapGroup.add(inst);
+            } else {
+              for (const c of coords) {
+                const m = new THREE.Mesh(wallGeo, mats[bk]);
+                m.position.set(c[0], c[1], c[2]);
+                mapGroup.add(m);
+              }
             }
           }
           if (!isRangeMode) {
@@ -14490,10 +14754,10 @@
         };
 
         eng.render = (W, H, cam, fovRad, isNight, flashBoost, isThermal, isNvg) => {
-          const wantFilter = isThermal ? 'grayscale(1) contrast(1.85) brightness(0.76)' : (isNvg ? 'sepia(1) hue-rotate(72deg) saturate(2.7) brightness(1.26) contrast(1.12)' : 'none');
+          const isVrNow = !!(renderer.xr && renderer.xr.isPresenting);
+          const wantFilter = isVrNow ? 'none' : (isThermal ? 'grayscale(1) contrast(1.85) brightness(0.76)' : (isNvg ? 'sepia(1) hue-rotate(72deg) saturate(2.7) brightness(1.26) contrast(1.12)' : 'none'));
           if (eng._lastCanvasFilter !== wantFilter) { eng._lastCanvasFilter = wantFilter; eng.canvas.style.filter = wantFilter; }
           if (eng.canvas.style.display === 'none') eng.canvas.style.display = 'block';
-          const isVrNow = !!(renderer.xr && renderer.xr.isPresenting);
           eng.vrActive = isVrNow;
           // 防止任何情况下玩家坐标跑出地图范围导致卡在靶场/地图外
           if (player && (isNaN(player.x) || isNaN(player.y) || player.x < 1.1 || player.x > MAP_SIZE - 1.1 || player.y < 1.1 || player.y > MAP_SIZE - 1.1)) {
@@ -14815,7 +15079,7 @@
                 fpGunRoot.add(vrLaserBeam);
                 vrLaserBeam.position.set(0, 0.065, -0.22);
               }
-              scene.updateMatrixWorld(true);
+              fpGunRoot.updateMatrixWorld(true);
               const qW = new THREE.Quaternion();
               fpGunRoot.getWorldQuaternion(qW);
               const upGun = new THREE.Vector3(0, 1, 0).applyQuaternion(qW).normalize();
@@ -14842,9 +15106,11 @@
             eng.laserAimPt = null;
             if (fpGunMesh.visible && fpGunMesh.userData && fpGunMesh.userData.laserBeams && fpGunMesh.userData.laserBeams.length) {
               try {
-              scene.updateMatrixWorld(true);
-              if (typeof camera.matrixWorldInverse.invert === 'function') camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-              else if (typeof camera.matrixWorldInverse.getInverse === 'function') camera.matrixWorldInverse.getInverse(camera.matrixWorld);
+              fpGunRoot.updateMatrixWorld(true);
+              if (!isVrNow) {
+                if (typeof camera.matrixWorldInverse.invert === 'function') camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+                else if (typeof camera.matrixWorldInverse.getInverse === 'function') camera.matrixWorldInverse.getInverse(camera.matrixWorld);
+              }
               const gunQuat = new THREE.Quaternion();
               fpGunRoot.getWorldQuaternion(gunQuat);
               const gunDir = new THREE.Vector3(0, 0, -1).applyQuaternion(gunQuat).normalize();
@@ -14966,19 +15232,34 @@
           } else if (mateMesh) { mateMesh.visible = false; }
           if (extractPillar) extractPillar.material.opacity = extractState === 'open' ? 0.48 : 0.14;
           if (switchMesh && switchPos.pulled) switchMesh.material.color.setHex(0x16a34a);
-          // 3D 飞行手榴弹、3D 爆炸火球与 3D 立体烟雾云实时渲染
-          if (!eng.fxGroup) { eng.fxGroup = new THREE.Group(); scene.add(eng.fxGroup); }
-          while (eng.fxGroup.children.length) eng.fxGroup.remove(eng.fxGroup.children[0]);
+          // 3D 飞行手榴弹、3D 爆炸火球与 3D 立体烟雾云实时渲染（复用共享几何体，零每帧显存泄漏）
+          if (!eng.fxGroup) {
+            eng.fxGroup = new THREE.Group(); scene.add(eng.fxGroup);
+            eng._fxSphereGeo = new THREE.SphereGeometry(1, 10, 8);
+            eng._fxNadeMats = {
+              impact: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.45 }),
+              smoke:  new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0xe2e8f0, emissiveIntensity: 0.45 }),
+              frag:   new THREE.MeshStandardMaterial({ color: 0x65a30d, emissive: 0x65a30d, emissiveIntensity: 0.45 })
+            };
+          }
+          for (let fi = eng.fxGroup.children.length - 1; fi >= 0; fi--) {
+            const ch = eng.fxGroup.children[fi];
+            eng.fxGroup.remove(ch);
+            if (ch.userData && ch.userData._disposeMat && ch.material) ch.material.dispose();
+          }
           for (const g of activeGrenades) {
-            const gCol = g.kind === 'impact' ? 0xef4444 : (g.kind === 'smoke' ? 0xe2e8f0 : 0x65a30d);
-            const gm = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: gCol, emissive: gCol, emissiveIntensity: 0.45 }));
+            const gMat = g.kind === 'impact' ? eng._fxNadeMats.impact : (g.kind === 'smoke' ? eng._fxNadeMats.smoke : eng._fxNadeMats.frag);
+            const gm = new THREE.Mesh(eng._fxSphereGeo, gMat);
+            gm.scale.set(0.11, 0.11, 0.11);
             gm.position.set(g.x, Math.max(0.12, g.z), g.y);
             eng.fxGroup.add(gm);
           }
           for (const bf of blastFlashes) {
             const p = Math.max(0.05, bf.life / 0.45);
             const rad = bf.r * (1.15 - p * 0.6);
-            const bm = new THREE.Mesh(new THREE.SphereGeometry(rad, 14, 10), new THREE.MeshBasicMaterial({ color: bf.isImpact ? 0xff4500 : 0xfacc15, transparent: true, opacity: p * 0.72 }));
+            const bm = new THREE.Mesh(eng._fxSphereGeo, new THREE.MeshBasicMaterial({ color: bf.isImpact ? 0xff4500 : 0xfacc15, transparent: true, opacity: p * 0.72 }));
+            bm.userData._disposeMat = true;
+            bm.scale.set(rad, rad, rad);
             bm.position.set(bf.x, 0.75, bf.y);
             eng.fxGroup.add(bm);
           }
@@ -15008,14 +15289,17 @@
             for (let k = 0; k < puffs.length; k++) {
               const [px, py, pz, sc] = puffs[k];
               const drift = Math.sin(nowSec * 0.7 + k * 1.4) * 0.14;
-              const sMesh = new THREE.Mesh(new THREE.SphereGeometry(sm.r * 0.52 * sc, 12, 10), sMat);
+              const sMesh = new THREE.Mesh(eng._fxSphereGeo, sMat);
+              const sr = sm.r * 0.52 * sc;
+              sMesh.scale.set(sr, sr, sr);
+              if (k === 0) sMesh.userData._disposeMat = true;
               sMesh.position.set(sm.x + px * spread + drift, Math.min(2.05, py + Math.min(0.45, age * 0.08)), sm.y + pz * spread - drift);
               eng.fxGroup.add(sMesh);
             }
           }
-          if (physWorld) {
+          if (physWorld && (physShells.length > 0 || physProps.some(p => p.body && p.body.sleepState !== 2))) {
             try {
-              physWorld.step(1 / 60, holeDt, 2);
+              physWorld.step(1 / 60, holeDt, 1);
               for (const p of physProps) {
                 p.mesh.position.set(p.body.position.x, p.body.position.y, p.body.position.z);
                 p.mesh.quaternion.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
@@ -15214,18 +15498,19 @@
     if (btnIngameVr) btnIngameVr.onclick = () => { if (threeEngine && threeEngine.startVrSession) threeEngine.startVrSession(); };
   })();
 
+  const _cachedIgVrBtn = document.getElementById('btn-ingame-vr');
   function loop(ts) {
     const nowT = typeof ts === 'number' ? ts : performance.now();
     const dt = Math.min(0.05, Math.max(0.001, (nowT - lastTime) / 1000 || 0.016));
     lastTime = nowT;
-    const igVrBtn = document.getElementById('btn-ingame-vr');
-    if (igVrBtn) {
-      const showBtn = (state === 'playing') && !(threeEngine && threeEngine.vrActive);
-      if (igVrBtn.style.display !== (showBtn ? 'block' : 'none')) igVrBtn.style.display = showBtn ? 'block' : 'none';
+    const _vrNowLoop = !!(threeEngine && (threeEngine.vrActive || (threeEngine.renderer && threeEngine.renderer.xr && threeEngine.renderer.xr.isPresenting)));
+    if (_cachedIgVrBtn) {
+      const showBtn = (state === 'playing') && !_vrNowLoop;
+      if (_cachedIgVrBtn.style.display !== (showBtn ? 'block' : 'none')) _cachedIgVrBtn.style.display = showBtn ? 'block' : 'none';
     }
     try { update(dt); } catch (e) { console.error('update err', e); }
     try { tickCoopSync(dt); } catch (e) {}
-    try { updateTouchHudVisibility(); } catch (e) {}
+    if (!_vrNowLoop) { try { updateTouchHudVisibility(); } catch (e) {} }
     if (threeEngine) threeEngine._renderedThisFrame = false;
     if (state !== 'lobby' && state !== 'ended') {
       try { render3D(); } catch (e) { console.error('render3D err', e); }
