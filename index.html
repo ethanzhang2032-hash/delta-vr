@@ -868,28 +868,23 @@
   </div>
 </div>
 
-<!-- 摩斯电码 3 位数破译弹窗 -->
+<!-- 双手物理撬锁弹窗（桌面端 + VR 共享核心状态机：扭力扳手 + 撬锁针 + 甜蜜点 + 断针耐久 + 手动拔下回收） -->
 <div class="modal-bg" id="morse-modal">
-  <div class="modal-card" style="width:520px;text-align:center;">
+  <div class="modal-card" style="width:580px;text-align:center;">
     <div class="modal-header">
       <div style="text-align:left;">
-        <div class="modal-title">🔐 绝密保险箱 · 摩斯电码破译</div>
-        <div class="modal-hint">听取 3 位数摩斯电码（短音「滴 ·」/ 长音「嘟 —」），输入正确密码解锁</div>
+        <div class="modal-title" id="lockpick-modal-title">🔓 20万战术撬锁工具 · 双手物理撬锁</div>
+        <div class="modal-hint">左右移动鼠标转动【右手撬锁针】寻找甜蜜点（指示灯变黄），按住【空格 / D键】施加【左手扭力扳手】拧开锁芯！强拧会断针！</div>
       </div>
       <button class="btn btn-secondary" id="btn-close-morse">取消</button>
     </div>
-    <div class="morse-lamp" id="morse-lamp">点击下方按钮播放摩斯电码音频</div>
-    <button class="btn btn-primary" id="btn-play-morse" style="padding:8px 20px;font-size:13px;">🔊 播放 / 重播 3 位数摩斯电码（滴 / 嘟）</button>
-    <div class="morse-input-row">
-      <input class="morse-digit" id="md-0" maxlength="1" inputmode="numeric" />
-      <input class="morse-digit" id="md-1" maxlength="1" inputmode="numeric" />
-      <input class="morse-digit" id="md-2" maxlength="1" inputmode="numeric" />
+    <canvas id="rotary-safe-canvas" width="520" height="280" style="width:100%;max-width:520px;background:#020617;border:2px solid #334155;border-radius:10px;margin:10px auto;display:block;cursor:ew-resize;"></canvas>
+    <div id="morse-lamp" style="font-size:13px;color:#94a3b8;margin-bottom:10px;">寻找甜蜜点中… 指示灯变黄时按住「施加扭力」缓缓拧开</div>
+    <div style="display:flex;gap:12px;justify-content:center;">
+      <button class="btn btn-primary" id="btn-submit-morse" style="padding:10px 28px;font-size:15px;font-weight:bold;">🔧 按住施加左手扭力（或按住空格/D）</button>
+      <button class="btn btn-success" id="btn-retrieve-lockpick" style="display:none;padding:10px 28px;font-size:15px;font-weight:bold;">🧲 手动拔下 20万工具带走</button>
     </div>
-    <button class="btn btn-success" id="btn-submit-morse" style="padding:8px 26px;font-size:13px;">确认破译密码</button>
-    <div class="morse-ref">
-      <div><b>1</b>· — — — —</div><div><b>2</b>· · — — —</div><div><b>3</b>· · · — —</div><div><b>4</b>· · · · —</div><div><b>5</b>· · · · ·</div>
-      <div><b>6</b>— · · · ·</div><div><b>7</b>— — · · ·</div><div><b>8</b>— — — · ·</div><div><b>9</b>— — — — ·</div><div><b>0</b>— — — — —</div>
-    </div>
+    <button id="btn-play-morse" style="display:none;"></button>
   </div>
 </div>
 
@@ -2129,34 +2124,35 @@
     { id: 'rig_dar',       tier: 5, name: 'DAR突击手胸挂',    slots: 24, cols: 4, rows: 6, extW: 4, extH: 4, maxW: 2, maxH: 3, partitioned: true, layoutDesc: '最大容量多矩形大隔断 · 套包占4×4赚8格', color: '#a16207', price: 185000, craftOnly: true }
   ];
 
+  // 全系列背包容量统一扩容 1.5 倍（所有背包 cols×rows 均按 ×1.5 扩容！）
   const BAG_TIERS = [
-    { id: 'bag_sling',       tier: 1, name: '斜挎包',             cols: 3, rows: 2, extW: 2, extH: 2, maxW: 3, maxH: 2, layoutDesc: '6格整格 · 套包占2×2', movePenalty: 0,    color: '#78716c', price: 4500 },
-    { id: 'bag_sport',       tier: 1, name: '运动背包',           cols: 4, rows: 2, extW: 3, extH: 2, maxW: 4, maxH: 2, layoutDesc: '8格整格 · 套包占3×2', movePenalty: 0,    color: '#71717a', price: 5500 },
-    { id: 'bag_canvas',      tier: 1, name: '帆布背囊',           cols: 4, rows: 2, extW: 3, extH: 2, maxW: 4, maxH: 2, layoutDesc: '8格整格 · 套包占3×2', movePenalty: 0,    color: '#64748b', price: 5800 },
-    { id: 'bag_travel',      tier: 1, name: '旅行背包',           cols: 5, rows: 2, extW: 3, extH: 2, maxW: 5, maxH: 2, layoutDesc: '10格整格 · 套包占3×2',movePenalty: 0,    color: '#57534e', price: 7200 },
-    { id: 'bag_dg',          tier: 1, name: 'DG运动背包',         cols: 4, rows: 3, extW: 3, extH: 3, maxW: 4, maxH: 3, layoutDesc: '3×4整格(可塞大红) · 占3×3', movePenalty: 0, color: '#475569', price: 9800 },
-    { id: 'bag_outdoor',     tier: 2, name: '轻型户外背包',       cols: 4, rows: 3, extW: 3, extH: 3, maxW: 4, maxH: 3, layoutDesc: '3×4整格 · 套包占3×3', movePenalty: 0,    color: '#4d7c0f', price: 14000 },
-    { id: 'bag_raid',        tier: 2, name: '突袭战术背包',       cols: 5, rows: 3, extW: 4, extH: 3, maxW: 5, maxH: 3, layoutDesc: '3×5整格(可塞步枪)',   movePenalty: 0,    color: '#3f6212', price: 18500 },
-    { id: 'bag_qd',          tier: 2, name: '战术快拆背包',       cols: 5, rows: 3, extW: 4, extH: 3, maxW: 5, maxH: 3, layoutDesc: '3×5整格',             movePenalty: 0,    color: '#365314', price: 19000 },
-    { id: 'bag_camp',        tier: 2, name: '露营背包',           cols: 5, rows: 3, extW: 4, extH: 3, maxW: 3, maxH: 3, partitioned: true, layoutDesc: '隔断:3×3主格+零散1×2/1×1', movePenalty: 0, color: '#166534', price: 16500 },
-    { id: 'bag_climb_g',     tier: 3, name: '大型登山包',         cols: 4, rows: 4, extW: 4, extH: 3, maxW: 4, maxH: 3, partitioned: true, layoutDesc: '隔断:3×4主格+2×[1×2]',     movePenalty: 0.01, color: '#1d4ed8', price: 24000 },
-    { id: 'bag_3h',          tier: 3, name: '3H战术背包',         cols: 6, rows: 3, extW: 4, extH: 3, maxW: 6, maxH: 3, layoutDesc: '3×6整格(可塞长枪)',   movePenalty: 0.01, color: '#1e3a8a', price: 32000 },
-    { id: 'bag_dash',        tier: 3, name: 'DASH战术背包',       cols: 5, rows: 4, extW: 4, extH: 3, maxW: 4, maxH: 2, partitioned: true, layoutDesc: '隔断:多小分区(装不下2×5枪)', movePenalty: 0, color: '#1d4ed8', price: 34000 },
-    { id: 'bag_ga',          tier: 3, name: 'GA野战背包',         cols: 5, rows: 4, extW: 4, extH: 3, maxW: 5, maxH: 4, layoutDesc: '4×5整格·无惩罚',      movePenalty: 0,    color: '#1e40af', price: 42000 },
-    { id: 'bag_rainforest',  tier: 3, name: '雨林猎手背包',       cols: 7, rows: 3, extW: 4, extH: 3, maxW: 7, maxH: 3, layoutDesc: '3×7整格',             movePenalty: 0.01, color: '#0369a1', price: 45000 },
-    { id: 'bag_d2',          tier: 4, name: 'D2战术登山包',       cols: 6, rows: 4, extW: 4, extH: 4, maxW: 6, maxH: 4, layoutDesc: '4×6整格·无惩罚',      movePenalty: 0,    color: '#6b21a8', price: 72000 },
-    { id: 'bag_hike',        tier: 4, name: '野战徒步背包',       cols: 6, rows: 4, extW: 4, extH: 4, maxW: 5, maxH: 4, partitioned: true, layoutDesc: '隔断:4×5大格+2×[1×2]·移速-2%', movePenalty: 0.02, color: '#581c87', price: 62000 },
-    { id: 'bag_map',         tier: 4, name: 'MAP侦察背包',        cols: 6, rows: 4, extW: 4, extH: 4, maxW: 4, maxH: 2, partitioned: true, layoutDesc: '隔断:高度分割(装不下2×5枪)',   movePenalty: 0,    color: '#7e22ce', price: 64000 },
-    { id: 'bag_surv',        tier: 4, name: '生存战术背包',       cols: 6, rows: 4, extW: 4, extH: 4, maxW: 4, maxH: 2, partitioned: true, layoutDesc: '隔断:中小独立区(无法装长枪)', movePenalty: 0,    color: '#6d28d9', price: 66000 },
-    { id: 'bag_gt1',         tier: 4, name: 'GT1户外登山包',      cols: 5, rows: 5, extW: 4, extH: 4, maxW: 5, maxH: 5, layoutDesc: '5×5整格',             movePenalty: 0.01, color: '#4c1d95', price: 78000 },
-    { id: 'bag_d3',          tier: 5, name: 'D3战术登山包',       cols: 7, rows: 4, extW: 5, extH: 4, maxW: 7, maxH: 4, layoutDesc: '4×7规整大格·仅制造',  movePenalty: 0.01, color: '#b45309', price: 165000, craftOnly: true },
-    { id: 'bag_hls2',        tier: 5, name: 'HLS-2重型背包',      cols: 7, rows: 4, extW: 5, extH: 4, maxW: 4, maxH: 3, partitioned: true, layoutDesc: '隔断:多分区(装不下2×5枪)·仅造', movePenalty: 0.02, color: '#a16207', price: 155000, craftOnly: true },
-    { id: 'bag_als',         tier: 5, name: 'ALS背负系统',        cols: 7, rows: 4, extW: 5, extH: 4, maxW: 4, maxH: 2, partitioned: true, layoutDesc: '隔断:分区受限(装不下3×3)·仅造', movePenalty: 0.01, color: '#ca8a04', price: 160000, craftOnly: true },
-    { id: 'bag_gt5',         tier: 5, name: 'GT5野战背包',        cols: 6, rows: 5, extW: 5, extH: 4, maxW: 6, maxH: 5, layoutDesc: '5×6整格·仅制造',      movePenalty: 0.01, color: '#92400e', price: 195000, craftOnly: true },
-    { id: 'bag_d7',          tier: 6, name: 'D7战术背包',         cols: 7, rows: 5, extW: 5, extH: 5, maxW: 7, maxH: 5, layoutDesc: '5×7整格·可直购大红',  movePenalty: 0.01, color: '#b91c1c', price: 320000 },
-    { id: 'bag_heavy_climb', tier: 6, name: '重型登山包',         cols: 8, rows: 5, extW: 5, extH: 5, maxW: 6, maxH: 5, partitioned: true, layoutDesc: '隔断:5×6主格+2×[1×2]+2×3·仅造', movePenalty: 0.02, color: '#991b1b', price: 390000, craftOnly: true },
-    { id: 'bag_jiaolong',    tier: 6, name: '蛟龙战术背包',       cols: 8, rows: 5, extW: 5, extH: 5, maxW: 8, maxH: 5, layoutDesc: '40格整格传说大红·档案造', movePenalty: 0.01, color: '#7f1d1d', price: 480000, craftOnly: true },
-    { id: 'bag_gto',         tier: 6, name: 'GTO重型战术包(龟包)', cols: 9, rows: 5, extW: 5, extH: 5, maxW: 9, maxH: 5, layoutDesc: '5×9超大整格·档案造',  movePenalty: 0.03, color: '#450a0a', price: 620000, craftOnly: true }
+    { id: 'bag_sling',       tier: 1, name: '斜挎包',             cols: 3,  rows: 3, extW: 2, extH: 2, maxW: 3,  maxH: 3, layoutDesc: '9格整格(1.5×扩容)', movePenalty: 0,    color: '#78716c', price: 4500 },
+    { id: 'bag_sport',       tier: 1, name: '运动背包',           cols: 4,  rows: 3, extW: 3, extH: 2, maxW: 4,  maxH: 3, layoutDesc: '12格整格(1.5×扩容)', movePenalty: 0,    color: '#71717a', price: 5500 },
+    { id: 'bag_canvas',      tier: 1, name: '帆布背囊',           cols: 4,  rows: 3, extW: 3, extH: 2, maxW: 4,  maxH: 3, layoutDesc: '12格整格(1.5×扩容)', movePenalty: 0,    color: '#64748b', price: 5800 },
+    { id: 'bag_travel',      tier: 1, name: '旅行背包',           cols: 5,  rows: 3, extW: 3, extH: 2, maxW: 5,  maxH: 3, layoutDesc: '15格整格(1.5×扩容)', movePenalty: 0,    color: '#57534e', price: 7200 },
+    { id: 'bag_dg',          tier: 1, name: 'DG运动背包',         cols: 6,  rows: 3, extW: 3, extH: 3, maxW: 6,  maxH: 3, layoutDesc: '18格整格(1.5×扩容)', movePenalty: 0,    color: '#475569', price: 9800 },
+    { id: 'bag_outdoor',     tier: 2, name: '轻型户外背包',       cols: 6,  rows: 3, extW: 3, extH: 3, maxW: 6,  maxH: 3, layoutDesc: '18格整格(1.5×扩容)', movePenalty: 0,    color: '#4d7c0f', price: 14000 },
+    { id: 'bag_raid',        tier: 2, name: '突袭战术背包',       cols: 6,  rows: 4, extW: 4, extH: 3, maxW: 6,  maxH: 4, layoutDesc: '24格整格(1.5×扩容)', movePenalty: 0,    color: '#3f6212', price: 18500 },
+    { id: 'bag_qd',          tier: 2, name: '战术快拆背包',       cols: 6,  rows: 4, extW: 4, extH: 3, maxW: 6,  maxH: 4, layoutDesc: '24格整格(1.5×扩容)', movePenalty: 0,    color: '#365314', price: 19000 },
+    { id: 'bag_camp',        tier: 2, name: '露营背包',           cols: 6,  rows: 4, extW: 4, extH: 3, maxW: 5,  maxH: 4, partitioned: true, layoutDesc: '24格隔断(1.5×扩容)', movePenalty: 0, color: '#166534', price: 16500 },
+    { id: 'bag_climb_g',     tier: 3, name: '大型登山包',         cols: 6,  rows: 4, extW: 4, extH: 3, maxW: 6,  maxH: 4, partitioned: true, layoutDesc: '24格隔断(1.5×扩容)', movePenalty: 0.01, color: '#1d4ed8', price: 24000 },
+    { id: 'bag_3h',          tier: 3, name: '3H战术背包',         cols: 7,  rows: 4, extW: 4, extH: 3, maxW: 7,  maxH: 4, layoutDesc: '28格整格(1.5×扩容)', movePenalty: 0.01, color: '#1e3a8a', price: 32000 },
+    { id: 'bag_dash',        tier: 3, name: 'DASH战术背包',       cols: 6,  rows: 5, extW: 4, extH: 3, maxW: 5,  maxH: 3, partitioned: true, layoutDesc: '30格分区(1.5×扩容)', movePenalty: 0, color: '#1d4ed8', price: 34000 },
+    { id: 'bag_ga',          tier: 3, name: 'GA野战背包',         cols: 6,  rows: 5, extW: 4, extH: 3, maxW: 6,  maxH: 5, layoutDesc: '30格整格(1.5×扩容)', movePenalty: 0,    color: '#1e40af', price: 42000 },
+    { id: 'bag_rainforest',  tier: 3, name: '雨林猎手背包',       cols: 8,  rows: 4, extW: 4, extH: 3, maxW: 8,  maxH: 4, layoutDesc: '32格整格(1.5×扩容)', movePenalty: 0.01, color: '#0369a1', price: 45000 },
+    { id: 'bag_d2',          tier: 4, name: 'D2战术登山包',       cols: 6,  rows: 6, extW: 4, extH: 4, maxW: 6,  maxH: 6, layoutDesc: '36格整格(1.5×扩容)', movePenalty: 0,    color: '#6b21a8', price: 72000 },
+    { id: 'bag_hike',        tier: 4, name: '野战徒步背包',       cols: 6,  rows: 6, extW: 4, extH: 4, maxW: 6,  maxH: 5, partitioned: true, layoutDesc: '36格隔断(1.5×扩容)', movePenalty: 0.02, color: '#581c87', price: 62000 },
+    { id: 'bag_map',         tier: 4, name: 'MAP侦察背包',        cols: 6,  rows: 6, extW: 4, extH: 4, maxW: 5,  maxH: 3, partitioned: true, layoutDesc: '36格分区(1.5×扩容)', movePenalty: 0,    color: '#7e22ce', price: 64000 },
+    { id: 'bag_surv',        tier: 4, name: '生存战术背包',       cols: 6,  rows: 6, extW: 4, extH: 4, maxW: 5,  maxH: 3, partitioned: true, layoutDesc: '36格分区(1.5×扩容)', movePenalty: 0,    color: '#6d28d9', price: 66000 },
+    { id: 'bag_gt1',         tier: 4, name: 'GT1户外登山包',      cols: 7,  rows: 5, extW: 4, extH: 4, maxW: 7,  maxH: 5, layoutDesc: '35格整格(1.5×扩容)', movePenalty: 0.01, color: '#4c1d95', price: 78000 },
+    { id: 'bag_d3',          tier: 5, name: 'D3战术登山包',       cols: 7,  rows: 6, extW: 5, extH: 4, maxW: 7,  maxH: 6, layoutDesc: '42格规整大格(1.5×扩容)', movePenalty: 0.01, color: '#b45309', price: 165000, craftOnly: true },
+    { id: 'bag_hls2',        tier: 5, name: 'HLS-2重型背包',      cols: 7,  rows: 6, extW: 5, extH: 4, maxW: 5,  maxH: 4, partitioned: true, layoutDesc: '42格多分区(1.5×扩容)', movePenalty: 0.02, color: '#a16207', price: 155000, craftOnly: true },
+    { id: 'bag_als',         tier: 5, name: 'ALS背负系统',        cols: 7,  rows: 6, extW: 5, extH: 4, maxW: 5,  maxH: 3, partitioned: true, layoutDesc: '42格分区(1.5×扩容)', movePenalty: 0.01, color: '#ca8a04', price: 160000, craftOnly: true },
+    { id: 'bag_gt5',         tier: 5, name: 'GT5野战背包',        cols: 9,  rows: 5, extW: 5, extH: 4, maxW: 9,  maxH: 5, layoutDesc: '45格整格(1.5×扩容)', movePenalty: 0.01, color: '#92400e', price: 195000, craftOnly: true },
+    { id: 'bag_d7',          tier: 6, name: 'D7战术背包',         cols: 9,  rows: 6, extW: 5, extH: 5, maxW: 9,  maxH: 6, layoutDesc: '54格超大整格(1.5×扩容·大红)', movePenalty: 0.01, color: '#b91c1c', price: 320000 },
+    { id: 'bag_heavy_climb', tier: 6, name: '重型登山包',         cols: 10, rows: 6, extW: 5, extH: 5, maxW: 8,  maxH: 6, partitioned: true, layoutDesc: '60格重型(1.5×扩容)', movePenalty: 0.02, color: '#991b1b', price: 390000, craftOnly: true },
+    { id: 'bag_jiaolong',    tier: 6, name: '蛟龙战术背包',       cols: 10, rows: 6, extW: 5, extH: 5, maxW: 10, maxH: 6, layoutDesc: '60格整格传说大红(1.5×扩容)', movePenalty: 0.01, color: '#7f1d1d', price: 480000, craftOnly: true },
+    { id: 'bag_gto',         tier: 6, name: 'GTO重型战术包(龟包)', cols: 11, rows: 6, extW: 5, extH: 5, maxW: 11, maxH: 6, layoutDesc: '66格巨无霸整格(1.5×扩容)', movePenalty: 0.03, color: '#450a0a', price: 620000, craftOnly: true }
   ];
 
   // 特勤处制造配方：6级红甲(2×高级咖啡豆+杂物+币)、5级金胸挂/金背包(黑市材料+币)、传说大红背包(航天Boss哈夫克干员档案+币)
@@ -2681,7 +2677,12 @@
     },
     alarm: () => { playTone(620, 0.32, 'sawtooth', 0.08, 420); },
     heal: () => { playTone(440, 0.2, 'sine', 0.11, 760); },
-    smoke: () => { playNoise(0.3, 0.11); }
+    smoke: () => { playNoise(0.3, 0.11); },
+    lockSnapOn: () => { playTone(520, 0.045, 'square', 0.12, 840); playNoise(0.035, 0.09); },
+    lockSweetClick: () => { playTone(1480, 0.028, 'triangle', 0.10, 1920); },
+    lockScrape: () => { playNoise(0.06, 0.08); playTone(260 + Math.random()*140, 0.055, 'sawtooth', 0.05, 190); },
+    lockNeedleSnap: () => { playNoise(0.09, 0.24); playTone(1650, 0.04, 'sawtooth', 0.18, 320); setTimeout(() => playTone(210, 0.09, 'square', 0.12, 95), 35); },
+    lockOpen: () => { playTone(420, 0.07, 'triangle', 0.13, 620); setTimeout(() => playTone(880, 0.12, 'sine', 0.15, 1280), 80); }
   };
 
   // ---------- 2D 格子背包装箱算法（支持横竖自动旋转摆放） ----------
@@ -2902,83 +2903,137 @@
   const COFFEE_BEAN_ITEM = { name: '☕ 高级咖啡豆', rarity: 'gold', tag: '机密专属·造6甲', value: 165000, w: 1, h: 1, searchTime: 0.85, noBlackMarket: true };
   const AMMO_PART_ITEM = { name: '⚙️ 高级子弹零件', rarity: 'gold', tag: '机密大金·换7级弹', value: 220000, w: 2, h: 2, searchTime: 0.95, noBlackMarket: true };
   const HAAVK_DOSSIER_ITEM = { name: '📁 哈夫克干员档案', rarity: 'red', tag: '航天Boss·造大红包', value: 420000, w: 1, h: 2, searchTime: 1.25, noBlackMarket: true };
-  function buildBoxItems(tier, isSecret, onlyRed = false) {
+  function getRaritySearchTime(rarity) {
+    if (rarity === 'red') return 3.9;
+    if (rarity === 'gold') return 2.6;
+    if (rarity === 'purple') return 1.7;
+    if (rarity === 'blue') return 1.1;
+    return 0.6;
+  }
+  function buildBoxItems(tier, isSecret, onlyRed = false, boxType = 'normal', gridCols = 4, gridRows = 4) {
     const isNight = selectedMode === 'night';
     const isSpace = selectedMode === 'space';
-    const count = onlyRed ? 4 : ((isNight || isSpace) ? (tier === 'high' ? 5 : 4) : (tier === 'high' ? 4 : 3));
-    const reds = (isSecret || isNight || isSpace || onlyRed) ? [...LOOT_POOL.filter(x => x.rarity === 'red'), ...SECRET_RED_POOL] : LOOT_POOL.filter(x => x.rarity === 'red');
-    const golds = (isSecret || isNight || isSpace) ? [...LOOT_POOL.filter(x => x.rarity === 'gold'), COFFEE_BEAN_ITEM, AMMO_PART_ITEM] : LOOT_POOL.filter(x => x.rarity === 'gold');
+    const cols = gridCols || (boxType === 'aviation' ? 6 : (boxType === 'weapon' ? 8 : (boxType === 'safe' ? 5 : 4)));
+    const rows = gridRows || (boxType === 'aviation' ? 6 : (boxType === 'weapon' ? 4 : (boxType === 'safe' ? 5 : 4)));
     const placed = [];
-    // ☕ 高级咖啡豆 & ⚙️ 高级子弹零件：仅在机密/黑夜/航天地图刷新，普通大坝绝对不刷新！
-    if (isSecret || isNight || isSpace) {
-      const coffeeChance = tier === 'high' ? 0.42 : 0.24;
-      if (Math.random() < coffeeChance) {
-        const cSpot = findGridSpot(placed, 4, 3, 1, 1);
-        if (cSpot) placed.push({ ...COFFEE_BEAN_ITEM, gx: cSpot.gx, gy: cSpot.gy, unlocked: false, taken: false, progress: 0 });
-      }
-      const partChance = tier === 'high' ? 0.48 : 0.30;
-      if (Math.random() < partChance) {
-        const pSpot = findGridSpot(placed, 4, 3, 2, 2);
-        if (pSpot) placed.push({ ...AMMO_PART_ITEM, gx: pSpot.gx, gy: pSpot.gy, unlocked: false, taken: false, progress: 0 });
-      }
-    }
-    // 💎 航天机密限定顶奢大红「海洋之泪」（价值 ¥10,000,000，仅航天机密产出且爆率高）
-    if (isSpace) {
-      const tearChance = onlyRed ? 0.45 : (tier === 'high' ? 0.30 : 0.18);
-      if (Math.random() < tearChance) {
-        const tearSpot = findGridSpot(placed, 4, 3, 1, 1);
-        if (tearSpot) {
-          placed.push({
-            name: '💎 海洋之泪', rarity: 'red', tag: '航天机密限定',
-            value: 10000000, w: 1, h: 1, searchTime: 1.4,
-            gx: tearSpot.gx, gy: tearSpot.gy, unlocked: false, taken: false, progress: 0
-          });
+    const pushItem = (raw) => {
+      const iw = raw.w || 1, ih = raw.h || 1;
+      const spot = findGridSpot(placed, cols, rows, iw, ih, true);
+      if (!spot) return false;
+      const rar = raw.rarity || 'white';
+      placed.push({
+        ...raw,
+        w: spot.w, h: spot.h, gx: spot.gx, gy: spot.gy,
+        searchTime: getRaritySearchTime(rar),
+        unlocked: false, taken: false, progress: 0
+      });
+      return true;
+    };
+
+    // 1) 武器箱 (8×4 横向)：刷出不同价位的半改或满改武器！
+    if (boxType === 'weapon') {
+      const gunPool = WEAPON_CATALOG.filter(w => !w.isShield && w.cat !== '手枪');
+      const gunCnt = (isSecret || isNight || isSpace) ? 2 : (Math.random() < 0.65 ? 2 : 1);
+      const TIER_R = { 1:'white', 2:'green', 3:'blue', 4:'purple', 5:'gold', 6:'red' };
+      for (let gi = 0; gi < gunCnt; gi++) {
+        const wd = gunPool[Math.floor(Math.random() * gunPool.length)] || WEAPON_CATALOG[0];
+        const isFullMod = Math.random() < ((isSpace || isNight) ? 0.45 : (isSecret ? 0.30 : 0.16));
+        const atts = defaultAttachments();
+        let modVal = 0, mc = 0;
+        const pickMod = (arr) => arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
+        const slotsToMod = isFullMod ? ['optic', 'muzzle', 'grip', 'stock', 'mag', 'laser'] : ['optic', 'muzzle', 'grip'];
+        for (const sk of slotsToMod) {
+          if (!isFullMod && Math.random() > 0.65) continue;
+          const poolArr = (typeof ATTACH_CATALOG !== 'undefined' && ATTACH_CATALOG[sk]) ? ATTACH_CATALOG[sk] : [];
+          const picked = pickMod(poolArr);
+          if (picked && picked.id) { atts[sk] = picked.id; modVal += (picked.price || 12000); mc++; }
         }
-      }
-    }
-    // 🖥️ 红色品质 2×1 横向显卡：任何地图、任何箱子均有机会刷出！
-    const gpuChance = (onlyRed || tier === 'high') ? 0.20 : 0.12;
-    if (Math.random() < gpuChance) {
-      const gpuSpot = findGridSpot(placed, 4, 3, 2, 1);
-      if (gpuSpot) {
-        placed.push({
-          name: '🖥️ 显卡', rarity: 'red', tag: '大红',
-          value: 1880000, w: 2, h: 1, searchTime: 1.35,
-          gx: gpuSpot.gx, gy: gpuSpot.gy, unlocked: false, taken: false, progress: 0
+        const gSz = (typeof getWeaponGridSize === 'function') ? getWeaponGridSize(wd.id) : { w: 4, h: 2 };
+        const rar = isFullMod ? 'red' : (mc >= 2 ? 'gold' : 'purple');
+        pushItem({
+          uid: makeUid(),
+          name: `🔫 ${wd.short}${isFullMod ? ' [满改]' : (mc > 0 ? ' [半改'+mc+'件]' : ' [素枪]')}`,
+          rarity: rar,
+          tag: isFullMod ? '满改枪' : '半改枪',
+          value: Math.max(18000, Math.round((wd.price + modVal) * 0.72)),
+          w: gSz.w, h: gSz.h,
+          gearType: 'weapon', weaponId: wd.id, attachments: atts,
+          ammoId: isSpace ? 'm6' : (isSecret ? 'm5' : 'm4'), loadedAmmo: wd.mag || 30
         });
       }
+      // 武器箱再补 1~2 盒弹药或配件
+      const aId = isSpace ? 'm6' : (isSecret ? 'm5' : 'm4');
+      pushItem({ ...makeAmmoItem(aId, 60), isAmmoPack: true, ammoCount: 60, ammoAdd: 60 });
+      return placed;
+    }
+
+    // 2) 航空箱 (6×6 = 36格)：唯一能刷出头盔、胸挂、背包的容器！
+    if (boxType === 'aviation') {
+      const TIER_R = { 1:'white', 2:'green', 3:'blue', 4:'purple', 5:'gold', 6:'red' };
+      const minT = (isSpace || isNight) ? 4 : (isSecret ? 3 : 2);
+      const maxT = (isSpace || isNight) ? 6 : (isSecret ? 5 : 4);
+      if (Math.random() < 0.72) {
+        const hp = HELMET_TIERS.filter(h => h.tier >= minT && h.tier <= maxT);
+        const hm = hp[Math.floor(Math.random() * hp.length)] || HELMET_TIERS[2];
+        pushItem({ name: `🪖 ${hm.name}`, rarity: TIER_R[hm.tier] || 'blue', tier: hm.tier, tag: '头盔', value: Math.round(hm.price * 0.65), w: 2, h: 2, gearType: 'helmet', tierId: hm.id, helmHp: hm.maxHp });
+      }
+      if (Math.random() < 0.68) {
+        const rp = RIG_TIERS.filter(r => r.tier >= minT && r.tier <= maxT);
+        const rg = rp[Math.floor(Math.random() * rp.length)] || RIG_TIERS[2];
+        pushItem({ name: `🎖️ ${rg.name}`, rarity: TIER_R[rg.tier] || 'blue', tier: rg.tier, tag: '胸挂', value: Math.round(rg.price * 0.65), w: 2, h: 2, gearType: 'rig', tierId: rg.id });
+      }
+      if (Math.random() < 0.62) {
+        const bp = BAG_TIERS.filter(b => b.tier >= minT && b.tier <= maxT);
+        const bg = bp[Math.floor(Math.random() * bp.length)] || BAG_TIERS[4];
+        pushItem({ name: `🎒 ${bg.name}`, rarity: TIER_R[bg.tier] || 'blue', tier: bg.tier, tag: '背包', value: Math.round(bg.price * 0.65), w: 3, h: 2, gearType: 'bag', tierId: bg.id });
+      }
+    }
+
+    // 3) 通用高价值物资（略微下调红/金出货概率，让出大货更有惊喜感！）
+    const count = onlyRed ? 3 : ((isNight || isSpace) ? (tier === 'high' ? 4 : 3) : (tier === 'high' ? 3 : 3));
+    const reds = (isSecret || isNight || isSpace || onlyRed) ? [...LOOT_POOL.filter(x => x.rarity === 'red'), ...SECRET_RED_POOL] : LOOT_POOL.filter(x => x.rarity === 'red');
+    const golds = (isSecret || isNight || isSpace) ? [...LOOT_POOL.filter(x => x.rarity === 'gold'), COFFEE_BEAN_ITEM, AMMO_PART_ITEM] : LOOT_POOL.filter(x => x.rarity === 'gold');
+
+    if (isSecret || isNight || isSpace) {
+      if (Math.random() < (tier === 'high' ? 0.28 : 0.15)) pushItem({ ...COFFEE_BEAN_ITEM });
+      if (Math.random() < (tier === 'high' ? 0.30 : 0.18)) pushItem({ ...AMMO_PART_ITEM });
+    }
+    if (isSpace) {
+      const tearChance = onlyRed ? 0.28 : (tier === 'high' ? 0.16 : 0.08);
+      if (Math.random() < tearChance) {
+        pushItem({ name: '💎 海洋之泪', rarity: 'red', tag: '航天机密限定', value: 10000000, w: 1, h: 1 });
+      }
+    }
+    const gpuChance = (onlyRed || tier === 'high') ? 0.12 : 0.06;
+    if (Math.random() < gpuChance) {
+      pushItem({ name: '🖥️ 显卡', rarity: 'red', tag: '大红', value: 1880000, w: 2, h: 1 });
     }
     for (let i = 0; i < count; i++) {
       let pool; const r = Math.random();
       if (onlyRed) {
-        // 刷卡房内保险箱：100% 只出大红！
-        pool = reds;
+        pool = r < 0.72 ? reds : golds;
       } else if (isSpace) {
-        // 航天基地保险箱/容器仅出金色或红色物品（约 70% 金色、30% 红色）
-        pool = r < 0.30 ? reds : golds;
+        pool = r < 0.18 ? reds : (r < 0.72 ? golds : LOOT_POOL.filter(x => x.rarity === 'purple'));
       } else if (isNight) {
-        // 黑夜大坝爆率全面高于机密大坝：保险箱必出 2 件大红，普通箱也有极高大红/大金概率！
-        if (tier === 'high' && i < 2) pool = reds;
-        else if (r < (tier === 'high' ? 0.62 : 0.48)) pool = reds;
-        else if (r < 0.93) pool = golds;
+        if (tier === 'high' && i === 0 && r < 0.55) pool = reds;
+        else if (r < (tier === 'high' ? 0.34 : 0.22)) pool = reds;
+        else if (r < 0.74) pool = golds;
         else pool = LOOT_POOL.filter(x => x.rarity === 'purple');
       } else if (isSecret) {
-        if (tier === 'high' && i === 0) pool = reds;
-        else if (r < 0.35) pool = reds;
-        else if (r < 0.75) pool = golds;
-        else pool = LOOT_POOL.filter(x => x.rarity === 'purple');
+        if (r < (tier === 'high' ? 0.24 : 0.12)) pool = reds;
+        else if (r < (tier === 'high' ? 0.65 : 0.48)) pool = golds;
+        else if (r < 0.88) pool = LOOT_POOL.filter(x => x.rarity === 'purple');
+        else pool = LOOT_POOL.filter(x => x.rarity === 'blue');
       } else {
-        // 普通模式保险箱同样保底金/红（70%金 30%红）
-        if (tier === 'high') pool = r < 0.30 ? reds : golds;
-        else if (r < 0.28) pool = golds;
-        else if (r < 0.68) pool = LOOT_POOL.filter(x => x.rarity === 'purple');
-        else if (r < 0.80) pool = LOOT_POOL.filter(x => x.rarity === 'blue');
-        else if (r < 0.92) pool = LOOT_POOL.filter(x => x.rarity === 'green');
+        if (tier === 'high') pool = r < 0.16 ? reds : (r < 0.60 ? golds : LOOT_POOL.filter(x => x.rarity === 'purple'));
+        else if (r < 0.16) pool = golds;
+        else if (r < 0.48) pool = LOOT_POOL.filter(x => x.rarity === 'purple');
+        else if (r < 0.74) pool = LOOT_POOL.filter(x => x.rarity === 'blue');
+        else if (r < 0.90) pool = LOOT_POOL.filter(x => x.rarity === 'green');
         else pool = LOOT_POOL.filter(x => x.rarity === 'white');
       }
       const base = pool[Math.floor(Math.random() * pool.length)];
-      const spot = findGridSpot(placed, 4, 3, base.w, base.h);
-      if (spot) placed.push({ ...base, gx: spot.gx, gy: spot.gy, unlocked: false, taken: false, progress: 0 });
+      if (base) pushItem(base);
     }
     return placed;
   }
@@ -5112,25 +5167,25 @@
     activeLootBox = null; activeMorseBox = null;
 
     lootBoxes = isSpace ? [
-      { name: '🔴 黑室刷卡房全红保险箱', x: 4.5, y: 2.5, tier: 'high', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, true) },
-      { name: '🔴 发射塔总控刷卡房全红保险箱', x: 14.5, y: 11.0, tier: 'high', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, true) },
-      { name: '🔴 浮力室刷卡房全红保险箱', x: 25.5, y: 2.5, tier: 'high', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, true) },
-      { name: '🔐 航天发射坪露天保险箱', x: 14.5, y: 16.5, tier: 'high', lockedMorse: true, morseCode: gen3DigitCode(), highlightTimer: 0, items: buildBoxItems('high', true) },
-      { name: '🔐 南翼中控坪露天保险箱', x: 14.5, y: 24.5, tier: 'high', lockedMorse: true, morseCode: gen3DigitCode(), highlightTimer: 0, items: buildBoxItems('high', true) },
-      { name: '🛰️ 离心机室航空箱', x: 14.5, y: 3.5, tier: 'high', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true) },
-      { name: '🚀 发射坪特种武器箱', x: 14.5, y: 19.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true) },
-      { name: '⚡ 东翼宿舍机密箱', x: 24.5, y: 18.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true) },
-      { name: '🔬 组装车间医疗箱', x: 4.5, y: 22.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true) },
-      { name: '🛸 中控桥补给箱', x: 12.5, y: 26.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true) }
+      { name: '🔐 黑室刷卡房保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔐 发射塔总控保险柜', x: 14.5, y: 11.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔐 浮力室刷卡房保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔐 航天发射坪露天保险柜', x: 14.5, y: 16.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '🔐 南翼中控坪露天保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '🛰️ 离心机室航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'high', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, false, 'aviation', 6, 6) },
+      { name: '🚀 发射坪特种武器箱 (8×4)', x: 14.5, y: 19.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
+      { name: '⚡ 东翼宿舍机密箱', x: 24.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
+      { name: '🔬 组装车间医疗箱', x: 4.5, y: 22.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
+      { name: '🛸 中控桥补给箱', x: 12.5, y: 26.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) }
     ] : [
-      { name: '🔴 变电站刷卡房全红保险箱', x: 4.5, y: 2.5, tier: 'high', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, true) },
-      { name: '🔴 总裁室刷卡房全红保险箱', x: 14.5, y: 10.0, tier: 'high', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, true) },
-      { name: '🔴 东北金库刷卡房全红保险箱', x: 25.5, y: 2.5, tier: 'high', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, true) },
-      { name: '北翼走廊航空箱', x: 14.5, y: 3.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret) },
-      { name: '中央大厅武器箱', x: 14.5, y: 18.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret) },
-      { name: '东翼机房工具箱', x: 24.5, y: 18.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret) },
-      { name: '西南装卸医疗箱', x: 4.5, y: 22.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret) },
-      { name: '南侧警卫室补给箱', x: 12.5, y: 26.5, tier: 'mid', lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret) }
+      { name: '🔐 变电站刷卡房保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔐 总裁室刷卡房保险柜', x: 14.5, y: 10.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔐 东北金库刷卡房保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🛰️ 北翼走廊航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'mid', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'aviation', 6, 6) },
+      { name: '🔫 中央大厅武器箱 (8×4)', x: 14.5, y: 18.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'weapon', 8, 4) },
+      { name: '东翼机房工具箱', x: 24.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) },
+      { name: '西南装卸医疗箱', x: 4.5, y: 22.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) },
+      { name: '南侧警卫室补给箱', x: 12.5, y: 26.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) }
     ];
 
     enemies = isSpace ? [
@@ -5330,10 +5385,34 @@
     add(g.misc1);
     if (g.misc2) add(g.misc2);
 
+    // 标记敌人的可见装备（头盔/护甲/枪械/胸挂颜色/背包颜色），以及分放到敌人胸挂和敌人背包里的可搜索格子物品！
+    const enemyRigItems = [];
+    const enemyBagItems = [];
+    let enemyEquip = { weapon: null, helmet: null, armor: null, rig: null, bag: null };
+    for (const it of placed) {
+      if (it.gearType === 'weapon' && !enemyEquip.weapon) { it.unlocked = true; it.progress = 1; enemyEquip.weapon = it; }
+      else if (it.gearType === 'helmet' && !enemyEquip.helmet) { it.unlocked = true; it.progress = 1; enemyEquip.helmet = it; }
+      else if (it.gearType === 'armor' && !enemyEquip.armor) { it.unlocked = true; it.progress = 1; enemyEquip.armor = it; }
+      else if (it.gearType === 'rig' && !enemyEquip.rig) { it.unlocked = true; it.progress = 1; it.color = g.rig.color; enemyEquip.rig = it; }
+      else if (it.gearType === 'bag' && !enemyEquip.bag) { it.unlocked = true; it.progress = 1; it.color = g.bag.color; enemyEquip.bag = it; }
+      else {
+        it.searchTime = getRaritySearchTime(it.rarity || 'white');
+        it.unlocked = false; it.progress = 0;
+        // 弹药与药品优先放敌人胸挂里，杂物与大件放敌人背包里
+        if ((it.isAmmoPack || it.isMed || it.isKit) && enemyRigItems.length < 4) {
+          const rSp = findGridSpot(enemyRigItems, 4, 2, it.w || 1, it.h || 1, true);
+          if (rSp) { it.gx = rSp.gx; it.gy = rSp.gy; it.w = rSp.w; it.h = rSp.h; it.inEnemyRig = true; enemyRigItems.push(it); continue; }
+        }
+        const bSp = findGridSpot(enemyBagItems, Math.min(6, g.bag.cols || 5), Math.min(5, g.bag.rows || 4), it.w || 1, it.h || 1, true);
+        if (bSp) { it.gx = bSp.gx; it.gy = bSp.gy; it.w = bSp.w; it.h = bSp.h; enemyBagItems.push(it); }
+      }
+    }
     const newBox = {
       bid: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
-      name: e.isPmc ? `⚡ 真人干员「${e.pmcName}」满改盒（${g.weapon.short}）` : (e.boss ? `👑 赛伊德的全装盒（${g.weapon.short}）` : (e.elite ? `🎒 精英全装盒（${g.weapon.short}）` : `🎒 守卫全装盒（${g.weapon.short}）`)),
-      x: e.x, y: e.y, tier: (e.isPmc || e.boss) ? 'high' : 'mid', isCorpse: true, corpseRole: e.role,
+      name: e.isPmc ? `⚡ 真人干员「${e.pmcName}」战利品盒` : (e.boss ? `👑 赛伊德全装盒` : (e.elite ? `🎒 阿萨拉精英盒` : `🎒 阿萨拉小兵盒`)),
+      x: e.x, y: e.y, tier: (e.isPmc || e.boss) ? 'high' : 'mid', isCorpse: true, boxType: 'corpse', corpseRole: e.role,
+      corpseEquip: enemyEquip, corpseRig: g.rig, corpseBag: g.bag,
+      corpseRigItems: enemyRigItems, corpseBagItems: enemyBagItems,
       lockedMorse: false, highlightTimer: (e.isPmc || e.boss) ? 10.0 : 0, items: placed
     };
     lootBoxes.push(newBox);
@@ -5778,26 +5857,8 @@
     }
     const door = findNearbyDoor();
     if (door) {
-      let cardObj = null, cardArr = null, cardIdx = -1;
-      for (const arr of [keycase, rigBag, backpack, safebox]) {
-        const idx = arr.findIndex(i => i.cardType === door.type && (i.uses == null || i.uses > 0));
-        if (idx !== -1) { cardObj = arr[idx]; cardArr = arr; cardIdx = idx; break; }
-      }
-      if (cardObj) {
-        const defC = CARD_CATALOG.find(c => c.id === door.type) || CARD_CATALOG[0];
-        cardObj.maxUses = cardObj.maxUses || defC.maxUses;
-        cardObj.uses = (cardObj.uses == null ? cardObj.maxUses : cardObj.uses) - 1;
-        if (cardObj.uses <= 0) {
-          cardArr.splice(cardIdx, 1);
-          showToast(`🪪 刷卡开启「${door.name}」！该房卡次数已耗尽`);
-        } else {
-          cardObj.name = `${defC.name} (${cardObj.uses}/${cardObj.maxUses}次)`;
-          cardObj.value = Math.round(defC.sell * (cardObj.uses / cardObj.maxUses));
-          showToast(`🪪 刷卡成功！已开启「${door.name}」（剩余 ${cardObj.uses}/${cardObj.maxUses} 次）`);
-        }
-        MAP[door.y][door.x] = 0; SFX.cardOk(); updateHUD();
-        if (coopConnected) coopSend({ type: 'door_open', x: door.x, y: door.y, name: door.name });
-      } else { SFX.cardDeny(); showToast(`🔒 门已锁！需要「${door.name}」`); }
+      // 所有钥匙卡房门均已改为【双手物理撬锁】解锁！
+      openLockpickSession({ kind: 'door', door, name: `高危锁门 · ${door.name}`, x: door.x + 0.5, y: door.y + 0.5 });
       return;
     }
     if (!isRangeMode && !switchPos.pulled && Math.hypot(player.x - switchPos.x, player.y - switchPos.y) < 2.1) {
@@ -5809,38 +5870,421 @@
     }
     for (const b of lootBoxes) {
       if (Math.hypot(player.x - b.x, player.y - b.y) < 2.0) {
-        if (b.lockedMorse) openMorseModal(b); else openLootModal(b);
+        if (b.lockedMorse) openLockpickSession({ kind: 'safe', box: b, name: b.name || '绝密保险柜', x: b.x, y: b.y });
+        else openLootModal(b);
         return;
       }
     }
   }
 
-  // ---------- 摩斯电码弹窗 ----------
+  // ---------- 三角洲风格 5 转轮保险柜破译系统（桌面 + VR 共用核心状态机） ----------
+  let rotarySafeState = null;
+  let rotarySafeRaf = 0;
+  function createRotarySafeState(box) {
+    const wheels = [];
+    for (let i = 0; i < 5; i++) {
+      // 每轮 7 个数字（6个白色 + 1个绿色），速度温和且错开相位
+      const nums = [];
+      const greenDigit = Math.floor(Math.random() * 10);
+      const greenIdx = Math.floor(Math.random() * 7);
+      for (let k = 0; k < 7; k++) {
+        nums.push(k === greenIdx ? greenDigit : ((greenDigit + k + 1 + Math.floor(Math.random() * 3)) % 10));
+      }
+      wheels.push({
+        nums,
+        greenIdx,
+        pos: Math.random() * 7,
+        speed: 2.3 + i * 0.28 + Math.random() * 0.35, // 格/秒
+        locked: false,
+        failFlash: 0
+      });
+    }
+    return { box, wheels, activeIdx: 0, lastTs: performance.now() };
+  }
+  function stepRotarySafeState(st, nowMs) {
+    if (!st) return;
+    const dt = Math.min(0.08, Math.max(0.001, (nowMs - st.lastTs) / 1000));
+    st.lastTs = nowMs;
+    for (const w of st.wheels) {
+      if (w.failFlash > 0) w.failFlash = Math.max(0, w.failFlash - dt);
+      if (!w.locked) {
+        w.pos = (w.pos + w.speed * dt) % 7;
+      }
+    }
+  }
+  function attemptRotarySafeCrack(st) {
+    if (!st) return { ok: false, done: false };
+    const idx = st.activeIdx;
+    const w = st.wheels[idx];
+    if (!w) return { ok: false, done: true };
+    // 计算绿色数字到中间目标线的最短循环距离（宽容判定 ±0.62 格，不需要极度精确！）
+    let diff = Math.abs(w.pos - w.greenIdx);
+    diff = Math.min(diff, 7 - diff);
+    if (diff <= 0.62) {
+      w.locked = true;
+      w.pos = w.greenIdx;
+      SFX.cardOk();
+      const nextIdx = st.wheels.findIndex(x => !x.locked);
+      if (nextIdx === -1) {
+        st.box.lockedMorse = false;
+        SFX.unlockGold();
+        return { ok: true, done: true };
+      }
+      st.activeIdx = nextIdx;
+      return { ok: true, done: false };
+    } else {
+      // 失误仅重置当前这一列，已锁定的绿色列全部保留！
+      w.failFlash = 0.45;
+      w.pos = (w.greenIdx + 3.5) % 7;
+      SFX.cardDeny();
+      return { ok: false, done: false };
+    }
+  }
+  function drawRotarySafeCanvas(c, x0, y0, width, height, st) {
+    if (!st) return;
+    c.fillStyle = '#020617';
+    c.fillRect(x0, y0, width, height);
+    const colW = Math.floor((width - 40) / 5);
+    const startX = x0 + Math.floor((width - colW * 5) / 2);
+    const midY = y0 + height / 2;
+    const rowH = Math.floor(height / 3.4);
+
+    // 中间绿色判定带（宽容区域可视化）
+    c.fillStyle = 'rgba(34, 197, 94, 0.16)';
+    c.fillRect(startX - 8, midY - rowH * 0.52, colW * 5 + 16, rowH * 1.04);
+    c.strokeStyle = '#22c55e'; c.lineWidth = 2.5;
+    c.strokeRect(startX - 8, midY - rowH * 0.52, colW * 5 + 16, rowH * 1.04);
+
+    for (let i = 0; i < 5; i++) {
+      const w = st.wheels[i];
+      const cx = startX + i * colW + colW / 2;
+      const isAct = (!w.locked && i === st.activeIdx);
+      c.save();
+      c.beginPath();
+      c.rect(startX + i * colW + 4, y0 + 8, colW - 8, height - 16);
+      c.clip();
+
+      c.fillStyle = w.locked ? 'rgba(20, 83, 45, 0.55)' : (w.failFlash > 0 ? 'rgba(127, 29, 29, 0.65)' : (isAct ? 'rgba(15, 23, 42, 0.95)' : 'rgba(15, 23, 42, 0.55)'));
+      c.fillRect(startX + i * colW + 4, y0 + 8, colW - 8, height - 16);
+
+      // 绘制可见的 5 个滚动数字（含 6 白 1 绿）
+      for (let off = -2; off <= 2; off++) {
+        const baseIdx = Math.floor(w.pos);
+        const frac = w.pos - baseIdx;
+        const slotIdx = ((baseIdx + off) % 7 + 7) % 7;
+        const dy = (off - frac) * rowH;
+        const py = midY + dy;
+        const isGreen = (slotIdx === w.greenIdx);
+        const alpha = Math.max(0.2, 1 - Math.abs(dy) / (height * 0.58));
+        c.globalAlpha = alpha;
+        c.fillStyle = isGreen ? '#4ade80' : '#f8fafc';
+        c.font = isGreen ? `bold ${Math.round(rowH * 0.68)}px monospace` : `bold ${Math.round(rowH * 0.56)}px monospace`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(String(w.nums[slotIdx]), cx, py);
+      }
+      c.restore();
+
+      c.strokeStyle = w.locked ? '#4ade80' : (w.failFlash > 0 ? '#ef4444' : (isAct ? '#38bdf8' : '#334155'));
+      c.lineWidth = (isAct || w.locked) ? 3 : 1.5;
+      c.strokeRect(startX + i * colW + 4, y0 + 8, colW - 8, height - 16);
+    }
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+  }
   function openMorseModal(box) {
     activeMorseBox = box; state = 'morse'; mouseLeft = false; mouseRight = false;
     if (document.pointerLockElement) document.exitPointerLock();
-    ['md-0','md-1','md-2'].forEach(id => document.getElementById(id).value = '');
+    rotarySafeState = createRotarySafeState(box);
     document.getElementById('morse-modal').style.display = 'flex';
-    document.getElementById('md-0').focus();
-    playMorseCode(box.morseCode);
+    const lamp = document.getElementById('morse-lamp');
+    if (lamp) lamp.textContent = '绿色数字进入中间绿框时，点击「🔓 破译当前转轮」（5列全绿即解锁）';
+    const cv = document.getElementById('rotary-safe-canvas');
+    const ctx2 = cv ? cv.getContext('2d') : null;
+    const tick = (ts) => {
+      if (state !== 'morse' || !rotarySafeState) return;
+      stepRotarySafeState(rotarySafeState, ts || performance.now());
+      if (ctx2) drawRotarySafeCanvas(ctx2, 0, 0, cv.width, cv.height, rotarySafeState);
+      rotarySafeRaf = requestAnimationFrame(tick);
+    };
+    if (rotarySafeRaf) cancelAnimationFrame(rotarySafeRaf);
+    rotarySafeRaf = requestAnimationFrame(tick);
   }
-  function closeMorseModal() { stopMorseAudio(); justClosedModalAt = performance.now(); activeMorseBox = null; state = 'playing'; document.getElementById('morse-modal').style.display = 'none'; requestSafePointerLock(); }
-  ['md-0','md-1','md-2'].forEach((id, idx) => {
-    const inp = document.getElementById(id);
-    inp.oninput = () => { inp.value = inp.value.replace(/[^0-9]/g, ''); if (inp.value && idx < 2) document.getElementById('md-' + (idx + 1)).focus(); };
-  });
-  document.getElementById('btn-play-morse').onclick = () => { if (activeMorseBox) playMorseCode(activeMorseBox.morseCode); };
-  document.getElementById('btn-close-morse').onclick = closeMorseModal;
-  document.getElementById('btn-submit-morse').onclick = () => {
-    if (!activeMorseBox) return;
-    const entered = document.getElementById('md-0').value + document.getElementById('md-1').value + document.getElementById('md-2').value;
-    if (entered === activeMorseBox.morseCode) {
-      stopMorseAudio(); activeMorseBox.lockedMorse = false;
-      const b = activeMorseBox; activeMorseBox = null;
-      document.getElementById('morse-modal').style.display = 'none';
-      SFX.unlockGold(); showToast('🔓 摩斯电码破译成功！保险箱已打开！');
-      openLootModal(b);
-    } else { SFX.cardDeny(); showToast('❌ 密码错误！请再仔细听一遍「滴(·)」与「嘟(—)」'); }
+  function closeMorseModal() {
+    if (rotarySafeRaf) { cancelAnimationFrame(rotarySafeRaf); rotarySafeRaf = 0; }
+    rotarySafeState = null; justClosedModalAt = performance.now(); activeMorseBox = null; state = 'playing';
+    document.getElementById('morse-modal').style.display = 'none';
+    requestSafePointerLock();
+  }
+  // ---------- 🔓 20万战术撬锁工具组 · 双手物理撬锁核心状态机（VR + 桌面共享） ----------
+  const lockpickTool = {
+    owned: true,
+    value: 200000,
+    durability: 10,
+    maxDurability: 10,
+    mountedAt: null // { kind, name, x, y, door, box, unlocked: bool } — 解锁后不拔走就会留在门/保险柜上！
+  };
+  const hubPracticeDoor = {
+    x: 5.0, z: 5.0,
+    locked: true,
+    openAmt: 0,
+    sweetAngle: (Math.random() * 110 - 55)
+  };
+  function resetHubPracticeDoor() {
+    hubPracticeDoor.locked = true;
+    hubPracticeDoor.openAmt = 0;
+    hubPracticeDoor.sweetAngle = Math.round(Math.random() * 110 - 55);
+    if (lockpickTool.mountedAt && lockpickTool.mountedAt.kind === 'practice') {
+      lockpickTool.mountedAt = null;
+    }
+    SFX.lockSnapOn();
+    showToast('🔄 撬锁训练门已复位上锁，生成了全新甜蜜点角度！');
+  }
+  function createPhysicalLockpickState(target) {
+    const sweet = (target && target.kind === 'practice')
+      ? hubPracticeDoor.sweetAngle
+      : Math.round(Math.random() * 116 - 58); // -58° ~ +58°
+    return {
+      target,
+      sweetAngle: sweet,
+      sweetWidth: (target && target.kind === 'safe') ? 13 : 15, // 甜蜜点宽容角度
+      pickAngle: 0,       // 右手撬锁针角度 (-75 ~ +75)
+      torque: 0,          // 左手施加旋转力矩 (0 ~ 1)
+      cylinderDeg: 0,     // 锁芯当前旋转角 (0 ~ 90)
+      bendAmt: 0,         // 撬锁针弯曲形变 (0 ~ 1)
+      stress: 0,          // 断针应力 (0 ~ 1，>=1 断针)
+      inSweet: false,
+      wasInSweet: false,
+      unlocked: false,
+      retrieved: false,
+      aiAlertCd: 0,
+      scrapeCd: 0,
+      hapticCd: 0,
+      lastTs: performance.now()
+    };
+  }
+  function alertAiFromLockpick(tx, ty, radius, msg) {
+    if (isHubMode || isRangeMode || !Array.isArray(enemies)) return;
+    let alerted = 0;
+    for (const e of enemies) {
+      if (!e || e.hp <= 0) continue;
+      if (Math.hypot(e.x - tx, e.y - ty) <= radius) {
+        e.alertTimer = Math.max(e.alertTimer || 0, 14);
+        e.tx = tx; e.ty = ty;
+        alerted++;
+      }
+    }
+    if (alerted > 0 && msg) showToast(msg);
+  }
+  function stepPhysicalLockpick(st, dt, targetPickDeg, torqueInput, hapticCb) {
+    if (!st || st.unlocked) return { event: 'none' };
+    st.pickAngle = Math.max(-75, Math.min(75, targetPickDeg));
+    st.torque = Math.max(0, Math.min(1, torqueInput));
+    const dist = Math.abs(st.pickAngle - st.sweetAngle);
+    st.inSweet = (dist <= st.sweetWidth);
+    let ev = 'none';
+
+    // 1) 刚进入甜蜜点瞬间：咔哒微震 pulse(0.25, 20ms) + 指示灯变黄！
+    if (st.inSweet && !st.wasInSweet) {
+      SFX.lockSweetClick();
+      if (hapticCb) hapticCb('sweet');
+      ev = 'sweet';
+    }
+    st.wasInSweet = st.inSweet;
+
+    // 2) 计算当前角度下锁芯允许的最大转动角
+    const maxTurnDeg = st.inSweet ? 90 : Math.max(10, 82 - (dist - st.sweetWidth) * 1.45);
+    const desiredDeg = st.torque * 92;
+
+    if (st.torque > 0.08) {
+      // 声光与 AI 联动：撬锁机械声吸引 14m 内敌军巡逻过来！
+      st.aiAlertCd -= dt;
+      if (st.aiAlertCd <= 0) {
+        st.aiAlertCd = 2.2;
+        if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 14, '⚠️ 撬锁声光已引起附近敌军注意，正在靠近！');
+      }
+    }
+
+    if (desiredDeg <= maxTurnDeg) {
+      st.cylinderDeg += (desiredDeg - st.cylinderDeg) * Math.min(1, dt * 14);
+      st.bendAmt = Math.max(0, st.bendAmt - dt * 5.5);
+      st.stress = Math.max(0, st.stress - dt * 0.65);
+    } else {
+      // 角度不对仍强行硬拧：卡在 maxTurnDeg，撬锁针弯曲抖动 + 金属摩擦声 + 高频震动 pulse(0.8, 120ms)！
+      st.cylinderDeg += (maxTurnDeg - st.cylinderDeg) * Math.min(1, dt * 16);
+      const excess = Math.min(1, (desiredDeg - maxTurnDeg) / 42);
+      st.bendAmt = Math.min(1, st.bendAmt + dt * (3.2 + excess * 4.0));
+      st.stress += dt * (0.42 + excess * 0.72);
+      st.scrapeCd -= dt;
+      if (st.scrapeCd <= 0) {
+        st.scrapeCd = 0.18;
+        SFX.lockScrape();
+      }
+      st.hapticCd -= dt;
+      if (st.hapticCd <= 0) {
+        st.hapticCd = 0.14;
+        if (hapticCb) hapticCb('jam');
+      }
+      // 强行硬拧超时 -> “啪”一声断针！
+      if (st.stress >= 1.0) {
+        SFX.lockNeedleSnap();
+        if (hapticCb) hapticCb('snap');
+        st.stress = 0; st.bendAmt = 0; st.cylinderDeg = 0; st.torque = 0;
+        if (!isHubMode) {
+          lockpickTool.durability = Math.max(0, lockpickTool.durability - 1);
+          if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 20, '💥 啪！撬锁针折断，巨响惊动了 20m 内敌军！');
+        } else {
+          showToast('💥 啪！练习断针（特勤处训练不消耗耐久，继续尝试！）');
+        }
+        return { event: 'snap', durability: lockpickTool.durability };
+      }
+    }
+
+    // 3) 锁芯转满 86° -> 开锁成功！工具保持吸附在门/保险柜上等待手动拔下回收！
+    if (st.cylinderDeg >= 86) {
+      st.cylinderDeg = 90;
+      st.unlocked = true;
+      SFX.lockOpen();
+      if (hapticCb) hapticCb('unlock');
+      if (st.target) {
+        if (st.target.kind === 'door' && st.target.door) {
+          MAP[st.target.door.y][st.target.door.x] = 0;
+          if (coopConnected) coopSend({ type: 'door_open', x: st.target.door.x, y: st.target.door.y, name: st.target.door.name });
+        } else if (st.target.kind === 'safe' && st.target.box) {
+          st.target.box.lockedMorse = false;
+        } else if (st.target.kind === 'practice') {
+          hubPracticeDoor.locked = false;
+        }
+        // 工具留在锁上等待玩家手动拔下带走！
+        lockpickTool.mountedAt = { ...st.target, unlocked: true };
+      }
+      return { event: 'unlock' };
+    }
+    return { event: ev };
+  }
+
+  let desktopLockpickState = null;
+  let desktopLockpickRaf = 0;
+  let desktopTorqueHeld = false;
+  function openLockpickSession(target) {
+    if (!isHubMode && lockpickTool.mountedAt && (Math.hypot(lockpickTool.mountedAt.x - target.x, lockpickTool.mountedAt.y - target.y) > 1.2)) {
+      const dLost = Math.hypot(player.x - lockpickTool.mountedAt.x, player.y - lockpickTool.mountedAt.y);
+      showToast(`⚠️ 你的 20 万撬锁工具还忘在「${lockpickTool.mountedAt.name}」上（距你 ${dLost.toFixed(1)}m），快回去拔下来！`);
+      SFX.cardDeny();
+      return;
+    }
+    if (!isHubMode && lockpickTool.durability <= 0) {
+      showToast('⚠️ 撬锁工具耐久已耗尽（0/10），请回特勤处黑市花 ¥200,000 补充！');
+      SFX.cardDeny();
+      return;
+    }
+    if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive && threeEngine.startVrLockpick) {
+      threeEngine.startVrLockpick(target);
+      return;
+    }
+    // 桌面端物理撬锁界面
+    activeMorseBox = target.box || null;
+    desktopLockpickState = createPhysicalLockpickState(target);
+    desktopTorqueHeld = false;
+    state = 'morse'; mouseLeft = false; mouseRight = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    const titleEl = document.getElementById('lockpick-modal-title');
+    if (titleEl) titleEl.textContent = `🔓 物理撬锁 · ${target.name}（剩余针数 ${lockpickTool.durability}/${lockpickTool.maxDurability}）`;
+    document.getElementById('btn-submit-morse').style.display = 'inline-block';
+    document.getElementById('btn-retrieve-lockpick').style.display = 'none';
+    document.getElementById('morse-modal').style.display = 'flex';
+    SFX.lockSnapOn();
+
+    const cv = document.getElementById('rotary-safe-canvas');
+    const ctx2 = cv ? cv.getContext('2d') : null;
+    if (cv) {
+      cv.onmousemove = (ev) => {
+        if (!desktopLockpickState || desktopLockpickState.unlocked) return;
+        const rect = cv.getBoundingClientRect();
+        const nx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        desktopLockpickState.pickAngle = Math.max(-75, Math.min(75, nx * 75));
+      };
+    }
+    const tick = (ts) => {
+      if (state !== 'morse' || !desktopLockpickState) return;
+      const now = ts || performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - desktopLockpickState.lastTs) / 1000));
+      desktopLockpickState.lastTs = now;
+      const tIn = (desktopTorqueHeld || keys['Space'] || keys['KeyD']) ? 1.0 : 0.0;
+      const res = stepPhysicalLockpick(desktopLockpickState, dt, desktopLockpickState.pickAngle, tIn, null);
+      const lamp = document.getElementById('morse-lamp');
+      if (res.event === 'unlock') {
+        if (lamp) lamp.textContent = '🟢 开锁成功！请务必点击「🧲 手动拔下 20万工具带走」，否则会忘在门上！';
+        document.getElementById('btn-submit-morse').style.display = 'none';
+        document.getElementById('btn-retrieve-lockpick').style.display = 'inline-block';
+      } else if (res.event === 'snap') {
+        if (lamp) lamp.textContent = `💥 啪！角度不对强拧断针！剩余针数：${lockpickTool.durability}/${lockpickTool.maxDurability}`;
+      } else if (!desktopLockpickState.unlocked && lamp) {
+        lamp.textContent = desktopLockpickState.inSweet
+          ? '🟡 咔哒！已找到甜蜜点！按住「施加扭力 / 空格」缓缓拧开锁芯！'
+          : (desktopLockpickState.bendAmt > 0.2 ? '🔴 卡住了！撬锁针正在弯曲，松开扭力重新调角度！' : '🔴 移动鼠标旋转撬锁针寻找甜蜜点…');
+      }
+      if (ctx2) {
+        const st = desktopLockpickState;
+        ctx2.fillStyle = '#020617'; ctx2.fillRect(0, 0, cv.width, cv.height);
+        // 顶部状态指示灯（红 -> 黄 -> 绿）
+        const ledColor = st.unlocked ? '#22c55e' : (st.inSweet ? '#facc15' : '#ef4444');
+        ctx2.fillStyle = ledColor; ctx2.beginPath(); ctx2.arc(260, 26, 10, 0, Math.PI * 2); ctx2.fill();
+        ctx2.fillStyle = '#cbd5e1'; ctx2.font = 'bold 13px sans-serif'; ctx2.textAlign = 'center';
+        ctx2.fillText(`指示灯: ${st.unlocked ? '已解锁(绿)' : (st.inSweet ? '甜蜜点(黄)' : '未对齐(红)')}  |  应力: ${Math.round(st.stress * 100)}%  |  耐久: ${lockpickTool.durability}/${lockpickTool.maxDurability}`, 260, 52);
+
+        // 绘制锁芯圆盘
+        const cx = 260, cy = 165, R = 82;
+        ctx2.fillStyle = '#1e293b'; ctx2.beginPath(); ctx2.arc(cx, cy, R, 0, Math.PI * 2); ctx2.fill();
+        ctx2.strokeStyle = ledColor; ctx2.lineWidth = 4; ctx2.stroke();
+
+        // 旋转锁芯与钥匙孔 + 左手扭力扳手
+        ctx2.save();
+        ctx2.translate(cx, cy);
+        ctx2.rotate((st.cylinderDeg * Math.PI) / 180);
+        ctx2.fillStyle = '#0f172a'; ctx2.fillRect(-8, -42, 16, 84);
+        // 左手扭力扳手（L形金属杆）
+        ctx2.strokeStyle = '#38bdf8'; ctx2.lineWidth = 7;
+        ctx2.beginPath(); ctx2.moveTo(0, 26); ctx2.lineTo(0, 58); ctx2.lineTo(-78, 58); ctx2.stroke();
+        ctx2.restore();
+
+        // 右手撬锁针（弯曲+抖动动画）
+        ctx2.save();
+        ctx2.translate(cx, cy);
+        const jitter = st.bendAmt > 0.1 ? (Math.sin(now * 0.08) * st.bendAmt * 4) : 0;
+        ctx2.rotate(((st.pickAngle + jitter) * Math.PI) / 180);
+        ctx2.strokeStyle = st.bendAmt > 0.35 ? '#f87171' : '#facc15';
+        ctx2.lineWidth = 4;
+        ctx2.beginPath();
+        ctx2.moveTo(0, -6);
+        ctx2.quadraticCurveTo(st.bendAmt * 18, -58, 0, -112);
+        ctx2.stroke();
+        ctx2.restore();
+        ctx2.textAlign = 'left';
+      }
+      desktopLockpickRaf = requestAnimationFrame(tick);
+    };
+    if (desktopLockpickRaf) cancelAnimationFrame(desktopLockpickRaf);
+    desktopLockpickRaf = requestAnimationFrame(tick);
+  }
+  const btnSub = document.getElementById('btn-submit-morse');
+  btnSub.onmousedown = () => { desktopTorqueHeld = true; };
+  btnSub.onmouseup = btnSub.onmouseleave = () => { desktopTorqueHeld = false; };
+  document.getElementById('btn-retrieve-lockpick').onclick = () => {
+    const tgt = desktopLockpickState ? desktopLockpickState.target : null;
+    lockpickTool.mountedAt = null;
+    SFX.lockSnapOn();
+    if (desktopLockpickRaf) { cancelAnimationFrame(desktopLockpickRaf); desktopLockpickRaf = 0; }
+    desktopLockpickState = null; state = 'playing';
+    document.getElementById('morse-modal').style.display = 'none';
+    showToast('🧲 已手动拔下 20 万撬锁工具并安全回收！');
+    if (tgt && tgt.kind === 'safe' && tgt.box) openLootModal(tgt.box);
+    else requestSafePointerLock();
+  };
+  document.getElementById('btn-close-morse').onclick = () => {
+    if (desktopLockpickRaf) { cancelAnimationFrame(desktopLockpickRaf); desktopLockpickRaf = 0; }
+    desktopLockpickState = null; desktopTorqueHeld = false;
+    closeMorseModal();
   };
 
   // ---------- 统一容器移动、双击默认进胸挂、拖拽与丢弃到地面 ----------
@@ -10753,6 +11197,25 @@
 
     function renderBlackMarket() {
       bmList.innerHTML = '';
+      // 置顶：20 万战术撬锁工具组补充/维修卡片
+      {
+        const missing = Math.max(0, lockpickTool.maxDurability - lockpickTool.durability);
+        const repairCost = missing === 0 ? 0 : (lockpickTool.durability <= 0 ? 200000 : missing * 20000);
+        const lpCard = document.createElement('div');
+        lpCard.style.cssText = 'grid-column:1/-1;padding:10px 12px;border-radius:10px;border:1px solid #38bdf8;background:rgba(14,116,144,0.22);display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;';
+        lpCard.innerHTML = `<div><div style="font-weight:900;color:#38bdf8;font-size:14px;">🔓 20万战术撬锁工具组（扭力扳手 + 高碳撬锁针 + OLED 屏）</div><div style="font-size:12px;color:#cbd5e1;margin-top:3px;">当前耐久：<b>${lockpickTool.durability} / ${lockpickTool.maxDurability}</b> · 可物理撬开全图所有房卡门与保险柜（局内忘拔将留在门上）</div></div><button class="btn" style="background:${missing>0?'#0284c7':'#334155'};color:#fff;font-weight:800;white-space:nowrap;" ${missing===0?'disabled':''}>${missing===0?'✅ 耐久已满':`🛠️ 补充/维修 ¥${repairCost.toLocaleString()}`}</button>`;
+        lpCard.querySelector('button').onclick = () => {
+          if (missing <= 0) return;
+          if ((profile.money || 0) < repairCost) { showToast(`⚠️ 哈夫币不足，需要 ¥${repairCost.toLocaleString()}`); SFX.cardDeny(); return; }
+          profile.money -= repairCost;
+          lockpickTool.durability = lockpickTool.maxDurability;
+          lockpickTool.mountedAt = null;
+          saveProfile(); updateProfileUI(); renderBlackMarket();
+          SFX.buy();
+          showToast('🔓 20 万战术撬锁工具组已补充至满耐久（10/10）！');
+        };
+        bmList.appendChild(lpCard);
+      }
       const all = getBlackMarketCatalog().sort((a, b) => (rarOrder[a.rarity] ?? 9) - (rarOrder[b.rarity] ?? 9) || (b.value || 0) - (a.value || 0));
       const filtered = curRar === 'all' ? all : all.filter(x => x.rarity === curRar);
       for (const it of filtered) {
@@ -10895,6 +11358,25 @@
         const vrRightMount = new THREE.Group();
         vrRightMount.position.set(0, 0.015, -0.06);
         vrRightMount.rotation.set(-0.22, 0, 0);
+        const vrLeftMount = new THREE.Group();
+        vrLeftMount.position.set(0, 0.015, -0.06);
+        vrLeftMount.rotation.set(-0.22, 0, 0);
+
+        const buildBandageMesh3D = () => {
+          const g = new THREE.Group();
+          const roll = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.036, 0.036, 0.085, 14),
+            new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 })
+          );
+          roll.rotation.z = Math.PI / 2;
+          const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.010, 0.074), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.032, 0.074), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          g.add(roll, crossH, crossV);
+          g.visible = false;
+          return g;
+        };
+        const vrHeldBandageLeft = buildBandageMesh3D();
+        const vrHeldBandageRight = buildBandageMesh3D();
         const vrLaserMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.78 });
         const vrLaserGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 6);
         vrLaserGeo.rotateX(Math.PI / 2);
@@ -11369,7 +11851,11 @@
         let vrBagButtons = [];
         let vrBagHoverIdx = -1;
         let vrBagLastDraw = 0;
-        let vrActiveHubStation = null; // null = 背包, 'blackmarket' | 'armory' | 'loadout' | 'gunsmith'
+        let vrActiveHubStation = null;
+        let vrActiveSafeBox = null;
+        let vrActiveSafeState = null;
+        let vrSafeTouchCd = 0;
+        let vrActiveLootBox = null; // null = 背包, 'blackmarket' | 'armory' | 'loadout' | 'gunsmith'
 
         // ========== ✊ 3D 世界互动浮标（靠近拉闸/敌人盒子/物资箱/刷卡门显现【左手握把键】提示！） ==========
         const vrPromptCanvas = document.createElement('canvas');
@@ -11512,6 +11998,288 @@
           c.fillRect(0, 0, 1024, 640);
           c.strokeStyle = '#38bdf8'; c.lineWidth = 6;
           c.strokeRect(4, 4, 1016, 632);
+
+          // ========== A) 3D VR 保险柜 5 转轮破译界面（支持虚拟手直接伸手按「🔓 破译」按钮！） ==========
+          if (vrActiveSafeBox && vrActiveSafeState) {
+            c.fillStyle = '#4ade80'; c.font = 'bold 26px sans-serif';
+            c.fillText(`🔐 ${vrActiveSafeBox.name || '保险柜'} · 5转轮破译`, 24, 44);
+            addBtn(844, 12, 160, 44, '✖ 退出 (X)', '#dc2626', '#ffffff', () => { closeBagModal(); });
+
+            const lockedCnt = vrActiveSafeState.wheels.filter(w => w.locked).length;
+            c.fillStyle = '#cbd5e1'; c.font = 'bold 19px sans-serif';
+            c.fillText(`每列6白1绿数字 · 绿字进中间绿框时直接用虚拟手点下方「破译」（已锁 ${lockedCnt}/5，失误仅重来本列）`, 24, 82);
+
+            drawRotarySafeCanvas(c, 82, 102, 860, 326, vrActiveSafeState);
+
+            const doCrack = () => {
+              if (!vrActiveSafeState || !vrActiveSafeBox) return;
+              const res = attemptRotarySafeCrack(vrActiveSafeState);
+              eng.pulseVrHaptic('left', res.ok ? 0.55 : 0.35, 40);
+              eng.pulseVrHaptic('right', res.ok ? 0.55 : 0.35, 40);
+              if (res.done) {
+                const unlockedBox = vrActiveSafeBox;
+                showToast('🔓 5 转轮全部绿灯破译成功！正在打开 5×5 保险柜！');
+                eng.openVrLootBox(unlockedBox);
+              } else if (res.ok) {
+                showToast(`✅ 第 ${vrActiveSafeState.activeIdx} 列锁定！继续破译第 ${vrActiveSafeState.activeIdx + 1} 列`);
+                drawVrBagPanel(true);
+              } else {
+                showToast(`❌ 第 ${vrActiveSafeState.activeIdx + 1} 列未对准绿字，仅重来本列！`);
+                drawVrBagPanel(true);
+              }
+            };
+            addBtn(232, 456, 560, 136, '🔓 破译（虚拟手直接点按 / 扣扳机）', '#15803d', '#ffffff', doCrack);
+            vrBagTex.needsUpdate = true;
+            return;
+          }
+
+          // ========== B) 3D VR 战术搜包/搜箱界面（左：自己装备与背包格子 | 右：敌人装备+胸挂+背包 或 容器真实格子 + 放大镜旋转搜索！） ==========
+          if (vrActiveLootBox) {
+            const box = vrActiveLootBox;
+            const isCorpse = !!box.isCorpse;
+            const rarFill = { red: '#7f1d1d', gold: '#713f12', purple: '#4c1d95', blue: '#1e3a8a', green: '#14532d', white: '#334155', gray: '#334155' };
+            const rarStroke = { red: '#f87171', gold: '#facc15', purple: '#c084fc', blue: '#60a5fa', green: '#4ade80', white: '#cbd5e1', gray: '#94a3b8' };
+
+            const takeSingleItem = (it, srcArr) => {
+              if (!it || it.taken || !it.unlocked) return;
+              // 1) 武器：有空槽直接装备，否则尝试塞进背包
+              if (it.gearType === 'weapon') {
+                const wd = WEAPON_CATALOG.find(x => x.id === it.weaponId);
+                const isPistol = !!(wd && wd.cat === '手枪');
+                if (isPistol && !player.weapons[2]) {
+                  player.weapons[2] = makeInGameWeaponObj(it.weaponId, 3, it.attachments, it.uid);
+                  it.taken = true; SFX.buy(); updateHUD(); showToast(`🔫 已装备手枪：${it.name}`); drawVrBagPanel(true); return;
+                } else if (!isPistol && (!player.weapons[0] || !player.weapons[1])) {
+                  const sIdx = !player.weapons[0] ? 0 : 1;
+                  player.weapons[sIdx] = makeInGameWeaponObj(it.weaponId, sIdx + 1, it.attachments, it.uid);
+                  it.taken = true; SFX.buy(); updateHUD(); showToast(`🔫 已装备主/副武器：${it.name}`); drawVrBagPanel(true); return;
+                }
+              }
+              // 2) 装备：若对应槽位空着直接穿上，否则装进背包
+              if (it.gearType === 'helmet' && !player.helmId) {
+                const hm = HELMET_TIERS.find(x => x.id === it.tierId);
+                if (hm) { player.helmId = hm.id; player.helm = it.helmHp || hm.maxHp; player.maxHelm = hm.maxHp; player.helmReduce = hm.reduce; it.taken = true; SFX.buy(); updateHUD(); showToast(`🪖 已直接戴上：${hm.name}`); drawVrBagPanel(true); return; }
+              }
+              if (it.gearType === 'armor' && !player.armorId) {
+                const ar = ARMOR_TIERS.find(x => x.id === it.tierId);
+                if (ar) { player.armorId = ar.id; player.armor = it.armorHp || ar.maxArmor; player.maxArmor = ar.maxArmor; player.armorReduce = ar.reduce; it.taken = true; SFX.buy(); updateHUD(); showToast(`🦺 已直接穿上：${ar.name}`); drawVrBagPanel(true); return; }
+              }
+              if (it.gearType === 'rig' && !player.rig) {
+                const rg = RIG_TIERS.find(x => x.id === it.tierId);
+                if (rg) { player.rig = { ...rg }; it.taken = true; SFX.buy(); updateHUD(); showToast(`🎖️ 已直接穿上胸挂：${rg.name}`); drawVrBagPanel(true); return; }
+              }
+              if (it.gearType === 'bag' && !player.bag) {
+                const bg = BAG_TIERS.find(x => x.id === it.tierId);
+                if (bg) { player.bag = { ...bg }; it.taken = true; SFX.buy(); updateHUD(); showToast(`🎒 已直接背上背包：${bg.name}`); drawVrBagPanel(true); return; }
+              }
+              // 3) 放入玩家背包（按真实 cols×rows 找格）
+              if (player.bag) {
+                const spot = findGridSpot(backpack, player.bag.cols, player.bag.rows, it.w || 1, it.h || 1, true);
+                if (spot) {
+                  const copy = { ...it, gx: spot.gx, gy: spot.gy, w: spot.w, h: spot.h, unlocked: true, taken: false };
+                  backpack.push(copy);
+                  if (it.isAmmoPack && it.ammoAdd) { if (isHighTierAmmo(it.ammoId)) player.reserveT6 += it.ammoAdd; else player.reserve += it.ammoAdd; }
+                  if (it.isMed) player.meds = (player.meds || 0) + 1;
+                  if (it.isKit) player.medkits = (player.medkits || 0) + 1;
+                  it.taken = true;
+                  if (srcArr) { const si = srcArr.indexOf(it); if (si >= 0) srcArr.splice(si, 1); }
+                  SFX.buy(); updateHUD();
+                  eng.pulseVrHaptic('right', 0.4, 30);
+                  showToast(`🎒 已收入背包：${it.name}`);
+                  drawVrBagPanel(true);
+                  return;
+                }
+              }
+              showToast('⚠️ 背包空间不足，放不下这件物品！');
+              eng.pulseVrHaptic('left', 0.3, 25);
+            };
+
+            // 顶部标题栏
+            c.fillStyle = '#facc15'; c.font = 'bold 22px sans-serif';
+            const typeTag = isCorpse ? '👤 战利品盒搜索' : (box.boxType === 'aviation' ? '🛰️ 航空箱 6×6 (36格)' : (box.boxType === 'weapon' ? '🔫 武器箱 8×4 (32格)' : (box.boxType === 'safe' ? '🔓 保险柜 5×5 (25格)' : '📦 物资箱')));
+            c.fillText(`${box.name || typeTag}`, 20, 38);
+            addBtn(848, 10, 160, 40, '✖ 关闭 (X)', '#dc2626', '#ffffff', () => { closeBagModal(); });
+
+            // ---------- 左侧：玩家自身状态与真实背包格子 ----------
+            c.fillStyle = '#0f172a'; c.fillRect(16, 58, 434, 564);
+            c.strokeStyle = '#334155'; c.lineWidth = 2; c.strokeRect(16, 58, 434, 564);
+            c.fillStyle = '#38bdf8'; c.font = 'bold 18px sans-serif';
+            c.fillText('🧍 我方装备与背包', 28, 84);
+            const myHelm = (HELMET_TIERS.find(x => x.id === player.helmId) || {}).name || '无头盔';
+            const myArm  = (ARMOR_TIERS.find(x => x.id === player.armorId) || {}).name || '无护甲';
+            const myRig  = (player.rig && player.rig.name) || '无胸挂';
+            const myBag  = player.bag;
+            c.fillStyle = '#cbd5e1'; c.font = '14px sans-serif';
+            c.fillText(`🪖 ${myHelm.slice(0,10)}   🦺 ${myArm.slice(0,10)}`, 28, 110);
+            c.fillText(`🎖️ ${myRig.slice(0,10)}   🎒 ${myBag ? myBag.name.slice(0,10) : '无背包'}`, 28, 132);
+
+            if (myBag && myBag.cols && myBag.rows) {
+              ensureBackpackGridLayout();
+              const pCols = myBag.cols, pRows = myBag.rows, pTot = pCols * pRows;
+              const pUsed = countUsedCells(backpack);
+              c.fillStyle = '#4ade80'; c.font = 'bold 15px sans-serif';
+              c.fillText(`我的背包：${pCols}×${pRows} (${pUsed}/${pTot}格，剩 ${pTot - pUsed} 格)`, 28, 160);
+              const px0 = 26, py0 = 172, pw = 414, ph = 436;
+              const cs = Math.max(20, Math.min(Math.floor(pw / pCols), Math.floor(ph / pRows)));
+              const gw = cs * pCols, gh = cs * pRows;
+              const ox = px0 + Math.floor((pw - gw) / 2), oy = py0 + 6;
+              for (let r = 0; r < pRows; r++) {
+                for (let col = 0; col < pCols; col++) {
+                  c.fillStyle = ((r + col) % 2 === 0) ? '#0b1220' : '#111a2e';
+                  c.fillRect(ox + col * cs + 1, oy + r * cs + 1, cs - 2, cs - 2);
+                  c.strokeStyle = '#334155'; c.lineWidth = 1;
+                  c.strokeRect(ox + col * cs + 0.5, oy + r * cs + 0.5, cs - 1, cs - 1);
+                }
+              }
+              for (const bit of (backpack || [])) {
+                if (!bit || typeof bit.gx !== 'number') continue;
+                const ix = ox + bit.gx * cs + 2, iy = oy + bit.gy * cs + 2;
+                const rw = (bit.w || 1) * cs - 4, rh = (bit.h || 1) * cs - 4;
+                c.fillStyle = rarFill[bit.rarity] || '#334155'; c.fillRect(ix, iy, rw, rh);
+                c.strokeStyle = rarStroke[bit.rarity] || '#94a3b8'; c.lineWidth = 1.5; c.strokeRect(ix, iy, rw, rh);
+                c.fillStyle = '#f8fafc'; c.font = 'bold 11px sans-serif';
+                c.fillText((bit.name || '').replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 6), ix + 3, iy + 13, Math.max(10, rw - 6));
+              }
+            }
+
+            // 辅助函数：绘制带「灰色占位格 + 放大镜旋转搜索」的容器/背包/胸挂格子
+            const drawSearchableGrid = (itemsArr, gCols, gRows, boxX, boxY, boxW, boxH) => {
+              const cs = Math.max(22, Math.min(Math.floor(boxW / gCols), Math.floor(boxH / gRows)));
+              const gw = cs * gCols, gh = cs * gRows;
+              const ox = boxX + Math.floor((boxW - gw) / 2);
+              const oy = boxY + Math.floor((boxH - gh) / 2);
+              c.fillStyle = '#020617'; c.fillRect(ox - 2, oy - 2, gw + 4, gh + 4);
+              for (let r = 0; r < gRows; r++) {
+                for (let col = 0; col < gCols; col++) {
+                  c.fillStyle = ((r + col) % 2 === 0) ? '#0f172a' : '#131d33';
+                  c.fillRect(ox + col * cs + 1, oy + r * cs + 1, cs - 2, cs - 2);
+                  c.strokeStyle = '#334155'; c.lineWidth = 1;
+                  c.strokeRect(ox + col * cs + 0.5, oy + r * cs + 0.5, cs - 1, cs - 1);
+                }
+              }
+              const spinAng = (performance.now() / 320) % (Math.PI * 2);
+              for (const it of (itemsArr || [])) {
+                if (!it || it.taken) continue;
+                const gx = (typeof it.gx === 'number') ? it.gx : 0;
+                const gy = (typeof it.gy === 'number') ? it.gy : 0;
+                const iw = Math.max(1, it.w || 1), ih = Math.max(1, it.h || 1);
+                const ix = ox + gx * cs + 2, iy = oy + gy * cs + 2;
+                const rw = Math.min(gw - gx * cs - 4, iw * cs - 4);
+                const rh = Math.min(gh - gy * cs - 4, ih * cs - 4);
+                if (rw <= 4 || rh <= 4) continue;
+
+                if (!it.unlocked) {
+                  // 未搜出：显示真实占格大小的灰色方块 + 正在搜索的物品上放大镜不停旋转！
+                  c.fillStyle = it._searching ? '#475569' : '#334155';
+                  c.fillRect(ix, iy, rw, rh);
+                  c.strokeStyle = it._searching ? '#38bdf8' : '#64748b';
+                  c.lineWidth = it._searching ? 2.5 : 1.5;
+                  c.strokeRect(ix, iy, rw, rh);
+                  // 占格尺寸提示
+                  c.fillStyle = '#94a3b8'; c.font = '10px sans-serif';
+                  c.fillText(`${iw}×${ih}`, ix + 3, iy + rh - 4);
+                  if (it._searching) {
+                    // 放大镜沿圆周旋转动画
+                    const mcx = ix + rw / 2 + Math.cos(spinAng) * Math.min(10, rw * 0.2);
+                    const mcy = iy + rh / 2 + Math.sin(spinAng) * Math.min(10, rh * 0.2);
+                    c.strokeStyle = '#fef08a'; c.lineWidth = 2.5;
+                    c.beginPath(); c.arc(mcx - 2, mcy - 2, 7, 0, Math.PI * 2); c.stroke();
+                    c.beginPath(); c.moveTo(mcx + 3, mcy + 3); c.lineTo(mcx + 9, mcy + 9); c.stroke();
+                    // 底部细微进度条
+                    const prog = Math.max(0, Math.min(1, it.progress || 0));
+                    c.fillStyle = '#38bdf8';
+                    c.fillRect(ix + 2, iy + rh - 4, (rw - 4) * prog, 3);
+                  } else {
+                    c.fillStyle = '#64748b'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center';
+                    c.fillText('?', ix + rw / 2, iy + rh / 2 + 5);
+                    c.textAlign = 'left';
+                  }
+                } else {
+                  // 已搜出：显示真实品质颜色、名称与估值，点击单件拿走！
+                  const rar = it.rarity || 'white';
+                  const btnIdx = vrBagButtons.length;
+                  const isHov = (btnIdx === vrBagHoverIdx);
+                  c.fillStyle = isHov ? '#0284c7' : (rarFill[rar] || '#1e293b');
+                  c.fillRect(ix, iy, rw, rh);
+                  c.strokeStyle = isHov ? '#ffffff' : (rarStroke[rar] || '#cbd5e1');
+                  c.lineWidth = isHov ? 3 : 2;
+                  c.strokeRect(ix, iy, rw, rh);
+                  c.fillStyle = '#f8fafc'; c.font = 'bold 12px sans-serif';
+                  const cleanN = (it.name || '物资').replace(/^[^一-龥A-Za-z0-9]+/, '');
+                  c.fillText(cleanN.slice(0, Math.max(3, iw * 3)), ix + 4, iy + 15, Math.max(12, rw - 8));
+                  if (rh >= 32) {
+                    c.fillStyle = '#4ade80'; c.font = '11px sans-serif';
+                    c.fillText(`¥${Math.round((it.value || 0) / 1000)}k`, ix + 4, iy + rh - 5);
+                  }
+                  const capIt = it;
+                  vrBagButtons.push({ x: ix, y: iy, w: rw, h: rh, action: () => takeSingleItem(capIt, itemsArr) });
+                }
+              }
+            };
+
+            // ---------- 右侧：敌人装备+胸挂+背包 OR 容器真实格子 ----------
+            c.fillStyle = '#0f172a'; c.fillRect(464, 58, 544, 564);
+            c.strokeStyle = '#334155'; c.lineWidth = 2; c.strokeRect(464, 58, 544, 564);
+
+            if (isCorpse) {
+              // 敌人/Boss/真人盒子：可见头盔、护甲、武器、胸挂颜色与内部格子、背包颜色与内部格子！
+              const eq = box.corpseEquip || {};
+              c.fillStyle = '#f87171'; c.font = 'bold 17px sans-serif';
+              c.fillText('🎯 目标装备（头/甲/枪直接可见 · 点选单件拾取）', 478, 84);
+
+              const drawEquipSlot = (x, y, w, h, label, it, badgeColor) => {
+                if (!it || it.taken) {
+                  c.fillStyle = '#1e293b'; c.fillRect(x, y, w, h);
+                  c.strokeStyle = '#334155'; c.lineWidth = 1.5; c.strokeRect(x, y, w, h);
+                  c.fillStyle = '#64748b'; c.font = '13px sans-serif';
+                  c.fillText(`${label}: 空`, x + 8, y + h / 2 + 5);
+                } else {
+                  const bg = badgeColor || rarFill[it.rarity] || '#1e293b';
+                  addBtn(x, y, w, h, `${label} ${it.name.replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 9)}`, bg, '#ffffff', () => takeSingleItem(it, box.items));
+                }
+              };
+              drawEquipSlot(476, 96, 170, 44, '🪖', eq.helmet, null);
+              drawEquipSlot(652, 96, 170, 44, '🦺', eq.armor, null);
+              drawEquipSlot(828, 96, 170, 44, '🔫', eq.weapon, null);
+
+              // 敌人胸挂（可见颜色 + 内部搜索格子）
+              const rigColor = (box.corpseRig && box.corpseRig.color) || '#475569';
+              c.fillStyle = rigColor; c.fillRect(476, 150, 14, 22);
+              c.fillStyle = '#e2e8f0'; c.font = 'bold 15px sans-serif';
+              c.fillText(`🎖️ 敌人胸挂：${box.corpseRig ? box.corpseRig.name : '战术胸挂'}（可搜索物品）`, 498, 167);
+              if (eq.rig && !eq.rig.taken) {
+                addBtn(872, 146, 124, 28, '拿走胸挂', rigColor, '#ffffff', () => takeSingleItem(eq.rig, box.items));
+              }
+              drawSearchableGrid(box.corpseRigItems || [], 4, 2, 476, 180, 520, 118);
+
+              // 敌人背包（可见颜色 + 内部搜索格子）
+              const bagColor = (box.corpseBag && box.corpseBag.color) || '#475569';
+              c.fillStyle = bagColor; c.fillRect(476, 310, 14, 22);
+              c.fillStyle = '#e2e8f0'; c.font = 'bold 15px sans-serif';
+              c.fillText(`🎒 敌人背包：${box.corpseBag ? box.corpseBag.name : '战术背包'}（转圈越久货越大！）`, 498, 327);
+              if (eq.bag && !eq.bag.taken) {
+                addBtn(872, 306, 124, 28, '拿走背包', bagColor, '#ffffff', () => takeSingleItem(eq.bag, box.items));
+              }
+              const eBagCols = Math.min(6, (box.corpseBag && box.corpseBag.cols) ? box.corpseBag.cols : 5);
+              const eBagRows = Math.min(5, (box.corpseBag && box.corpseBag.rows) ? box.corpseBag.rows : 4);
+              drawSearchableGrid(box.corpseBagItems || [], eBagCols, eBagRows, 476, 340, 520, 270);
+            } else {
+              // 容器（保险柜 5×5 / 航空箱 6×6 / 武器箱 8×4 / 普通箱 4×4）：纯方块容器格子，无人物头盔/胸挂/枪槽！
+              const gCols = box.gridCols || (box.boxType === 'aviation' ? 6 : (box.boxType === 'weapon' ? 8 : (box.boxType === 'safe' ? 5 : 4)));
+              const gRows = box.gridRows || (box.boxType === 'aviation' ? 6 : (box.boxType === 'weapon' ? 4 : (box.boxType === 'safe' ? 5 : 4)));
+              c.fillStyle = '#38bdf8'; c.font = 'bold 18px sans-serif';
+              const subDesc = box.boxType === 'aviation' ? '航空箱 6×6 (36格 · 可出头盔/胸挂/背包)'
+                : (box.boxType === 'weapon' ? '武器箱 8×4 横排 (32格 · 可出半改/满改武器)'
+                : (box.boxType === 'safe' ? '保险柜 5×5 (25格 · 已破译)' : `容器格子 ${gCols}×${gRows} (${gCols * gRows}格)`));
+              c.fillText(subDesc, 478, 86);
+              c.fillStyle = '#94a3b8'; c.font = '14px sans-serif';
+              c.fillText('🔍 放大镜旋转搜索中（转得越久品质越高），搜出后点击想拿的物品单件拾取', 478, 110);
+              drawSearchableGrid(box.items || [], gCols, gRows, 476, 124, 520, 482);
+            }
+
+            vrBagTex.needsUpdate = true;
+            return;
+          }
 
           // 若处于 3D VR 特勤处 4 大商店/NPC 对话界面，渲染全商品分页全息商店面板！
           if (vrActiveHubStation) {
@@ -12089,8 +12857,13 @@
             showToast(packed > 0 ? `🧲 已压入 ${packed} 发子弹！` : 'ℹ️ 所有弹匣已满或备弹不足');
             drawVrBagPanel(true);
           });
-          addBtn(376, 538, 284, 48, '📥 收起手中武器', '#334155', '#ffffff', () => {
-            vrInput.holdingGun = false; showToast('📥 武器已挂回身体槽位'); drawVrBagPanel(true);
+          addBtn(376, 538, 284, 48, '🩹 放下绷带到身前（捡起打药）', '#15803d', '#ffffff', () => {
+            const fwdX = Math.cos(player.angle || 0), fwdZ = Math.sin(player.angle || 0);
+            const dropPos = new THREE.Vector3(player.x + fwdX * 0.65, 0.14, player.y + fwdZ * 0.65);
+            spawnDroppedGear(dropPos, { kind: 'bandage', name: '战术绷带', tier: 3 });
+            SFX.drop();
+            closeBagModal();
+            showToast('🩹 已将绷带放到身前！用左/右手按抓握键拿起，再按该手扳机键等待4~5秒打药！');
           });
 
           // 右列：真实背包容量格子可视化（按 BAG_TIERS 真实 cols×rows 绘制每个背包的全部格子！）
@@ -12200,17 +12973,254 @@
           vrBagTex.needsUpdate = true;
         };
 
+        const vrHeldMagMeshRight = vrHeldMagMesh.clone();
+        vrHeldMagMeshRight.visible = false;
+        // ---------- 🔓 20万战术撬锁工具组 3D 模型（手持扭力扳手/撬锁针 + 半透明绿色虚影 Ghost Mesh + 吸附式带 OLED 屏/LED/夜视光源撬锁器） ----------
+        const vrHeldWrenchLeft = new THREE.Group();
+        {
+          const wm = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.25 });
+          const hm = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+          const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.14), wm); shaft.position.set(0, 0, -0.07);
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.036, 0.010), wm); tip.position.set(0, 0.016, -0.135);
+          const grip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.065), hm); grip.position.set(0, 0, -0.02);
+          vrHeldWrenchLeft.add(shaft, tip, grip);
+          vrHeldWrenchLeft.visible = false;
+        }
+        const vrHeldPickRight = new THREE.Group();
+        {
+          const pm = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.90, roughness: 0.20 });
+          const hm = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 });
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.014, 0.095), hm); handle.position.set(0, 0, -0.03);
+          const needle = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.005, 0.095), pm); needle.position.set(0, 0, -0.12);
+          const hook = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.014, 0.008), pm); hook.position.set(0, 0.006, -0.165);
+          vrHeldPickRight.add(handle, needle, hook);
+          vrHeldPickRight.visible = false;
+        }
+
+        // 半透明绿色虚影引导（Ghost Mesh）
+        const vrLockpickGhost = new THREE.Group();
+        const vrLockpickGhostMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.38, wireframe: false });
+        const vrLockpickGhostWire = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72, wireframe: true });
+        {
+          const gRing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.035, 18), vrLockpickGhostMat);
+          gRing.rotation.x = Math.PI / 2;
+          const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.05), vrLockpickGhostWire);
+          gBody.position.set(0, 0.11, 0.02);
+          const gWrench = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.11, 0.016), vrLockpickGhostMat);
+          gWrench.position.set(-0.04, -0.06, 0.04); gWrench.rotation.z = 0.45;
+          const gPick = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.12, 0.010), vrLockpickGhostMat);
+          gPick.position.set(0.04, 0.04, 0.045); gPick.rotation.z = -0.35;
+          vrLockpickGhost.add(gRing, gBody, gWrench, gPick);
+          vrLockpickGhost.visible = false;
+          scene.add(vrLockpickGhost);
+        }
+
+        // 吸附在门锁/保险柜上的 20 万战术撬锁装置（含 3D 锁芯、扭力扳手、弯曲撬锁针、OLED 屏、红→黄→绿 LED、夜视点光源）
+        const vrLockpickMounted = new THREE.Group();
+        const vrLockpickOledCv = document.createElement('canvas');
+        vrLockpickOledCv.width = 320; vrLockpickOledCv.height = 160;
+        const vrLockpickOledCtx = vrLockpickOledCv.getContext('2d');
+        const vrLockpickOledTex = new THREE.CanvasTexture(vrLockpickOledCv);
+        const vrLockpickLedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        const vrLockpickLight = new THREE.PointLight(0x38bdf8, 1.5, 7.5);
+        vrLockpickLight.position.set(0, 0.08, 0.18);
+        const vrLockpickCylGrp = new THREE.Group();
+        const vrLockpickWrenchGrp = new THREE.Group();
+        const vrLockpickPickGrp = new THREE.Group();
+        const vrLockpickNeedleTip = new THREE.Group();
+        {
+          const chassisMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.35 });
+          const trimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55, roughness: 0.3 });
+          const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.90, roughness: 0.20 });
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.22 });
+
+          const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.032, 20), chassisMat);
+          baseRing.rotation.x = Math.PI / 2;
+          const magTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.128, 0.012, 20), trimMat);
+          magTrim.rotation.x = Math.PI / 2; magTrim.position.z = -0.012;
+
+          const topBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.036), chassisMat);
+          topBox.position.set(0, 0.185, 0.02);
+          const oledMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.255, 0.126), new THREE.MeshBasicMaterial({ map: vrLockpickOledTex }));
+          oledMesh.position.set(0, 0.185, 0.041);
+          const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 12), vrLockpickLedMat);
+          ledMesh.position.set(0.115, 0.245, 0.042);
+
+          const cylBody = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.042, 18), steelMat);
+          cylBody.rotation.x = Math.PI / 2;
+          const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.072, 0.048), new THREE.MeshBasicMaterial({ color: 0x020617 }));
+          vrLockpickCylGrp.add(cylBody, keyhole);
+          vrLockpickCylGrp.position.z = 0.012;
+
+          const wBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.125, 0.014), steelMat);
+          wBar.position.set(0, -0.068, 0.045);
+          const wFoot = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.042), steelMat);
+          wFoot.position.set(0, -0.022, 0.025);
+          vrLockpickWrenchGrp.add(wBar, wFoot);
+          vrLockpickCylGrp.add(vrLockpickWrenchGrp);
+
+          const pStem = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.085, 0.008), goldMat);
+          pStem.position.set(0, 0.042, 0.042);
+          const pGrip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.055, 0.016), chassisMat);
+          pGrip.position.set(0, 0.095, 0.044);
+          vrLockpickNeedleTip.add(pStem, pGrip);
+          vrLockpickPickGrp.add(vrLockpickNeedleTip);
+          vrLockpickPickGrp.position.z = 0.016;
+
+          vrLockpickMounted.add(baseRing, magTrim, topBox, oledMesh, ledMesh, vrLockpickCylGrp, vrLockpickPickGrp, vrLockpickLight);
+          vrLockpickMounted.visible = false;
+          scene.add(vrLockpickMounted);
+        }
+
+        let vrActiveLockpick = null;
+        let vrLockpickBaseRightRoll = 0;
+        let vrLockpickBaseLeftRoll = 0;
+        let vrLockpickLastOledMs = 0;
+        let hubPracticeDoorPivot = null;
+        let hubPracticeDoorLedMat = null;
+
+        function getEulerRollZ(q) {
+          const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+          return e.z || 0;
+        }
+        function drawVrLockpickOled(st, mountedUnlockedOnly) {
+          const ctx = vrLockpickOledCtx;
+          ctx.fillStyle = '#040b18';
+          ctx.fillRect(0, 0, 320, 160);
+          ctx.strokeStyle = mountedUnlockedOnly ? '#22c55e' : (st && st.inSweet ? '#facc15' : '#38bdf8');
+          ctx.lineWidth = 4;
+          ctx.strokeRect(3, 3, 314, 154);
+
+          if (mountedUnlockedOnly) {
+            ctx.fillStyle = '#4ade80';
+            ctx.font = 'bold 24px system-ui';
+            ctx.textAlign = 'center';
+            ctx.fillText('🔓 已成功解锁！', 160, 48);
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 18px system-ui';
+            ctx.fillText('请按左/右【握把键】', 160, 92);
+            ctx.fillText('手动拔下 20 万撬锁工具！', 160, 122);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '13px system-ui';
+            ctx.fillText('忘拔走将留在锁上', 160, 146);
+            vrLockpickOledTex.needsUpdate = true;
+            return;
+          }
+          if (!st) return;
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 16px system-ui';
+          ctx.fillText(`20万战术撬锁 · 耐久 ${lockpickTool.durability}/${lockpickTool.maxDurability}`, 12, 26);
+
+          ctx.fillStyle = st.inSweet ? '#facc15' : (st.bendAmt > 0.25 ? '#f87171' : '#e2e8f0');
+          ctx.font = 'bold 18px system-ui';
+          const statusTxt = st.inSweet ? '● 甜蜜点对齐！左手慢拧' : (st.bendAmt > 0.25 ? '⚠ 锁针卡死弯曲！松手调角' : '○ 右手转动寻找甜蜜点');
+          ctx.fillText(statusTxt, 12, 56);
+
+          ctx.fillStyle = '#94a3b8'; ctx.font = '13px system-ui';
+          ctx.fillText(`锁芯转动: ${Math.round(st.cylinderDeg)}° / 90°`, 12, 82);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(12, 89, 296, 16);
+          ctx.fillStyle = st.inSweet ? '#22c55e' : '#38bdf8';
+          ctx.fillRect(12, 89, Math.round(296 * Math.min(1, st.cylinderDeg / 90)), 16);
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(`针体应力: ${Math.round(st.stress * 100)}%`, 12, 124);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(12, 131, 296, 14);
+          ctx.fillStyle = st.stress > 0.65 ? '#ef4444' : '#f59e0b';
+          ctx.fillRect(12, 131, Math.round(296 * Math.min(1, st.stress)), 14);
+          vrLockpickOledTex.needsUpdate = true;
+        }
+
+        function positionLockpickMeshAt(meshGrp, tx, tz, ty) {
+          const px = player.x, pz = player.y;
+          const dx = px - tx, dz = pz - tz;
+          const d = Math.hypot(dx, dz) || 1;
+          const off = 0.22;
+          meshGrp.position.set(tx + (dx / d) * off, ty || 1.22, tz + (dz / d) * off);
+          meshGrp.lookAt(px, ty || 1.22, pz);
+        }
+
+        eng.startVrLockpick = (target) => {
+          if (!target) return;
+          if (!isHubMode && lockpickTool.mountedAt && Math.hypot(lockpickTool.mountedAt.x - target.x, lockpickTool.mountedAt.y - target.y) > 1.2) {
+            const dLost = Math.hypot(player.x - lockpickTool.mountedAt.x, player.y - lockpickTool.mountedAt.y);
+            showToast(`⚠️ 你的 20 万撬锁工具还忘在「${lockpickTool.mountedAt.name}」上（距你 ${dLost.toFixed(1)}m），快回去拔下来！`);
+            SFX.cardDeny();
+            eng.pulseVrHaptic('left', 0.45, 50);
+            return;
+          }
+          if (!isHubMode && lockpickTool.durability <= 0) {
+            showToast('⚠️ 撬锁工具耐久已耗尽（0/10），请回特勤处黑市花 ¥200,000 补充！');
+            SFX.cardDeny();
+            eng.pulseVrHaptic('left', 0.45, 50);
+            return;
+          }
+          vrActiveLockpick = createPhysicalLockpickState(target);
+          vrLockpickBaseRightRoll = getEulerRollZ(vrRightCtrl.quaternion);
+          vrLockpickBaseLeftRoll = getEulerRollZ(vrLeftCtrl.quaternion);
+          positionLockpickMeshAt(vrLockpickMounted, target.x, target.y, target.kind === 'safe' ? 0.96 : 1.26);
+          vrLockpickMounted.visible = true;
+          vrLockpickGhost.visible = false;
+          vrLockpickLedMat.color.setHex(0xef4444);
+          vrLockpickLight.color.setHex(0x38bdf8);
+          vrLockpickLight.intensity = 1.6;
+          vrLockpickCylGrp.rotation.z = 0;
+          vrLockpickPickGrp.rotation.z = 0;
+          vrLockpickNeedleTip.rotation.x = 0;
+          vrHeldWrenchLeft.visible = true;
+          vrHeldPickRight.visible = true;
+          drawVrLockpickOled(vrActiveLockpick, false);
+          SFX.lockSnapOn();
+          eng.pulseVrHaptic('left', 0.6, 30);
+          eng.pulseVrHaptic('right', 0.6, 30);
+          showToast('🔓 20 万撬锁工具已吸附！右手转腕/摇杆寻甜蜜点，左手按扳机/转腕慢拧（X/B退出）');
+        };
+
+        eng.cancelVrLockpick = () => {
+          if (!vrActiveLockpick) return;
+          const wasUnlocked = vrActiveLockpick.unlocked;
+          vrActiveLockpick = null;
+          vrHeldWrenchLeft.visible = false;
+          vrHeldPickRight.visible = false;
+          if (!wasUnlocked && !lockpickTool.mountedAt) {
+            vrLockpickMounted.visible = false;
+          }
+        };
+
+        eng.retrieveVrLockpick = (hand) => {
+          if (!lockpickTool.mountedAt) return false;
+          const m = lockpickTool.mountedAt;
+          lockpickTool.mountedAt = null;
+          vrActiveLockpick = null;
+          vrHeldWrenchLeft.visible = false;
+          vrHeldPickRight.visible = false;
+          vrLockpickMounted.visible = false;
+          SFX.lockSnapOn();
+          eng.pulseVrHaptic(hand || 'left', 0.6, 30);
+          showToast(`🧲 已手动拔下并收回 20 万战术撬锁工具（耐久 ${lockpickTool.durability}/${lockpickTool.maxDurability}）！`);
+          if (m.kind === 'safe' && m.box && !m.box.lockedMorse) {
+            eng.openVrLootBox(m.box);
+          }
+          return true;
+        };
+
         const attachVrHands = () => {
           vrRightCtrl.add(vrRightGlove);
           vrRightCtrl.add(vrRightMount);
+          vrRightCtrl.add(vrHeldMagMeshRight);
+          vrRightCtrl.add(vrHeldBandageRight);
+          vrRightCtrl.add(vrHeldPickRight);
           vrRightCtrl.add(vrHeldNadeRight); vrRightCtrl.add(vrHeldArmorRight); vrRightCtrl.add(vrHeldHelmetRight); vrRightCtrl.add(vrHeldRigRight); vrRightCtrl.add(vrHeldBagRight);
           vrRightCtrl.add(vrUiLaserRight);
           vrLeftCtrl.add(vrLeftGlove);
+          vrLeftCtrl.add(vrLeftMount);
           vrLeftCtrl.add(vrWristHud);
           vrLeftCtrl.add(vrHeldMagMesh);
+          vrLeftCtrl.add(vrHeldBandageLeft);
+          vrLeftCtrl.add(vrHeldWrenchLeft);
           vrLeftCtrl.add(vrHeldNadeLeft); vrLeftCtrl.add(vrHeldArmorLeft); vrLeftCtrl.add(vrHeldHelmetLeft); vrLeftCtrl.add(vrHeldRigLeft); vrLeftCtrl.add(vrHeldBagLeft);
           vrLeftCtrl.add(vrUiLaserLeft);
-          // fpGunRoot 由 eng.render 实时安全挂载到 vrRightMount（避免 TDZ 异常）
+          // fpGunRoot 由 eng.render 按 vrInput.gunHand 实时挂载到 vrRightMount 或 vrLeftMount！
         };
         attachVrHands();
 
@@ -12512,8 +13522,49 @@
           vrBagHoverIdx = -1;
           drawVrBagPanel(true);
         };
+        eng.openVrSafeLock = (box) => {
+          if (!box) return;
+          vrActiveHubStation = null;
+          vrActiveLootBox = null;
+          vrActiveSafeBox = box;
+          vrActiveSafeState = createRotarySafeState(box);
+          vrSafeTouchCd = 0.25;
+          state = 'bag';
+          placeVrBagInFrontOfHead();
+          // 拉近一点方便直接伸出虚拟手去按破译按钮！
+          const hl = getVrHeadLocal();
+          const eul = new THREE.Euler().setFromQuaternion(hl.quat, 'YXZ');
+          const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, eul.y, 0));
+          vrBagPanel.position.copy(hl.pos).addScaledVector(fwd, 0.72);
+          vrBagPanel.position.y = hl.pos.y - 0.10;
+          vrBagPanel.rotation.set(0, eul.y, 0);
+          vrBagPanel.visible = true;
+          vrUiLaserLeft.visible = true;
+          vrUiLaserRight.visible = true;
+          vrBagHoverIdx = -1;
+          drawVrBagPanel(true);
+        };
+        eng.openVrLootBox = (box) => {
+          if (!box) return;
+          vrActiveHubStation = null;
+          vrActiveSafeBox = null;
+          vrActiveSafeState = null;
+          vrActiveLootBox = box;
+          activeLootBox = box;
+          state = 'bag';
+          placeVrBagInFrontOfHead();
+          vrBagPanel.visible = true;
+          vrUiLaserLeft.visible = true;
+          vrUiLaserRight.visible = true;
+          vrBagHoverIdx = -1;
+          drawVrBagPanel(true);
+        };
         eng.closeVrBag = () => {
           vrActiveHubStation = null;
+          vrActiveSafeBox = null;
+          vrActiveSafeState = null;
+          vrActiveLootBox = null;
+          activeLootBox = null;
           vrBagPanel.visible = false;
           vrUiLaserLeft.visible = false;
           vrUiLaserRight.visible = false;
@@ -12579,31 +13630,36 @@
           } catch (e) {}
           vrInput._headWorldYaw = Math.atan2(headFwd.z, headFwd.x);
 
-          // 1.5 左手腕操作面板：左手空手时显示，右手点按/轻碰右上角三条杠 ☰ 一键切换【地图 / 身体头甲状态】
+          // 1.5 左手腕操作面板：左手空手时显示；支持左控制器摇杆下方物理 ☰ 键 + 画面右上角 ☰ 按钮双向切换【地图 ↔ 身体头甲状态】
           if (vrWristToggleCd > 0) vrWristToggleCd = Math.max(0, vrWristToggleCd - dt);
-          const leftHandEmpty = !vrInput.heldMag && !(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') && !(vrInput.heldArmor && vrInput.heldArmor.hand === 'left') && !(vrInput.heldGear && vrInput.heldGear.hand === 'left') && !vrInput.twoHanding;
+          const leftHoldingGun = !!(vrInput.holdingGun && vrInput.gunHand === 'left');
+          const leftHandEmpty = !leftHoldingGun && !(vrInput.heldMag && vrInput.heldMag.hand !== 'right') && !(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') && !(vrInput.heldArmor && vrInput.heldArmor.hand === 'left') && !(vrInput.heldGear && vrInput.heldGear.hand === 'left') && !vrInput.twoHanding;
           vrWristHud.visible = eng.vrActive && (state === 'playing' || state === 'loot') && leftHandEmpty;
           let _prevWristHover = vrWristBtnHover;
           vrWristBtnHover = false;
+          const toggleWristHudMode = () => {
+            vrWristMode = (vrWristMode === 'status') ? 'map' : 'status';
+            vrWristToggleCd = 0.45;
+            eng.pulseVrHaptic('left', 0.45, 35);
+            eng.pulseVrHaptic('right', 0.45, 35);
+            if (typeof SFX !== 'undefined' && SFX.buy) SFX.buy();
+            drawVrWristHud(performance.now(), true);
+          };
           if (vrWristHud.visible && vrLeftCtrl && vrRightCtrl) {
             try {
-              // 画布右上角 ☰ 按钮中心 (468, 27) 对应 PlaneGeometry(0.22, 0.138) 的局部坐标 (+0.091, +0.057, 0)
               const btnWorld = new THREE.Vector3(0.091, 0.057, 0.008);
               vrWristHud.localToWorld(btnWorld);
               const rHandWorld = new THREE.Vector3();
               vrRightCtrl.getWorldPosition(rHandWorld);
               const distToMenuBtn = rHandWorld.distanceTo(btnWorld);
-              if (distToMenuBtn < 0.115) {
+              if (distToMenuBtn > 0.105) vrInput._wristPokeLatched = false;
+              if (distToMenuBtn < 0.125) {
                 vrWristBtnHover = true;
-                // 右手直接轻碰 ☰ 按钮（< 0.068m）或靠近按钮并按右扳机即可切换！
                 const rTrigTap = !!vrInput._rTrigTapWrist;
-                if (vrWristToggleCd <= 0 && (distToMenuBtn < 0.068 || rTrigTap)) {
-                  vrWristMode = (vrWristMode === 'status') ? 'map' : 'status';
-                  vrWristToggleCd = 0.50;
-                  eng.pulseVrHaptic('left', 0.45, 35);
-                  eng.pulseVrHaptic('right', 0.45, 35);
-                  if (typeof SFX !== 'undefined' && SFX.click) SFX.click();
-                  drawVrWristHud(performance.now(), true);
+                const freshPoke = (distToMenuBtn < 0.072 && !vrInput._wristPokeLatched);
+                if (vrWristToggleCd <= 0 && (freshPoke || rTrigTap)) {
+                  if (freshPoke) vrInput._wristPokeLatched = true;
+                  toggleWristHudMode();
                 }
               }
             } catch (wBtnErr) {}
@@ -12611,6 +13667,37 @@
           vrInput._rTrigTapWrist = false;
           if (vrWristBtnHover !== _prevWristHover && vrWristHud.visible) {
             drawVrWristHud(performance.now(), true);
+          }
+
+          // 1.6 物理 3D 绷带手持模型与 4~5 秒渐进治疗逻辑（按伤势决定时长）
+          const holdingBandage = !!(vrInput.heldGear && vrInput.heldGear.kind === 'bandage');
+          vrHeldBandageLeft.visible = holdingBandage && vrInput.heldGear.hand === 'left';
+          vrHeldBandageRight.visible = holdingBandage && vrInput.heldGear.hand === 'right';
+          vrHeldMagMeshRight.visible = !!(vrInput.heldMag && vrInput.heldMag.hand === 'right' && state === 'playing');
+          if (holdingBandage && vrInput.heldGear.healing && state === 'playing') {
+            const bd = vrInput.heldGear;
+            bd.healTimer = (bd.healTimer || 0) + dt;
+            const ratio = Math.min(1, bd.healTimer / Math.max(3.8, bd.healTotal || 4.5));
+            // 边缠绕边缓慢回血 + 周期震动反馈
+            healNonBlackLimbs(32 * dt);
+            if (Math.floor(bd.healTimer * 2) !== Math.floor((bd.healTimer - dt) * 2)) {
+              eng.pulseVrHaptic(bd.hand, 0.30, 28);
+              showToast(`🩹 正在包扎治疗... ${Math.round(ratio * 100)}%（预计 ${(Math.max(0, (bd.healTotal || 4.5) - bd.healTimer)).toFixed(1)}s）`);
+            }
+            if (ratio >= 1) {
+              healNonBlackLimbs(180);
+              fixOneBlackedLimb();
+              player.bleeding = 0;
+              if ((player.meds || 0) > 0) { player.meds--; consumeOneFromContainers(it => it.isMed); }
+              else if ((player.surgs || 0) > 0) { player.surgs--; consumeOneFromContainers(it => it.isSurg); }
+              else if ((player.medkits || 0) > 0) { player.medkits--; consumeOneFromContainers(it => it.isKit); }
+              vrInput.heldGear = null;
+              SFX.heal();
+              eng.pulseVrHaptic('left', 0.60, 55);
+              eng.pulseVrHaptic('right', 0.60, 55);
+              updateHUD();
+              showToast('✅ 绷带包扎完成！伤势已恢复，出血已止住！');
+            }
           }
 
           // 2. 更新 3D 身体战术背心挂点位置（在 vrRig 局部空间计算，与手柄完全同一坐标系！）
@@ -12815,7 +13902,10 @@
             vrInput._gunBoltLocal = gunBoltLocal;
 
             if (vrInput.heldMag && state === 'playing') {
-              vrHeldMagMesh.visible = true;
+              const magHandIsRight = (vrInput.heldMag.hand === 'right');
+              const magHandL = magHandIsRight ? rLocal : lLocal;
+              vrHeldMagMesh.visible = !magHandIsRight;
+              vrHeldMagMeshRight.visible = magHandIsRight;
               updateHeldMagAmmoDisplay(vrInput.heldMag);
               const aw = getActiveWeapon();
               // A) 靠近枪械弹匣井且冷却结束 -> 严格校验枪型匹配（手枪弹匣只能上手枪，步枪弹匣只能上步枪！）
@@ -12912,14 +14002,74 @@
                 }
               };
               if (!testCtrl(vrRightCtrl, vrUiLaserRight)) testCtrl(vrLeftCtrl, vrUiLaserLeft);
-              drawVrBagPanel(false);
+              // 保险柜 5 转轮实时动画 + 虚拟手直接戳破译按钮！
+              if (vrSafeTouchCd > 0) vrSafeTouchCd = Math.max(0, vrSafeTouchCd - dt);
+              if (vrActiveSafeBox && vrActiveSafeState) {
+                stepRotarySafeState(vrActiveSafeState, performance.now());
+                // 检测左/右手虚拟手直接触碰「🔓 破译」按钮 (画布中心 x=512, y=524 -> 局部坐标 (0, -0.319 * h, 0))
+                try {
+                  const pW = (vrBagPanel.geometry && vrBagPanel.geometry.parameters && vrBagPanel.geometry.parameters.width) || 1.28;
+                  const pH = (vrBagPanel.geometry && vrBagPanel.geometry.parameters && vrBagPanel.geometry.parameters.height) || 0.80;
+                  const crackBtnW = new THREE.Vector3(0, (0.5 - 524 / 640) * pH, 0.02);
+                  vrBagPanel.localToWorld(crackBtnW);
+                  const dL = lWorld.distanceTo(crackBtnW);
+                  const dR = rWorld.distanceTo(crackBtnW);
+                  if (vrSafeTouchCd <= 0 && (dL < 0.14 || dR < 0.14)) {
+                    vrSafeTouchCd = 0.42;
+                    const res = attemptRotarySafeCrack(vrActiveSafeState);
+                    eng.pulseVrHaptic(dL < dR ? 'left' : 'right', res.ok ? 0.65 : 0.35, 45);
+                    if (res.done) {
+                      const uBox = vrActiveSafeBox;
+                      showToast('🔓 虚拟手破译成功！5转轮全绿，打开 5×5 保险柜！');
+                      eng.openVrLootBox(uBox);
+                    } else if (res.ok) {
+                      showToast(`✅ 第 ${vrActiveSafeState.activeIdx} 列已定住绿色！继续下一列`);
+                    } else {
+                      showToast(`❌ 第 ${vrActiveSafeState.activeIdx + 1} 列未对准绿字，仅重来本列`);
+                    }
+                  }
+                } catch (safeTouchErr) {}
+                drawVrBagPanel(true);
+              } else if (vrActiveLootBox) {
+                // 战术搜包/搜箱渐进搜索：一次搜一件，放大镜转圈，时间按稀有度拉长（大红/大金转更久！）
+                const searchList = vrActiveLootBox.isCorpse
+                  ? [...(vrActiveLootBox.corpseRigItems || []), ...(vrActiveLootBox.corpseBagItems || [])]
+                  : (vrActiveLootBox.items || []);
+                let curSearch = null;
+                for (const it of searchList) {
+                  if (it) it._searching = false;
+                  if (it && !it.taken && !it.unlocked && !curSearch) curSearch = it;
+                }
+                if (curSearch) {
+                  curSearch._searching = true;
+                  const needSec = Math.max(0.45, curSearch.searchTime || getRaritySearchTime(curSearch.rarity || 'white'));
+                  curSearch.progress = (curSearch.progress || 0) + dt / needSec;
+                  if (curSearch.progress >= 1) {
+                    curSearch.progress = 1;
+                    curSearch.unlocked = true;
+                    curSearch._searching = false;
+                    if (curSearch.rarity === 'red') { SFX.unlockRed(); eng.pulseVrHaptic('right', 0.8, 70); }
+                    else if (curSearch.rarity === 'gold') { SFX.unlockGold(); eng.pulseVrHaptic('right', 0.55, 50); }
+                    else { SFX.unlockNormal(); eng.pulseVrHaptic('right', 0.25, 25); }
+                  }
+                  drawVrBagPanel(true);
+                } else {
+                  drawVrBagPanel(false);
+                }
+              } else {
+                drawVrBagPanel(false);
+              }
             } else {
               vrUiCursor.visible = false;
             }
 
-            // 3D 世界互动浮标检测（特勤处 4 大商店/NPC 支持左/右握把键对话；战场拉闸/吃包/开门支持左握把键）
+            // 3D 世界互动浮标检测（含手动拔下 20 万撬锁工具、特勤处撬锁训练门 & 复位按钮、战场全房卡门/保险柜物理撬锁）
             vrNearInteractable = null;
-            if (state === 'playing' && isHubMode) {
+            if (state === 'playing' && !vrActiveLockpick && lockpickTool.mountedAt && Math.hypot(player.x - lockpickTool.mountedAt.x, player.y - lockpickTool.mountedAt.y) < 2.65) {
+              const m = lockpickTool.mountedAt;
+              vrNearInteractable = { kind: 'retrieve_lockpick', x: m.x, y: (m.kind === 'safe' ? 1.38 : 1.65), z: m.y };
+              drawVrInteractPrompt('🧲 拔下 20 万撬锁工具', '按左/右手握把键手动拔下带走（忘拿会留在锁上！）');
+            } else if (state === 'playing' && isHubMode && !vrActiveLockpick) {
               const rackSub = (vrInput.holdingGun && getActiveWeapon())
                 ? `按【右手握把键】将「${getActiveWeapon().short || getActiveWeapon().name}」挂上展示架`
                 : `展示架存枪 ${(profile.armory||[]).length} 把 · 按【右手握把键】取枪`;
@@ -12928,9 +14078,11 @@
                 { kind: 'hub', st: 'armory',      x: 15.6, y: 1.75, z: 10.0, t: '武器库商贩',       sub: '按左手或右手握把键对话与买枪' },
                 { kind: 'rack',                   x: 18.1, y: 1.85, z: 10.0, t: '无限容量武器展示架', sub: rackSub },
                 { kind: 'hub', st: 'loadout',     x: 10.0, y: 1.75, z: 15.8, t: '套装与腰带配装台', sub: '按左手或右手握把键配装/部署' },
-                { kind: 'hub', st: 'gunsmith',    x: 4.2,  y: 1.75, z: 10.0, t: '改枪台 & 投掷物',  sub: '按左手或右手握把键改枪/买雷' }
+                { kind: 'hub', st: 'gunsmith',    x: 4.2,  y: 1.75, z: 10.0, t: '改枪台 & 投掷物',  sub: '按左手或右手握把键改枪/买雷' },
+                { kind: 'practice_door',          x: 5.0,  y: 1.62, z: 5.0,  t: hubPracticeDoor.locked ? '🔓 物理撬锁训练门' : '✅ 训练门已撬开', sub: hubPracticeDoor.locked ? '按左/右手握把键吸附 20 万撬锁工具练习（不扣耐久）' : '门已打开 · 按右侧【🔄 复位门锁】重新上锁' },
+                { kind: 'practice_reset',         x: 6.15, y: 1.42, z: 4.45, t: '🔄 复位撬锁训练门', sub: '按左/右手握把键关门重新上锁（生成新甜蜜点）' }
               ];
-              let bestH = null, bestHD = 3.2;
+              let bestH = null, bestHD = 2.85;
               for (const hs of hubSpots) {
                 const hd = Math.hypot(player.x - hs.x, player.y - hs.z);
                 if (hd < bestHD) { bestHD = hd; bestH = hs; }
@@ -12939,11 +14091,11 @@
                 vrNearInteractable = bestH;
                 drawVrInteractPrompt(bestH.t, bestH.sub);
               }
-            } else if (state === 'playing' && !isRangeMode) {
+            } else if (state === 'playing' && !isRangeMode && !vrActiveLockpick) {
               const door = (typeof findNearbyDoor === 'function') ? findNearbyDoor() : null;
               if (door) {
                 vrNearInteractable = { kind: 'door', door, x: door.x + 0.5, y: 1.55, z: door.y + 0.5 };
-                drawVrInteractPrompt(`刷卡开门：${door.name}`, '按左手握把键直接刷卡开启');
+                drawVrInteractPrompt(`🔓 物理撬锁开门：${door.name}`, '按左/右手握把键吸附 20 万撬锁工具开锁');
               } else if (switchPos && !switchPos.pulled && Math.hypot(player.x - switchPos.x, player.y - switchPos.y) < 2.6) {
                 vrNearInteractable = { kind: 'switch', x: switchPos.x, y: 1.65, z: switchPos.y };
                 drawVrInteractPrompt('拉下撤离电闸', '按左手握把键直接拉闸开启撤离');
@@ -12957,9 +14109,39 @@
                 }
                 if (bestB) {
                   vrNearInteractable = { kind: 'loot', box: bestB, x: bestB.x, y: 1.25, z: bestB.y };
-                  drawVrInteractPrompt(`吃包/搜索：${(bestB.name || '战利品箱').slice(0, 10)}`, `含 ${bestB.items.length} 件物资 · 按左手握把键一键吃包`);
+                  if (bestB.lockedMorse) {
+                    drawVrInteractPrompt(`🔐 物理撬锁保险柜：${(bestB.name || '保险柜').slice(0, 10)}`, '按左/右手握把键吸附 20 万撬锁工具开锁');
+                  } else {
+                    drawVrInteractPrompt(`🔍 搜索物资：${(bestB.name || '战利品箱').slice(0, 10)}`, `含 ${bestB.items.length} 件物资 · 按左/右手握把键搜包`);
+                  }
                 }
               }
+            }
+            // 半透明绿色虚影引导（Ghost Mesh）：靠近未解锁的门/保险柜/训练门时浮现！
+            const ghostTarget = (!vrActiveLockpick && vrNearInteractable) ? (
+              vrNearInteractable.kind === 'door' ? { x: vrNearInteractable.x, z: vrNearInteractable.z, y: 1.26 } :
+              (vrNearInteractable.kind === 'loot' && vrNearInteractable.box && vrNearInteractable.box.lockedMorse) ? { x: vrNearInteractable.x, z: vrNearInteractable.z, y: 0.96 } :
+              (vrNearInteractable.kind === 'practice_door' && hubPracticeDoor.locked) ? { x: 5.0, z: 5.0, y: 1.26 } : null
+            ) : null;
+            if (ghostTarget && !lockpickTool.mountedAt) {
+              vrLockpickGhost.visible = true;
+              positionLockpickMeshAt(vrLockpickGhost, ghostTarget.x, ghostTarget.z, ghostTarget.y);
+              const gpPulse = 0.28 + 0.18 * Math.sin(performance.now() * 0.006);
+              vrLockpickGhostMat.opacity = gpPulse;
+              vrLockpickGhostWire.opacity = Math.min(0.9, gpPulse + 0.32);
+            } else {
+              vrLockpickGhost.visible = false;
+            }
+            // 特勤处撬锁训练门平滑开关动画与状态灯同步
+            if (isHubMode && hubPracticeDoorPivot) {
+              const targetOpen = hubPracticeDoor.locked ? 0 : 1;
+              hubPracticeDoor.openAmt += (targetOpen - hubPracticeDoor.openAmt) * Math.min(1, dt * 6.5);
+              hubPracticeDoorPivot.rotation.y = -hubPracticeDoor.openAmt * (Math.PI * 0.58);
+              if (hubPracticeDoorLedMat) hubPracticeDoorLedMat.color.setHex(hubPracticeDoor.locked ? 0xef4444 : 0x22c55e);
+            }
+            // 若玩家走远 (> 2.85m) 自动退出当前撬锁操作状态（未开锁则自动收回，已开锁则留在锁上）
+            if (vrActiveLockpick && vrActiveLockpick.target && Math.hypot(player.x - vrActiveLockpick.target.x, player.y - vrActiveLockpick.target.y) > 2.85) {
+              eng.cancelVrLockpick();
             }
             if (vrNearInteractable) {
               vrInteractPrompt.visible = true;
@@ -13210,7 +14392,7 @@
               vrInput.heldGear = { hand, ...mesh.userData.gearData };
               vrInput.gearSnapCd = 0.35;
               eng.pulseVrHaptic(hand, 0.5, 40);
-              const tip = vrInput.heldGear.kind === 'helmet' ? '贴近头顶自动戴上' : (vrInput.heldGear.kind === 'rig' ? '贴近胸口自动穿上' : '移到背后自动背上 / 松手丢地');
+              const tip = vrInput.heldGear.kind === 'bandage' ? '按住抓握拿稳，再按该手【扳机键】等待4~5秒缓慢包扎治疗！' : (vrInput.heldGear.kind === 'helmet' ? '贴近头顶自动戴上' : (vrInput.heldGear.kind === 'rig' ? '贴近胸口自动穿上' : '移到背后自动背上 / 松手丢地'));
               showToast(`📦 已捡起3D「${vrInput.heldGear.name}」！${tip}`);
               return true;
             }
@@ -13240,6 +14422,7 @@
           };
 
           // 3. 读取 Meta Quest 3 双 Touch Plus 手柄摇杆与所有按键（兼容 axes[2,3] 与 axes[0,1]！）
+          let _lpRightStickX = 0, _lpLeftTrig = 0, _lpCancelPressed = false;
           const srcs = Array.from(session.inputSources || []);
           for (let si = 0; si < srcs.length; si++) {
             try {
@@ -13269,9 +14452,42 @@
                 vrInput.moveX += (headFwd.x * fwdAmt + headRight.x * strAmt);
                 vrInput.moveY += (headFwd.z * fwdAmt + headRight.z * strAmt);
               }
-              vrInput.sprint = stickBtn;
+              vrInput.sprint = stickBtn && Math.hypot(stickX, stickY) > 0.18;
               const lGripNow = grip > 0.45;
               const lTrigNow = trig > 0.35;
+              // 左手柄摇杆下方物理三条杠 ☰ 菜单键（bt[6]/bt[2]/bt[7]）或原地轻按左摇杆 -> 一键双向切换【地图 ↔ 身体头甲状态】！
+              const lMenuPhysical = !!((bt[6] && bt[6].pressed) || (bt[2] && bt[2].pressed) || (bt[7] && bt[7].pressed));
+              const lStickToggle = !!(stickBtn && Math.hypot(stickX, stickY) <= 0.16);
+              const lMapBtnNow = lMenuPhysical || lStickToggle;
+              if (lMapBtnNow && !vrInput.prevBtn.lMenu && vrWristToggleCd <= 0 && (state === 'playing' || state === 'loot')) {
+                toggleWristHudMode();
+              }
+              vrInput.prevBtn.lMenu = lMapBtnNow;
+              // 左手持绷带按左扳机 -> 开始 4~5 秒伤势自适应包扎治疗！
+              if (vrInput.heldGear && vrInput.heldGear.kind === 'bandage' && vrInput.heldGear.hand === 'left' && !vrInput.heldGear.healing && lTrigNow && !vrInput.prevBtn.lTrig && state === 'playing') {
+                const limbsArr = player.limbs ? Object.values(player.limbs) : [];
+                const missingRatio = limbsArr.length ? limbsArr.reduce((s, l) => s + Math.max(0, (l.max - l.hp) / Math.max(1, l.max)), 0) / limbsArr.length : 0.3;
+                const blackCnt = limbsArr.filter(l => l.blacked).length;
+                vrInput.heldGear.healTotal = Math.min(5.2, Math.max(4.0, 4.0 + missingRatio * 0.8 + (player.bleeding > 0 ? 0.3 : 0) + blackCnt * 0.25));
+                vrInput.heldGear.healTimer = 0;
+                vrInput.heldGear.healing = true;
+                SFX.heal();
+                eng.pulseVrHaptic('left', 0.45, 40);
+                showToast(`🩹 左手开始缠绕绷带治疗（约 ${vrInput.heldGear.healTotal.toFixed(1)} 秒）...`);
+              }
+              // 正在物理撬锁时：左手扳机/转腕控制扭力扳手，X/Y 可退出
+              if (vrActiveLockpick && state === 'playing') {
+                _lpLeftTrig = trig;
+                if ((btn1 && !vrInput.prevBtn.x) || (btn2 && !vrInput.prevBtn.y)) _lpCancelPressed = true;
+                vrInput.prevBtn.lGrip = lGripNow; vrInput.prevBtn.lTrig = lTrigNow;
+                vrInput.prevBtn.x = btn1; vrInput.prevBtn.y = btn2;
+                continue;
+              }
+              // 左手持枪时：左扳机直接开火！
+              if (vrInput.holdingGun && vrInput.gunHand === 'left' && state === 'playing') {
+                if (!lTrigNow) vrInput.semiLock = false;
+                vrInput.fire = lTrigNow && !vrInput.semiLock;
+              }
 
               // 背包界面下：左手扳机直接点击激光瞄准的 3D 背包按钮！
               if (state === 'bag') {
@@ -13300,7 +14516,7 @@
               }
 
               if (vrInput.heldGear && vrInput.heldGear.hand === 'left') {
-                if (!lGripNow) releaseHeldGear('left', lLocal, lWorld);
+                if (!lGripNow && !vrInput.heldGear.healing) releaseHeldGear('left', lLocal, lWorld);
               } else if (vrInput.heldArmor && vrInput.heldArmor.hand === 'left') {
                 if (!lGripNow) releaseHeldArmor('left', lLocal, lWorld);
               } else if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') {
@@ -13365,8 +14581,20 @@
                     const dGunGrip = vrInput.holdingGun ? lLocal.distanceTo(rLocal) : 99;
                     const nearGunMag = vrInput.holdingGun && (dGunMag < 0.26 || dGunGrip < 0.28);
                     const nearGunBolt = vrInput.holdingGun && (dGunBolt < 0.28 || dGunGrip < 0.30);
+                    // 优先：手动拔下留在门锁/保险柜上的 20 万撬锁工具！
+                    if (vrNearInteractable && vrNearInteractable.kind === 'retrieve_lockpick') {
+                      eng.retrieveVrLockpick('left');
+                    } else if (vrNearInteractable && vrNearInteractable.kind === 'practice_door') {
+                      if (hubPracticeDoor.locked) {
+                        eng.startVrLockpick({ kind: 'practice', name: '撬锁训练门', x: hubPracticeDoor.x, y: hubPracticeDoor.z });
+                      } else {
+                        showToast('✅ 训练门已打开！按右侧「🔄 复位门锁」可重新上锁练习！');
+                      }
+                    } else if (vrNearInteractable && vrNearInteractable.kind === 'practice_reset') {
+                      resetHubPracticeDoor();
+                      eng.pulseVrHaptic('left', 0.55, 35);
                     // 特勤处基地内靠近商人/功能台时，左手按握把键直接开启对话！
-                    if (vrNearInteractable && vrNearInteractable.kind === 'hub') {
+                    } else if (vrNearInteractable && vrNearInteractable.kind === 'hub') {
                       vrActiveHubStation = vrNearInteractable.st;
                       openBagModal();
                       eng.pulseVrHaptic('left', 0.50, 40);
@@ -13455,37 +14683,51 @@
                         tryInteract();
                         eng.pulseVrHaptic('left', 0.65, 55);
                         showToast('⚡ 已用左手握把键拉下电闸！撤离倒计时开始！');
-                      } else if (vrNearInteractable.kind === 'door') {
-                        tryInteract();
-                        eng.pulseVrHaptic('left', 0.55, 45);
+                      } else if (vrNearInteractable.kind === 'door' && vrNearInteractable.door) {
+                        const d = vrNearInteractable.door;
+                        eng.startVrLockpick({ kind: 'door', name: d.name, x: d.x + 0.5, y: d.y + 0.5, door: d });
                       } else if (vrNearInteractable.kind === 'loot' && vrNearInteractable.box) {
                         const bx = vrNearInteractable.box;
-                        if (bx.lockedMorse) bx.lockedMorse = false;
-                        let lootCnt = 0, lootValSum = 0;
-                        for (let k = bx.items.length - 1; k >= 0; k--) {
-                          const it = bx.items[k];
-                          if (!it) continue;
-                          it.unlocked = true;
-                          const pos = (player.bag && typeof findGridSpot === 'function') ? findGridSpot(backpack, player.bag.cols, player.bag.rows, it.w || 1, it.h || 1) : null;
-                          if (pos) {
-                            it.gx = pos.gx; it.gy = pos.gy;
-                            if (pos.rotated) { const tw = it.w; it.w = it.h; it.h = tw; it.rotated = !it.rotated; }
-                            backpack.push(it);
-                            bx.items.splice(k, 1);
-                            lootCnt++;
-                            lootValSum += (it.value || 0);
-                          }
-                        }
-                        if (lootCnt > 0) {
-                          SFX.unlockGold(); updateHUD();
-                          eng.pulseVrHaptic('left', 0.60, 50);
-                          showToast(`🎒 一键吃包成功！收入 ${lootCnt} 件物资（+¥${Math.round(lootValSum).toLocaleString()}）`);
+                        if (bx.lockedMorse) {
+                          eng.startVrLockpick({ kind: 'safe', name: bx.name || '高级保险柜', x: bx.x, y: bx.y, box: bx });
                         } else {
-                          showToast('⚠️ 背包空间已满，按 X/Y 打开背包丢弃物品后再吃包！');
-                          eng.pulseVrHaptic('left', 0.30, 25);
+                          eng.openVrLootBox(bx);
+                          eng.pulseVrHaptic('left', 0.45, 35);
+                          showToast(`🔍 正在搜索「${bx.name}」，搜出后请点选想要的物资！`);
                         }
                       }
-                    } else if (vrInput.holdingGun && aw && !aw.isShield) {
+                    } else if (!vrInput.holdingGun && lLocal.distanceTo(chestL) < 0.30 && player.weapons[0]) {
+                      // 左手直接从胸前抓起主武器！
+                      switchWeaponBySlot(1);
+                      vrInput.holdingGun = true; vrInput.gunHand = 'left';
+                      eng.pulseVrHaptic('left', 0.55, 45);
+                      showToast(`🔫 左手已抓起主武器：${player.weapons[0].name}（按左扳机开火）`);
+                    } else if (!vrInput.holdingGun && lLocal.distanceTo(backL) < 0.36 && player.weapons[1]) {
+                      // 左手直接从背后抓起副武器！
+                      switchWeaponBySlot(2);
+                      vrInput.holdingGun = true; vrInput.gunHand = 'left';
+                      eng.pulseVrHaptic('left', 0.55, 45);
+                      showToast(`🔫 左手已从背后拔出副武器：${player.weapons[1].name}`);
+                    } else if (!vrInput.holdingGun && lLocal.distanceTo(hipL) < 0.34 && player.weapons[2]) {
+                      // 左手直接从腰间拔出手枪！
+                      switchWeaponBySlot(3);
+                      vrInput.holdingGun = true; vrInput.gunHand = 'left';
+                      eng.pulseVrHaptic('left', 0.50, 40);
+                      showToast(`🔫 左手已拔出手枪：${player.weapons[2].name}`);
+                    } else if (!vrInput.holdingGun && !vrInput.heldGrenade && lLocal.distanceTo(nadeL) < 0.32 && totalNades > 0) {
+                      // 左手直接从腰间抓起手雷！
+                      const nk = (player.frags > 0) ? 'frag' : ((player.impacts > 0) ? 'impact' : 'smoke');
+                      if (nk === 'frag') player.frags--; else if (nk === 'impact') player.impacts--; else player.smokesNade--;
+                      vrInput.heldGrenade = { hand: 'left', kind: nk, pinPulled: false, fuse: 3.0 };
+                      updateGrenadeHUD();
+                      eng.pulseVrHaptic('left', 0.45, 35);
+                      showToast('💣 左手已抓起手雷！右手靠近按右扳机拔拉环！');
+                    } else if (vrInput.holdingGun && vrInput.gunHand === 'left' && (lLocal.distanceTo(chestL) < 0.32 || lLocal.distanceTo(backL) < 0.36 || lLocal.distanceTo(hipL) < 0.34)) {
+                      // 左手把枪挂回身体槽位！
+                      vrInput.holdingGun = false; vrInput.gunHand = 'right';
+                      eng.pulseVrHaptic('left', 0.4, 30);
+                      showToast('📥 左手已将武器挂回身体槽位');
+                    } else if (vrInput.holdingGun && vrInput.gunHand !== 'left' && aw && !aw.isShield) {
                       // ⑦ 双手握持前握把/护木：左手前够按住【左抓握键】直接焊在枪前半部分（有握把抓握把，无握把抓护木），稳定性 +20%！松开左抓握键即松手
                       let nearFront = false;
                       if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.foregripAnchor) {
@@ -13545,6 +14787,14 @@
               const rGripNow = grip > 0.45;
               const rTrigNow = trig > 0.35;
 
+              // 正在物理撬锁时：右手转腕/摇杆寻找甜蜜点，B 键可退出
+              if (vrActiveLockpick && state === 'playing') {
+                _lpRightStickX = stickX;
+                if (btn2 && !vrInput.prevBtn.b) _lpCancelPressed = true;
+                vrInput.prevBtn.rGrip = rGripNow; vrInput.prevBtn.rTrig = rTrigNow;
+                vrInput.prevBtn.b = btn2;
+                continue;
+              }
               // 背包界面下：右手扳机直接点击激光瞄准的 3D 背包按钮！
               if (state === 'bag') {
                 if (rTrigNow && !vrInput.prevBtn.rTrig && vrBagHoverIdx >= 0 && vrBagButtons[vrBagHoverIdx]) {
@@ -13570,21 +14820,93 @@
                 showToast('🔥 拉环已拔掉！3秒倒计时开始，挥手松开左握把投出！');
               }
 
-              if (vrInput.heldGear && vrInput.heldGear.hand === 'right') {
-                if (!rGripNow) releaseHeldGear('right', rLocal, rWorld);
+              if (vrInput.heldMag && vrInput.heldMag.hand === 'right') {
+                if (!rGripNow) {
+                  // 右手松开弹匣：放回胸挂空槽或掉地
+                  const rm = vrInput.heldMag; vrInput.heldMag = null; vrHeldMagMeshRight.visible = false;
+                  const freeIdx = (rm.isPistolMag ? [4, 5] : [0, 1, 2, 3]).find(si => !(player.rigMags || []).some(m => m.pouchIdx === si));
+                  if (player.rig && freeIdx !== undefined) { rm.pouchIdx = freeIdx; player.rigMags.push(rm); SFX.reloadClick(false); showToast('🧲 右手弹匣已插回弹匣袋！'); }
+                  else { spawnDroppedMag(rWorld.clone(), rm); SFX.drop(); showToast('📦 右手弹匣已掉落在地面'); }
+                }
+              } else if (vrInput.heldGear && vrInput.heldGear.hand === 'right') {
+                if (!rGripNow && !vrInput.heldGear.healing) releaseHeldGear('right', rLocal, rWorld);
               } else if (vrInput.heldArmor && vrInput.heldArmor.hand === 'right') {
                 if (!rGripNow) releaseHeldArmor('right', rLocal, rWorld);
               } else if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right') {
                 if (!rGripNow) releaseHeldGrenade('right', rWorld, vrInput.rHandVel);
               } else {
+                // 右手持绷带按右扳机 -> 开始 4~5 秒伤势自适应包扎治疗！
+                if (vrInput.heldGear && vrInput.heldGear.kind === 'bandage' && vrInput.heldGear.hand === 'right' && !vrInput.heldGear.healing && rTrigNow && !vrInput.prevBtn.rTrig && state === 'playing') {
+                  const limbsArr = player.limbs ? Object.values(player.limbs) : [];
+                  const missingRatio = limbsArr.length ? limbsArr.reduce((s, l) => s + Math.max(0, (l.max - l.hp) / Math.max(1, l.max)), 0) / limbsArr.length : 0.3;
+                  const blackCnt = limbsArr.filter(l => l.blacked).length;
+                  vrInput.heldGear.healTotal = Math.min(5.2, Math.max(4.0, 4.0 + missingRatio * 0.8 + (player.bleeding > 0 ? 0.3 : 0) + blackCnt * 0.25));
+                  vrInput.heldGear.healTimer = 0;
+                  vrInput.heldGear.healing = true;
+                  SFX.heal();
+                  eng.pulseVrHaptic('right', 0.45, 40);
+                  showToast(`🩹 右手开始缠绕绷带治疗（约 ${vrInput.heldGear.healTotal.toFixed(1)} 秒）...`);
+                }
                 if (rTrigNow && !vrInput.prevBtn.rTrig && vrWristBtnHover) {
                   vrInput._rTrigTapWrist = true;
                   vrInput.fire = false;
-                } else {
+                } else if (vrInput.gunHand !== 'left') {
                   if (!rTrigNow) vrInput.semiLock = false;
                   vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock && !vrWristBtnHover;
                 }
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
+                  // 右手空手抓握时，也可从胸前4槽/左胯2槽直接抽取弹匣，或打开附近保险柜/物资箱！
+                  let rHandledAmbi = false;
+                  if (!vrInput.holdingGun && !vrInput.heldMag && !vrInput.heldGear && !vrInput.heldArmor && !vrInput.heldGrenade) {
+                    if (player.rig && magSlotLocals && magSlotLocals.length) {
+                      let bestMS = -1, bestMD = 0.22;
+                      for (let si = 0; si < magSlotLocals.length; si++) {
+                        if (!magSlotLocals[si]) continue;
+                        const dd = rLocal.distanceTo(magSlotLocals[si]);
+                        const hasM = (player.rigMags || []).some(m => m.pouchIdx === si);
+                        if (hasM && dd < bestMD) { bestMD = dd; bestMS = si; }
+                      }
+                      if (bestMS >= 0) {
+                        const mIdx = player.rigMags.findIndex(m => m.pouchIdx === bestMS);
+                        if (mIdx >= 0) {
+                          const pulled = player.rigMags.splice(mIdx, 1)[0];
+                          pulled.hand = 'right';
+                          vrInput.heldMag = pulled;
+                          eng.pulseVrHaptic('right', 0.45, 35);
+                          SFX.reloadClick(false);
+                          showToast(`🧲 右手已抽出弹匣（${pulled.ammo}/${pulled.maxCap}发）！`);
+                          rHandledAmbi = true;
+                        }
+                      }
+                    }
+                    if (!rHandledAmbi && vrNearInteractable) {
+                      if (vrNearInteractable.kind === 'retrieve_lockpick') {
+                        eng.retrieveVrLockpick('right');
+                        rHandledAmbi = true;
+                      } else if (vrNearInteractable.kind === 'practice_door') {
+                        if (hubPracticeDoor.locked) {
+                          eng.startVrLockpick({ kind: 'practice', name: '撬锁训练门', x: hubPracticeDoor.x, y: hubPracticeDoor.z });
+                        } else {
+                          showToast('✅ 训练门已打开！按右侧「🔄 复位门锁」可重新上锁练习！');
+                        }
+                        rHandledAmbi = true;
+                      } else if (vrNearInteractable.kind === 'practice_reset') {
+                        resetHubPracticeDoor();
+                        eng.pulseVrHaptic('right', 0.55, 35);
+                        rHandledAmbi = true;
+                      } else if (vrNearInteractable.kind === 'door' && vrNearInteractable.door) {
+                        const d = vrNearInteractable.door;
+                        eng.startVrLockpick({ kind: 'door', name: d.name, x: d.x + 0.5, y: d.y + 0.5, door: d });
+                        rHandledAmbi = true;
+                      } else if (vrNearInteractable.kind === 'loot' && vrNearInteractable.box) {
+                        const bx = vrNearInteractable.box;
+                        if (bx.lockedMorse) eng.startVrLockpick({ kind: 'safe', name: bx.name || '高级保险柜', x: bx.x, y: bx.y, box: bx });
+                        else { eng.openVrLootBox(bx); eng.pulseVrHaptic('right', 0.45, 35); }
+                        rHandledAmbi = true;
+                      }
+                    }
+                  }
+                  if (rHandledAmbi) { /* 已由右手全对称抓取处理 */ } else
                   // 特勤处东区武器商贩后方：无限容量武器展示架（右手握把挂枪入库 / 取枪，带防抖冷却与1对1武器槽同步！）
                   if (vrNearInteractable && vrNearInteractable.kind === 'rack' && isHubMode) {
                     if (vrInput.rackCd > 0) {
@@ -13824,6 +15146,74 @@
               vrInput.prevBtn.b = btn2;
             }
             } catch (ctrlErr) { console.warn('vr ctrl err:', ctrlErr); }
+          }
+          // 4. 双手物理撬锁每帧步进（Quest 3 手腕旋转 + 摇杆/扳机双模兼容 + 分级震动 + 红→黄→绿 LED + 弯曲抖动 + 夜视光源）
+          if (vrActiveLockpick && state === 'playing') {
+            if (_lpCancelPressed) {
+              eng.cancelVrLockpick();
+              showToast('🔓 已暂停撬锁并收回工具');
+            } else {
+              const rRollDelta = -(getEulerRollZ(vrRightCtrl.quaternion) - vrLockpickBaseRightRoll) * (180 / Math.PI) * 1.45;
+              const lRollDelta = Math.max(0, Math.abs(getEulerRollZ(vrLeftCtrl.quaternion) - vrLockpickBaseLeftRoll) * 1.35);
+              const targetPickDeg = Math.max(-75, Math.min(75, rRollDelta + _lpRightStickX * 75));
+              const torqueInput = Math.max(0, Math.min(1, Math.max(_lpLeftTrig, lRollDelta)));
+              const res = stepPhysicalLockpick(vrActiveLockpick, dt, targetPickDeg, torqueInput, (kind) => {
+                if (kind === 'sweet') {
+                  eng.pulseVrHaptic('right', 0.25, 20);
+                  eng.pulseVrHaptic('left', 0.25, 20);
+                } else if (kind === 'jam') {
+                  eng.pulseVrHaptic('right', 0.8, 120);
+                  eng.pulseVrHaptic('left', 0.8, 120);
+                } else if (kind === 'snap') {
+                  eng.pulseVrHaptic('right', 0.95, 160);
+                  eng.pulseVrHaptic('left', 0.95, 160);
+                } else if (kind === 'unlock') {
+                  eng.pulseVrHaptic('left', 0.6, 40);
+                  eng.pulseVrHaptic('right', 0.6, 40);
+                }
+              });
+              // 更新 3D 锁芯旋转、撬锁针偏转与卡死弯曲抖动
+              const radCyl = -(vrActiveLockpick.cylinderDeg * Math.PI / 180);
+              vrLockpickCylGrp.rotation.z = radCyl;
+              const jitter = vrActiveLockpick.bendAmt > 0.15 ? (Math.sin(performance.now() * 0.08) * 0.09 * vrActiveLockpick.bendAmt) : 0;
+              vrLockpickPickGrp.rotation.z = -(vrActiveLockpick.pickAngle * Math.PI / 180) + jitter;
+              vrLockpickNeedleTip.rotation.x = vrActiveLockpick.bendAmt * 0.42;
+              // LED 红 -> 黄 -> 绿 + 夜视点光源变色
+              if (vrActiveLockpick.unlocked) {
+                vrLockpickLedMat.color.setHex(0x22c55e);
+                vrLockpickLight.color.setHex(0x22c55e);
+                vrLockpickLight.intensity = 2.0;
+              } else if (vrActiveLockpick.inSweet) {
+                vrLockpickLedMat.color.setHex(0xfacc15);
+                vrLockpickLight.color.setHex(0x38bdf8);
+                vrLockpickLight.intensity = 1.7;
+              } else if (vrActiveLockpick.bendAmt > 0.25) {
+                vrLockpickLedMat.color.setHex(0xef4444);
+                vrLockpickLight.color.setHex(0xf87171);
+                vrLockpickLight.intensity = 1.9;
+              } else {
+                vrLockpickLedMat.color.setHex(0xef4444);
+                vrLockpickLight.color.setHex(0x38bdf8);
+                vrLockpickLight.intensity = 1.4;
+              }
+              const nowOled = performance.now();
+              if (nowOled - vrLockpickLastOledMs > 65 || res.event !== 'none') {
+                vrLockpickLastOledMs = nowOled;
+                drawVrLockpickOled(vrActiveLockpick, vrActiveLockpick.unlocked);
+              }
+              if (res.event === 'snap' && !isHubMode && lockpickTool.durability <= 0) {
+                eng.cancelVrLockpick();
+                showToast('💥 20 万撬锁工具耐久归零！请回特勤处黑市补充！');
+              } else if (res.event === 'unlock') {
+                // 解锁完成！保持装置吸附在门/保险柜上，LED 变亮绿，提示玩家手动拔下带走！
+                const unlockedName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '目标';
+                vrActiveLockpick = null;
+                vrHeldWrenchLeft.visible = false;
+                vrHeldPickRight.visible = false;
+                drawVrLockpickOled(null, true);
+                showToast(`🔓 「${unlockedName}」已物理撬开！别忘了按【握把键】手动拔下你的 20 万撬锁工具！`);
+              }
+            }
           }
         };
 
@@ -15338,6 +16728,14 @@
 
         eng.cleanupMatchScene = (endXr = false) => {
           vrHmdPrev.valid = false;
+          vrActiveLockpick = null;
+          if (typeof lockpickTool !== 'undefined') lockpickTool.mountedAt = null;
+          if (typeof vrLockpickGhost !== 'undefined') vrLockpickGhost.visible = false;
+          if (typeof vrLockpickMounted !== 'undefined') vrLockpickMounted.visible = false;
+          if (typeof vrHeldWrenchLeft !== 'undefined') vrHeldWrenchLeft.visible = false;
+          if (typeof vrHeldPickRight !== 'undefined') vrHeldPickRight.visible = false;
+          hubPracticeDoorPivot = null;
+          hubPracticeDoorLedMat = null;
           for (let i = 0; i < bulletHoleList.length; i++) {
             const bh = bulletHoleList[i];
             if (bh && bh.mat && bh.mat.dispose) try { bh.mat.dispose(); } catch (e) {}
@@ -15628,6 +17026,54 @@
             }
           };
           eng.rebuildHubWeaponRack();
+          // ---------- 🔓 特勤处西北区：3D 双手物理撬锁训练门 + 复位门锁按钮 ----------
+          {
+            const pdGroup = new THREE.Group();
+            pdGroup.position.set(hubPracticeDoor.x, 0, hubPracticeDoor.z);
+            pdGroup.rotation.y = Math.PI / 4; // 面向大厅中心 (10, 10)
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.38 });
+            const doorMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.65, roughness: 0.35 });
+            const lockMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.22 });
+            // 门框左右柱 + 顶梁
+            const pL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.22), frameMat); pL.position.set(-0.62, 1.175, 0);
+            const pR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.22), frameMat); pR.position.set(0.62, 1.175, 0);
+            const pT = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.16, 0.24), frameMat); pT.position.set(0, 2.30, 0);
+            // 铰链门扇（撬开后绕左轴平滑打开）
+            hubPracticeDoorPivot = new THREE.Group();
+            hubPracticeDoorPivot.position.set(-0.55, 0, 0);
+            const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.10, 2.18, 0.09), doorMat);
+            leaf.position.set(0.55, 1.09, 0);
+            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 16), lockMat);
+            cyl.rotation.x = Math.PI / 2; cyl.position.set(0.92, 1.15, 0.02);
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.08), frameMat);
+            handle.position.set(0.92, 1.02, 0.06);
+            hubPracticeDoorLedMat = new THREE.MeshBasicMaterial({ color: hubPracticeDoor.locked ? 0xef4444 : 0x22c55e });
+            const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), hubPracticeDoorLedMat);
+            led.position.set(0.92, 1.32, 0.06);
+            hubPracticeDoorPivot.add(leaf, cyl, handle, led);
+            hubPracticeDoorPivot.rotation.y = hubPracticeDoor.locked ? 0 : -(Math.PI * 0.58);
+            const pdSign = makeSign('🔓 物理撬锁训练门 (不扣耐久)', '#38bdf8');
+            pdSign.position.set(0, 2.66, 0.05);
+            pdGroup.add(pL, pR, pT, hubPracticeDoorPivot, pdSign);
+            mapGroup.add(pdGroup);
+
+            // 右侧独立复位按钮立柱 (6.15, 4.45)
+            const rstGroup = new THREE.Group();
+            rstGroup.position.set(6.15, 0, 4.45);
+            rstGroup.rotation.y = Math.PI / 4;
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.12, 0.24), frameMat);
+            post.position.set(0, 0.56, 0);
+            const btnMesh = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.085, 0.095, 0.06, 16),
+              new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.75, roughness: 0.25 })
+            );
+            btnMesh.position.set(0, 1.15, 0);
+            const rstSign = makeSign('🔄 复位门锁', '#f59e0b');
+            rstSign.scale.set(0.55, 0.55, 1);
+            rstSign.position.set(0, 1.56, 0);
+            rstGroup.add(post, btnMesh, rstSign);
+            mapGroup.add(rstGroup);
+          }
           rebuildCannonWorld();
         };
 
@@ -15733,8 +17179,9 @@
                 vrToastMesh.quaternion.copy(hlNow.quat);
               }
             }
-            if (fpGunRoot && fpGunRoot.parent !== vrRightMount) {
-              vrRightMount.add(fpGunRoot);
+            const activeGunMount = (vrInput.gunHand === 'left') ? vrLeftMount : vrRightMount;
+            if (fpGunRoot && fpGunRoot.parent !== activeGunMount) {
+              activeGunMount.add(fpGunRoot);
               fpGunRoot.visible = true;
             }
             try { drawVrWristHud(performance.now()); } catch (hudErr) {}
