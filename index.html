@@ -829,13 +829,19 @@
         </div>
         <div id="keycase-bar" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
-      <!-- 免费永久 4 格专属战术腰带（仅限放弹匣） -->
+      <!-- 免费永久战术腰带：4 格主弹匣位 + 2 格手枪弹匣位（弹匣为真实仓库物品，可从仓库装入/卸回） -->
       <div style="margin-top:5px;background:#0e1726;border:1px solid #38bdf8;border-radius:7px;padding:6px 7px;flex-shrink:0;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;margin-bottom:4px;gap:6px;">
-          <span style="font-weight:800;color:#38bdf8;">🎗️ 战术腰带（免费永久 · 仅放弹匣）</span>
-          <select id="belt-gun-pick" style="background:#172130;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:10px;padding:1px 4px;"></select>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;margin-bottom:4px;gap:4px;flex-wrap:wrap;">
+          <span style="font-weight:800;color:#38bdf8;">🎗️ 战术腰带（4主弹匣 + 2手枪弹匣）</span>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <select id="belt-gun-pick" style="background:#172130;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:10px;padding:1px 4px;max-width:128px;"></select>
+            <button class="btn btn-primary" id="btn-quick-buy-mag" style="padding:2px 6px;font-size:9.5px;">+买进仓库</button>
+          </div>
         </div>
+        <div style="font-size:9.5px;color:#94a3b8;margin-bottom:3px;">主武器/副武器弹匣位（4 格 · 点击从仓库装入/卸回仓库）</div>
         <div id="tactical-belt-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;"></div>
+        <div style="font-size:9.5px;color:#facc15;margin-top:5px;margin-bottom:3px;">手枪专属弹匣位（2 格 · 仅限手枪弹匣）</div>
+        <div id="pistol-belt-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;"></div>
       </div>
       <div class="rig-preview-box">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
@@ -1349,12 +1355,34 @@
     return profile.loadout.magCounts;
   }
 
+  function makeMagStashItem(weaponId, weaponName, maxCap, isPistolMag, price) {
+    const cap = Math.max(1, maxCap || 30);
+    const p = price || (isPistolMag ? 1200 : (cap >= 50 ? 3200 : 1800));
+    return {
+      id: 'mag_item_' + makeUid(),
+      type: 'mag',
+      tag: isPistolMag ? '手枪弹匣' : '主弹匣',
+      name: `${weaponName} ${cap}发弹匣`,
+      weaponId,
+      weaponName,
+      maxCap: cap,
+      isPistolMag: !!isPistolMag,
+      price: p,
+      value: Math.round(p * 0.6),
+      rarity: isPistolMag ? 'blue' : 'purple'
+    };
+  }
+
   function initRaidMagazines(pObj, isRange) {
     const beltCfg = (profile.loadout.tacticalBelt && profile.loadout.tacticalBelt.length === 4)
       ? profile.loadout.tacticalBelt
       : [null, null, null, null];
+    const pistolBeltCfg = (profile.loadout.pistolBelt && profile.loadout.pistolBelt.length === 2)
+      ? profile.loadout.pistolBelt
+      : [null, null];
 
-    pObj.beltMags = [null, null, null, null]; // 严格保留 4 个物理槽位（空就是 null）
+    pObj.beltMags = [null, null, null, null]; // 4 个主弹匣槽（空就是 null）
+    pObj.pistolBeltMags = [null, null];       // 2 个手枪弹匣槽（空就是 null）
     pObj.rigMags = [];
     let magSeq = 1;
 
@@ -1377,13 +1405,7 @@
       w.ammo = firstAmmo;
     });
 
-    // 2. 严格按局外 4 格战术腰带填充备用弹匣（没放的槽位保持 null，局内就是空的）
-    for (let i = 0; i < 4; i++) {
-      const slotCfg = beltCfg[i];
-      if (!slotCfg) {
-        pObj.beltMags[i] = null;
-        continue;
-      }
+    const fillFromSlotCfg = (slotCfg, idx, forcePistol) => {
       const isT6 = requiresT6Ammo(slotCfg.weaponId) || (canUseT6Ammo(slotCfg.weaponId) && pObj.reserveT6 > 0);
       let fill = 0;
       if (isRange) {
@@ -1394,19 +1416,35 @@
         fill = Math.min(slotCfg.maxCap, avail);
         pObj[resKey] = Math.max(0, avail - fill);
       }
-      const magObj = {
-        id: 'mag_belt_' + (magSeq++),
-        beltSlot: i,
-        pouchIdx: i,
-        slotIdx: slotCfg.slotIdx,
-        isPistolMag: !!slotCfg.isPistolMag,
+      return {
+        id: (forcePistol ? 'mag_pbelt_' : 'mag_belt_') + (magSeq++),
+        beltSlot: idx,
+        pouchIdx: idx,
+        slotIdx: slotCfg.slotIdx != null ? slotCfg.slotIdx : (forcePistol ? 2 : 0),
+        isPistolMag: !!forcePistol,
         weaponId: slotCfg.weaponId,
         weaponName: slotCfg.weaponName,
         maxCap: slotCfg.maxCap,
         ammo: fill,
         isT6
       };
+    };
+
+    // 2. 严格按局外 4 格主弹匣位填充备用主弹匣
+    for (let i = 0; i < 4; i++) {
+      const slotCfg = beltCfg[i];
+      if (!slotCfg) { pObj.beltMags[i] = null; continue; }
+      const magObj = fillFromSlotCfg(slotCfg, i, false);
       pObj.beltMags[i] = magObj;
+      pObj.rigMags.push(magObj);
+    }
+
+    // 3. 严格按局外 2 格手枪弹匣位填充备用手枪弹匣
+    for (let i = 0; i < 2; i++) {
+      const slotCfg = pistolBeltCfg[i];
+      if (!slotCfg) { pObj.pistolBeltMags[i] = null; continue; }
+      const magObj = fillFromSlotCfg(slotCfg, i, true);
+      pObj.pistolBeltMags[i] = magObj;
       pObj.rigMags.push(magObj);
     }
 
@@ -1450,42 +1488,45 @@
   function renderMagShopModal() {
     const body = document.getElementById('mag-shop-body');
     if (!body) return;
-    const counts = getMagBuyConfig();
     const weps = profile.loadout.weapons || [];
-    const slotNames = ['主武器（胸前挂点）', '副武器（背后挂点 · 独立弹匣槽）', '手枪（右腰枪套 · 独立弹匣槽）'];
+    const slotNames = ['主武器（胸前挂点 · 主弹匣）', '副武器（背后挂点 · 主弹匣）', '手枪（右腰枪套 · 手枪弹匣）'];
     let htmlStr = '';
     for (let i = 0; i < 3; i++) {
       const gw = weps[i];
       const base = gw ? WEAPON_CATALOG.find(x => x.id === gw.weaponId) : null;
-      const cap = gw && base ? (buildInGameGun(gw, i + 1, 0).mag || base.mag || 30) : 0;
-      const price = i === 2 ? 1200 : (cap >= 50 ? 3200 : 1800);
+      const built = gw && base ? buildInGameGun(gw, i + 1, 0) : null;
+      const cap = built ? (built.mag || base.mag || 30) : 0;
+      const isP = (i === 2) || (base && base.cat === '手枪');
+      const price = isP ? 1200 : (cap >= 50 ? 3200 : 1800);
+      const inStashCnt = base ? (profile.stash || []).filter(it => it && it.type === 'mag' && it.weaponId === base.id).length : 0;
       htmlStr += `<div style="background:#141c28;border:1px solid #283548;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div>
           <div style="font-weight:800;color:${i===0?'#4ade80':(i===1?'#38bdf8':'#facc15')};">${slotNames[i]}</div>
           <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">${base ? `当前枪械：<b>${base.name}</b> · 改枪锁容：<b>${cap} 发/弹匣</b>` : '未装备此槽位武器（请先在右侧装配）'}</div>
-          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">当前已配弹匣：<b>${counts[i]}</b> 个（含枪内1个 + 胸挂 ${Math.max(0, counts[i]-1)} 个）</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">仓库库存：<b>${inStashCnt}</b> 个（买进仓库后点击右侧战术腰带装入）</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
-          <button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="window._adjMagCnt(${i},-1,0)">-1</button>
-          <button class="btn btn-primary" style="padding:6px 10px;font-size:12px;" onclick="window._adjMagCnt(${i},1,${price})">购买 +1 (¥${price})</button>
+          <button class="btn btn-primary" style="padding:6px 10px;font-size:12px;" ${base && !(built && built.isShield && !built.shieldPistol) ? '' : 'disabled'} onclick="window._buyMagToStash(${i},${price})">买进仓库 (¥${price})</button>
         </div>
       </div>`;
     }
-    htmlStr += `<div style="font-size:11px;color:#94a3b8;padding:4px 2px;">💡 提示：每个弹匣的容量完全由该枪的【改枪台-弹匣配件】决定（例如改装 60/68 发弹鼓后，购买的弹匣固定为该容量，不可增减）。局内请额外携带散装【备弹】，空弹匣可逐发压弹补满！</div>`;
+    htmlStr += `<div style="font-size:11px;color:#94a3b8;padding:4px 2px;">💡 弹匣是真实物品：购买后直接存入【仓库物品栏】，再在右侧「战术腰带（4主弹匣 + 2手枪弹匣）」中点击装入或卸回仓库！</div>`;
     body.innerHTML = htmlStr;
   }
-  window._adjMagCnt = (slotIdx, delta, price) => {
-    const counts = getMagBuyConfig();
-    if (delta > 0) {
-      if (counts[slotIdx] >= 6) { showToast('单个槽位最多携带 6 个独立弹匣'); return; }
-      if (profile.coins < price) { showToast('哈夫币不足，无法购买弹匣'); return; }
-      profile.coins -= price;
-      counts[slotIdx]++;
-      SFX.buy();
-    } else if (delta < 0 && counts[slotIdx] > 1) {
-      counts[slotIdx]--;
-    }
-    saveProfile(); renderLobby(); renderMagShopModal();
+  window._buyMagToStash = (slotIdx, price) => {
+    const gw = (profile.loadout.weapons || [])[slotIdx];
+    const base = gw ? WEAPON_CATALOG.find(x => x.id === gw.weaponId) : null;
+    if (!gw || !base) { showToast('⚠️ 请先在该槽位装备武器！'); return; }
+    const built = buildInGameGun(gw, slotIdx + 1, 0);
+    if (built.isShield && !built.shieldPistol) { showToast('🛡️ 纯防爆盾牌不需要弹匣！'); return; }
+    const isP = (slotIdx === 2) || (base.cat === '手枪');
+    const cost = price || (isP ? 1200 : (built.mag >= 50 ? 3200 : 1800));
+    if (profile.coins < cost) { showToast('哈夫币不足，无法购买弹匣'); return; }
+    profile.coins -= cost;
+    profile.stash.push(makeMagStashItem(built.id, built.short || built.name, built.mag || 30, isP, cost));
+    activeStashTab = 'items';
+    SFX.buy(); saveProfile(); renderLobby(); renderMagShopModal();
+    showToast(`🧲 已购买「${built.short} ${built.mag}发弹匣」并存入仓库！`);
   };
 
   function renderInRaidMagPackBar() {
@@ -3255,13 +3296,19 @@
       div.querySelector('.btn-buy-hand').onclick = () => {
         initAudio();
         if (profile.coins < w.price) { showToast('哈夫币不足！'); return; }
-        if (ld.weapons.length >= 3) { showToast('3 个武器槽已满！可点「买进仓库」或先将身上武器入库'); return; }
+        const isPistolBuy = (w.cat === '手枪');
+        if (isPistolBuy) {
+          if (ld.weapons.length < 2) { showToast('⚠️ 手枪只能装入 3 号手枪槽，不可放入主/副武器槽！请先装满主副武器或点「买进仓库」'); return; }
+          if (ld.weapons.length >= 3) { showToast('⚠️ 3 号手枪槽已有手枪！请先卸下手枪或点「买进仓库」'); return; }
+        } else {
+          if (ld.weapons.length >= 2) { showToast('⚠️ 主武器与副武器槽已满，非手枪不能装入 3 号手枪槽！可点「买进仓库」'); return; }
+        }
         profile.coins -= w.price;
         const fresh = makeGunInstance(w.id);
         ld.weapons.push(fresh);
         selectedGunUid = fresh.uid;
         SFX.buy(); saveProfile(); renderLobby();
-        showToast(`🔫 已将全新原厂「${w.short}」直接买到 ${ld.weapons.length} 号武器槽！`);
+        showToast(`🔫 已将全新原厂「${w.short}」买到 ${isPistolBuy ? '3 号手枪槽' : (ld.weapons.length + ' 号武器槽')}！`);
       };
       div.querySelector('.btn-buy-armory').onclick = () => {
         initAudio();
@@ -3842,7 +3889,14 @@
           card.querySelector('.btn-mod-gun').onclick = (ev) => { ev.stopPropagation(); openGunsmithFor(g.uid); };
           const equipFromArmory = () => {
             initAudio();
-            if (ld.weapons.length >= 3) { showToast('3 个武器槽已满！可直接拖到右侧某个槽位替换'); return; }
+            const gDef = WEAPON_CATALOG.find(x => x.id === g.weaponId);
+            const isP = !!(gDef && gDef.cat === '手枪');
+            if (isP) {
+              if (ld.weapons.length < 2) { showToast('⚠️ 手枪只能装入 3 号手枪槽，不可装入主/副武器槽！请先装备主副武器'); return; }
+              if (ld.weapons.length >= 3) { showToast('⚠️ 3 号手枪槽已满！可直接拖到 3 号手枪槽替换'); return; }
+            } else {
+              if (ld.weapons.length >= 2) { showToast('⚠️ 主/副武器槽已满，非手枪不可装入 3 号手枪槽！可拖到 1/2 号槽替换'); return; }
+            }
             ld.weapons.push({ uid: g.uid, weaponId: g.weaponId, attachments: { ...defaultAttachments(), ...(g.attachments || {}) } });
             profile.armory.splice(idx, 1);
             SFX.buy(); saveProfile(); renderLobby();
@@ -4019,8 +4073,17 @@
             lobbyDrag = null; return;
           }
           if (stIt && stIt.weaponId) {
-            if (s === 2 && (!dragDef || dragDef.cat !== '手枪')) {
+            const isDragPistol = !!(dragDef && dragDef.cat === '手枪');
+            if (s === 2 && !isDragPistol) {
               showToast('⚠️ 3号槽为独立手枪位，只能放入手枪类武器！');
+              lobbyDrag = null; return;
+            }
+            if (s < 2 && isDragPistol) {
+              showToast('⚠️ 手枪只能装入 3 号手枪槽，不能放入主武器或副武器槽！');
+              lobbyDrag = null; return;
+            }
+            if (s === 2 && ld.weapons.length < 2) {
+              showToast('⚠️ 请先装备主武器与副武器，再将手枪装入 3 号手枪槽！');
               lobbyDrag = null; return;
             }
             const newInst = { uid: stIt.uid || makeUid(), weaponId: stIt.weaponId, attachments: { ...defaultAttachments(), ...(stIt.attachments || {}) } };
@@ -4039,6 +4102,14 @@
           const dragSlotDef = dragSlotGun ? WEAPON_CATALOG.find(x => x.id === dragSlotGun.weaponId) : null;
           if (w && w.isShield && dragSlotDef && dragSlotDef.cat === '手枪') {
             mountPistolOntoShield(gun, 'slot', lobbyDrag.slotIdx);
+            lobbyDrag = null; return;
+          }
+          const isSrcPistol = !!(dragSlotDef && dragSlotDef.cat === '手枪');
+          const tgtGun = ld.weapons[s];
+          const tgtDef = tgtGun ? WEAPON_CATALOG.find(x => x.id === tgtGun.weaponId) : null;
+          const isTgtPistol = !!(tgtDef && tgtDef.cat === '手枪');
+          if ((s === 2 && !isSrcPistol) || (s < 2 && isSrcPistol) || (lobbyDrag.slotIdx === 2 && !isTgtPistol) || (lobbyDrag.slotIdx < 2 && isTgtPistol)) {
+            showToast('⚠️ 手枪只能放在 3 号手枪槽，主/副武器只能放在 1、2 号槽！');
             lobbyDrag = null; return;
           }
           const tmp = ld.weapons[s]; ld.weapons[s] = ld.weapons[lobbyDrag.slotIdx]; ld.weapons[lobbyDrag.slotIdx] = tmp;
@@ -4176,63 +4247,87 @@
       }
     }
 
-    // ---------- 免费永久 4 格专属战术腰带（仅放弹匣） ----------
-    if (!Array.isArray(ld.tacticalBelt) || ld.tacticalBelt.length !== 4) {
-      ld.tacticalBelt = [null, null, null, null];
-    }
+    // ---------- 免费永久战术腰带：4 格主弹匣位 + 2 格手枪弹匣位（与仓库实体弹匣物品双向流转） ----------
+    if (!Array.isArray(ld.tacticalBelt) || ld.tacticalBelt.length !== 4) ld.tacticalBelt = [null, null, null, null];
+    if (!Array.isArray(ld.pistolBelt) || ld.pistolBelt.length !== 2) ld.pistolBelt = [null, null];
     const beltPick = document.getElementById('belt-gun-pick');
     const beltGrid = document.getElementById('tactical-belt-grid');
+    const pistolBeltGrid = document.getElementById('pistol-belt-grid');
+    const quickBuyMagBtn = document.getElementById('btn-quick-buy-mag');
     if (beltPick && beltGrid) {
       const eqWeps = ld.weapons || [];
       const prevPick = beltPick.value;
       beltPick.innerHTML = eqWeps.length
         ? eqWeps.map((g, i) => {
             const wd = WEAPON_CATALOG.find(x => x.id === g.weaponId) || WEAPON_CATALOG[0];
-            return `<option value="${i}">装入 ${i + 1}号·${wd.short} 弹匣</option>`;
+            return `<option value="${i}">${i === 2 ? '手枪' : (i + 1) + '号'}·${wd.short}</option>`;
           }).join('')
         : '<option value="-1">请先装备武器</option>';
       if (prevPick && eqWeps[Number(prevPick)]) beltPick.value = prevPick;
-
-      beltGrid.innerHTML = '';
-      for (let i = 0; i < 4; i++) {
-        const mag = ld.tacticalBelt[i];
-        const cell = document.createElement('div');
-        if (mag) {
-          cell.className = 'rig-cell filled is-ammo';
-          cell.style.cssText = 'width:100%;height:46px;cursor:pointer;text-align:center;justify-content:center;';
-          cell.title = '点击卸下该弹匣（该槽位局内将变空）';
-          cell.innerHTML = `<div style="font-weight:800;font-size:10px;color:#fde047;">🧲 ${mag.weaponName}</div><div style="font-size:9px;color:#cbd5e1;">${mag.maxCap}发 · 点此卸下</div>`;
-          cell.onclick = () => {
-            initAudio();
-            ld.tacticalBelt[i] = null;
-            SFX.drop(); saveProfile(); renderLobby();
-            showToast(`🎗️ 已清空战术腰带 ${i + 1} 号槽位（局内该位将空置）`);
-          };
-        } else {
-          cell.className = 'rig-cell';
-          cell.style.cssText = 'width:100%;height:46px;cursor:pointer;text-align:center;justify-content:center;border:1px dashed #38bdf8;';
-          cell.title = '点击放入上方所选枪械的弹匣';
-          cell.innerHTML = `<div style="font-size:10px;color:#64748b;">槽位 ${i + 1}</div><div style="font-size:9px;color:#38bdf8;">+ 放弹匣</div>`;
-          cell.onclick = () => {
-            initAudio();
-            const sIdx = Number(beltPick.value);
-            const g = eqWeps[sIdx];
-            if (!g) { showToast('⚠️ 请先在右侧装备至少 1 把武器！'); return; }
-            const built = buildInGameGun(g, sIdx + 1, 0);
-            if (built.isShield && !built.shieldPistol) { showToast('🛡️ 纯防爆盾牌不需要弹匣！'); return; }
-            ld.tacticalBelt[i] = {
-              slotIdx: sIdx,
-              weaponId: built.id,
-              weaponName: built.short || built.name,
-              maxCap: Math.max(1, built.mag || 30),
-              isPistolMag: (sIdx === 2) || (built.cat === '手枪')
-            };
-            SFX.buy(); saveProfile(); renderLobby();
-            showToast(`🎗️ 已将「${built.short}」弹匣放入战术腰带 ${i + 1} 号位`);
-          };
-        }
-        beltGrid.appendChild(cell);
+      if (quickBuyMagBtn) {
+        quickBuyMagBtn.onclick = () => {
+          initAudio();
+          const sIdx = Number(beltPick.value);
+          if (sIdx < 0 || !eqWeps[sIdx]) { showToast('⚠️ 请先在右侧装备武器！'); return; }
+          window._buyMagToStash(sIdx);
+        };
       }
+
+      const renderBeltRow = (gridEl, arr, isPistolRow) => {
+        if (!gridEl) return;
+        gridEl.innerHTML = '';
+        for (let i = 0; i < arr.length; i++) {
+          const mag = arr[i];
+          const cell = document.createElement('div');
+          if (mag) {
+            cell.className = 'rig-cell filled is-ammo';
+            cell.style.cssText = 'width:100%;height:44px;cursor:pointer;text-align:center;justify-content:center;';
+            cell.title = '点击卸回仓库物品栏';
+            cell.innerHTML = `<div style="font-weight:800;font-size:10px;color:${isPistolRow ? '#facc15' : '#fde047'};">🧲 ${mag.weaponName}</div><div style="font-size:9px;color:#cbd5e1;">${mag.maxCap}发 · 卸回仓库</div>`;
+            cell.onclick = () => {
+              initAudio();
+              const removed = arr[i];
+              arr[i] = null;
+              profile.stash.push(makeMagStashItem(removed.weaponId, removed.weaponName, removed.maxCap, isPistolRow, removed.price));
+              activeStashTab = 'items';
+              SFX.drop(); saveProfile(); renderLobby();
+              showToast(`📦 已将「${removed.weaponName} ${removed.maxCap}发弹匣」卸回仓库！`);
+            };
+          } else {
+            cell.className = 'rig-cell';
+            cell.style.cssText = `width:100%;height:44px;cursor:pointer;text-align:center;justify-content:center;border:1px dashed ${isPistolRow ? '#facc15' : '#38bdf8'};`;
+            cell.title = isPistolRow ? '点击从仓库装入 1 个手枪弹匣' : '点击从仓库装入 1 个主/副武器弹匣';
+            cell.innerHTML = `<div style="font-size:9.5px;color:#64748b;">${isPistolRow ? '手枪槽 ' : '主槽 '}${i + 1}</div><div style="font-size:9px;color:${isPistolRow ? '#facc15' : '#38bdf8'};">+ 从仓库装入</div>`;
+            cell.onclick = () => {
+              initAudio();
+              const selIdx = Number(beltPick.value);
+              const selGun = eqWeps[selIdx];
+              const preferWid = selGun ? selGun.weaponId : null;
+              let stIdx = profile.stash.findIndex(it => it && it.type === 'mag' && !!it.isPistolMag === isPistolRow && preferWid && it.weaponId === preferWid);
+              if (stIdx < 0) stIdx = profile.stash.findIndex(it => it && it.type === 'mag' && !!it.isPistolMag === isPistolRow);
+              if (stIdx < 0) {
+                showToast(isPistolRow ? '⚠️ 仓库里没有手枪弹匣！请先点「+买进仓库」或去弹匣商店购买' : '⚠️ 仓库里没有主/副武器弹匣！请先点「+买进仓库」或去弹匣商店购买');
+                return;
+              }
+              const [picked] = profile.stash.splice(stIdx, 1);
+              const matchedSlot = eqWeps.findIndex(w => w && w.weaponId === picked.weaponId);
+              arr[i] = {
+                slotIdx: matchedSlot >= 0 ? matchedSlot : (isPistolRow ? 2 : 0),
+                weaponId: picked.weaponId,
+                weaponName: picked.weaponName,
+                maxCap: Math.max(1, picked.maxCap || 30),
+                isPistolMag: isPistolRow,
+                price: picked.price
+              };
+              SFX.buy(); saveProfile(); renderLobby();
+              showToast(`🎗️ 已从仓库取出「${picked.weaponName} ${picked.maxCap}发弹匣」装入${isPistolRow ? '手枪' : '主'}槽 ${i + 1}`);
+            };
+          }
+          gridEl.appendChild(cell);
+        }
+      };
+      renderBeltRow(beltGrid, ld.tacticalBelt, false);
+      renderBeltRow(pistolBeltGrid, ld.pistolBelt, true);
     }
 
     for (let s = 0; s < (rig ? rig.slots : 0); s++) {
@@ -6754,7 +6849,7 @@
       }
     } else {
       routeExtracted(safebox);
-      ld.weapons = [ makeGunInstance('m4a1') ]; ld.armorId = null; ld.armorHp = 0; ld.helmetId = null; ld.helmetHp = 0; ld.rigItems = []; ld.tacticalBelt = [null, null, null, null];
+      ld.weapons = [ makeGunInstance('m4a1') ]; ld.armorId = null; ld.armorHp = 0; ld.helmetId = null; ld.helmetHp = 0; ld.rigItems = []; ld.tacticalBelt = [null, null, null, null]; ld.pistolBelt = [null, null];
     }
     saveProfile();
 
@@ -14234,13 +14329,13 @@
               const turretTop = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.018, 10), railMat);
               turretTop.position.set(0, housingCenterY + 0.034, -0.06); optGrp.add(turretTop);
               const eyeZ = -0.06 + tubeLen * 0.5 + 0.002;
-              scopeLens = new THREE.Mesh(new THREE.CircleGeometry(0.025, 24), vrScopeDarkMat);
+              scopeLens = new THREE.Mesh(new THREE.CircleGeometry(0.028, 28), vrScopeDarkMat);
               scopeLens.position.set(0, housingCenterY, eyeZ); optGrp.add(scopeLens);
-              // 高倍镜目镜叠加高清分化线（十字/箭形/圣诞树/热成像/夜视）
-              const sRetMat = new THREE.MeshBasicMaterial({ map: makeVrScopeReticleTex(optId), transparent: true, depthWrite: false });
-              scopeReticle = new THREE.Mesh(new THREE.CircleGeometry(0.025, 24), sRetMat);
-              scopeReticle.position.set(0, housingCenterY, eyeZ + 0.0018);
-              scopeReticle.renderOrder = 15;
+              // 高倍镜目镜叠加 1024x1024 高清军用分化线（根据瞄具名自动匹配圣诞树/双粗十字/ACOG人字尖，关闭深度遮挡绝不闪烁消失！）
+              const sRetMat = new THREE.MeshBasicMaterial({ map: makeVrScopeReticleTex(optId), transparent: true, depthTest: false, depthWrite: false });
+              scopeReticle = new THREE.Mesh(new THREE.CircleGeometry(0.028, 28), sRetMat);
+              scopeReticle.position.set(0, housingCenterY, eyeZ + 0.0022);
+              scopeReticle.renderOrder = 25;
               scopeReticle.visible = false;
               optGrp.add(scopeReticle);
               // 物镜前端独立副相机挂点
@@ -15552,8 +15647,9 @@
                 const eyeInScope = xrCamScope.getWorldPosition(new THREE.Vector3());
                 scopeLens.worldToLocal(eyeInScope);
                 const offAxis = Math.hypot(eyeInScope.x, eyeInScope.y);
-                const maxOffAxis = 0.026 + eyeInScope.z * 0.11;
-                inEyebox = (eyeInScope.z > 0.035 && eyeInScope.z <= 0.36 && offAxis <= maxOffAxis);
+                // 宽容自然的真实 VR 眼盒范围（兼容左右眼瞳距偏移，抬枪大致对准即可显现高清放大与十字分化，放低/偏角则纯黑！）
+                const maxOffAxis = 0.095 + eyeInScope.z * 0.28;
+                inEyebox = (eyeInScope.z > 0.02 && eyeInScope.z <= 0.55 && offAxis <= maxOffAxis);
               } catch (ebErr) {
                 inEyebox = (vrLastScopeEyeDist > 0.04 && vrLastScopeEyeDist <= 0.28);
               }
