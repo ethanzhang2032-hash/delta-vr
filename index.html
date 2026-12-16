@@ -10546,9 +10546,9 @@
           return g;
         };
         const vrArmorVestMesh = buildArmorVest3D(4, 1.0);
-        // 穿在身上的护甲呈超薄纸片贴合胸口（不挡视线与换弹抓取；拿在手上与丢地上仍为完整3D防弹甲）
-        vrArmorVestMesh.scale.set(0.95, 0.92, 0.06);
-        vrArmorVestMesh.position.set(0, -0.35, -0.14);
+        // 穿在身上的护甲贴合胸腹部（更薄更贴身，绝不遮挡前方 4 个弹匣槽；拿在手上与丢地上仍为完整3D防弹甲）
+        vrArmorVestMesh.scale.set(0.88, 0.85, 0.05);
+        vrArmorVestMesh.position.set(0, -0.44, -0.09);
         vrArmorVestMesh.visible = false;
         vrBodyRig.add(vrArmorVestMesh);
 
@@ -10651,12 +10651,12 @@
         const vrPistolMagVisual = vrPistolMagVisuals[0];
         const pmRim = vrPistolMagRims[0];
 
-        // 胸前 4 个独立实体弹匣槽位（最多带 4 个，拿走即变空槽，绝不自动补货！）
+        // 腹部胸挂 4 个独立实体弹匣槽位（位于护甲前方清晰可见，最多带 4 个，拿走即变空槽，绝不自动补货！）
         const vrMagPouchPositions = [
-          new THREE.Vector3(-0.15, -0.38, -0.22),
-          new THREE.Vector3(-0.05, -0.38, -0.23),
-          new THREE.Vector3( 0.05, -0.38, -0.23),
-          new THREE.Vector3( 0.15, -0.38, -0.22)
+          new THREE.Vector3(-0.14, -0.44, -0.17),
+          new THREE.Vector3(-0.048, -0.44, -0.18),
+          new THREE.Vector3( 0.048, -0.44, -0.18),
+          new THREE.Vector3( 0.14, -0.44, -0.17)
         ];
         const magAccentColors = [0x22c55e, 0x22c55e, 0x38bdf8, 0xfacc15];
         const vrMagSlotAnchors = [];
@@ -13235,7 +13235,7 @@
 
             vrRightGlove.visible = true;
             vrLeftGlove.visible = true;
-            vrLaserBeam.visible = true;
+            vrLaserBeam.visible = false;
             vrWristHud.visible = true;
             vrBodyRig.visible = true;
             vrLaserMat.color.set(vrCfg.laserColor || '#22c55e');
@@ -13859,16 +13859,17 @@
           return tex;
         }
 
-        // 画中画（PiP）高倍狙击镜独立副相机 + 320x320 低开销 RenderTarget（仅靠近眼前 28cm 内唤醒渲染）
-        const vrScopeRT = new THREE.WebGLRenderTarget(256, 256, {
+        // 画中画（PiP）高倍狙击镜独立副相机 + 512x512 高清 RenderTarget（仅在特定眼盒角度内清晰放大，偏角显现纯黑！）
+        const vrScopeRT = new THREE.WebGLRenderTarget(512, 512, {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           depthBuffer: true,
           stencilBuffer: false,
         });
+        vrScopeRT.texture.anisotropy = Math.min(4, maxAniso || 4);
         let vrScopeFrameTick = 0;
         const vrScopeCam = new THREE.PerspectiveCamera(18, 1.0, 0.12, 120);
-        const vrScopeDarkMat = new THREE.MeshStandardMaterial({ color: 0x09111f, roughness: 0.08, metalness: 0.92 });
+        const vrScopeDarkMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
         const vrScopePipMat  = new THREE.MeshBasicMaterial({ map: vrScopeRT.texture });
 
         // 热成像 / 夜视镜副相机临时材质替换池（零每帧内存分配）
@@ -14224,9 +14225,11 @@
                 ring.position.set(0, housingCenterY, rz); optGrp.add(ring);
               }
               const tubeLen = (optId === 'acog3x' || optId === 'elcan4x') ? 0.20 : 0.30;
-              const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.026, tubeLen, 16), metalMat);
+              const hollowScopeMat = metalMat.clone();
+              hollowScopeMat.side = THREE.DoubleSide;
+              const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.026, tubeLen, 20, 1, true), hollowScopeMat);
               tube.rotation.x = Math.PI / 2; tube.position.set(0, housingCenterY, -0.06); optGrp.add(tube);
-              const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.030, 0.07, 16), metalMat);
+              const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.030, 0.07, 20, 1, true), hollowScopeMat);
               bell.rotation.x = Math.PI / 2; bell.position.set(0, housingCenterY, -0.06 - tubeLen * 0.5 - 0.025); optGrp.add(bell);
               const turretTop = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.018, 10), railMat);
               turretTop.position.set(0, housingCenterY + 0.034, -0.06); optGrp.add(turretTop);
@@ -15274,43 +15277,37 @@
                 fpGunRoot.rotation.set(recoil * 0.16, 0, 0);
               }
 
-              // ③ 更新红点/全息镜真视差光学准星位置（眼睛到枪口前方 15m 目标点的连线与镜片平面的精确交点）
+              // ③ 红点/全息近程瞄准镜：正中心锁定准星（左右眼同一画面无重影，与子弹射线 100% 精准归零！）
               if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.parallaxReticle && fpGunMesh.userData.parallaxLensAnchor) {
                 try {
                   fpGunRoot.updateMatrixWorld(true);
                   const anchor = fpGunMesh.userData.parallaxLensAnchor;
                   const retMesh = fpGunMesh.userData.parallaxReticle;
-                  const bnd = fpGunMesh.userData.parallaxBounds || { shape: 'circle', r: 0.025 };
                   const xrCamNow = renderer.xr.getCamera ? renderer.xr.getCamera(camera) : camera;
                   const eyeLocal = xrCamNow.getWorldPosition(new THREE.Vector3());
                   anchor.worldToLocal(eyeLocal);
-                  if (eyeLocal.z > 0.03) {
-                    // 从眼位 eyeLocal 连向 (0, 0, -15) 交镜片 z=0 的精确点
-                    const ratio = 15.0 / (eyeLocal.z + 15.0);
-                    const px = eyeLocal.x * ratio;
-                    const py = eyeLocal.y * ratio;
-                    const inBounds = (bnd.shape === 'rect')
-                      ? (Math.abs(px) <= bnd.hw && Math.abs(py) <= bnd.hh)
-                      : (Math.hypot(px, py) <= bnd.r);
-                    retMesh.visible = inBounds;
-                    if (inBounds) retMesh.position.set(px, py, -0.0015);
-                  } else {
-                    retMesh.visible = false;
-                  }
+                  // 正中心对齐，左右眼看到完全一致的中心准星；偏角过大自动隐藏
+                  const inView = eyeLocal.z > 0.03 && Math.hypot(eyeLocal.x, eyeLocal.y) <= (0.08 + eyeLocal.z * 0.45);
+                  retMesh.visible = inView;
+                  if (inView) retMesh.position.set(0, 0, -0.0015);
                 } catch (pRetErr) {}
               }
 
-              if (vrLaserBeam.parent !== fpGunRoot) {
-                fpGunRoot.add(vrLaserBeam);
-                vrLaserBeam.position.set(0, 0.065, -0.22);
-              }
               fpGunRoot.updateMatrixWorld(true);
               const qW = new THREE.Quaternion();
               fpGunRoot.getWorldQuaternion(qW);
               const upGun = new THREE.Vector3(0, 1, 0).applyQuaternion(qW).normalize();
-              fpGunRoot.getWorldPosition(eng.vrAimOrigin);
               eng.vrAimDir.set(0, 0, -1).applyQuaternion(qW).normalize();
-              eng.vrAimOrigin.addScaledVector(upGun, 0.065).addScaledVector(eng.vrAimDir, 0.22);
+              // 子弹发射原点严格归零到瞄准镜光学中心（红点/全息/高倍镜/机瞄 100% 指哪打哪！）
+              if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.parallaxLensAnchor) {
+                fpGunMesh.userData.parallaxLensAnchor.getWorldPosition(eng.vrAimOrigin);
+              } else if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.scopeFront) {
+                fpGunMesh.userData.scopeFront.getWorldPosition(eng.vrAimOrigin);
+              } else {
+                const optYNow = (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.opticY) ? fpGunMesh.userData.opticY : 0.095;
+                fpGunRoot.getWorldPosition(eng.vrAimOrigin);
+                eng.vrAimOrigin.addScaledVector(upGun, optYNow).addScaledVector(eng.vrAimDir, 0.12);
+              }
               // 计算 VR 激光束落点（与子弹命中射线完全同源共线！）
               let hitD = 28.0;
               for (let sd = 0.15; sd <= 28.0; sd += 0.10) {
@@ -15319,10 +15316,8 @@
                 const lz = eng.vrAimOrigin.z + eng.vrAimDir.z * sd;
                 if (ly <= 0.02 || ly >= 2.33 || isWall(lx, lz)) { hitD = sd; break; }
               }
-              vrLaserBeam.visible = vrInput.holdingGun && state !== 'bag';
-              vrLaserBeam.scale.set(1, 1, hitD);
-              vrLaserDot.visible = vrInput.holdingGun && state !== 'bag';
-              vrLaserDot.position.copy(eng.vrAimOrigin).addScaledVector(eng.vrAimDir, hitD - 0.03);
+              vrLaserBeam.visible = false;
+              vrLaserDot.visible = false;
             } else {
               fpGunRoot.position.set(gx, gy, gz);
               fpGunRoot.rotation.set(rx, ry, rz);
@@ -15549,12 +15544,25 @@
             const scopeReticle = udScope.scopeReticle;
             const scopeFront = udScope.scopeFront;
             const optInfo = udScope.opticInfo || player.optic;
-            const canPip = vrInput.holdingGun && state !== 'bag' && fpGunMesh.visible && scopeFront && (vrLastScopeEyeDist > 0.04 && vrLastScopeEyeDist <= 0.28);
+            // 真实高倍镜眼盒（Eyebox）：只有眼睛正对镜筒特定角度与出瞳距才显现高清放大画面，偏角一律纯黑！
+            let inEyebox = false;
+            if (vrInput.holdingGun && state !== 'bag' && fpGunMesh.visible && scopeFront && scopeLens) {
+              try {
+                const xrCamScope = renderer.xr.getCamera ? renderer.xr.getCamera(camera) : camera;
+                const eyeInScope = xrCamScope.getWorldPosition(new THREE.Vector3());
+                scopeLens.worldToLocal(eyeInScope);
+                const offAxis = Math.hypot(eyeInScope.x, eyeInScope.y);
+                const maxOffAxis = 0.026 + eyeInScope.z * 0.11;
+                inEyebox = (eyeInScope.z > 0.035 && eyeInScope.z <= 0.36 && offAxis <= maxOffAxis);
+              } catch (ebErr) {
+                inEyebox = (vrLastScopeEyeDist > 0.04 && vrLastScopeEyeDist <= 0.28);
+              }
+            }
+            const canPip = inEyebox;
             if (canPip) {
               scopeLens.material = vrScopePipMat;
               if (scopeReticle) scopeReticle.visible = true;
-              vrScopeFrameTick = (vrScopeFrameTick + 1) & 1;
-              if (vrScopeFrameTick === 0) {
+              if (true) {
               const mag = parseOpticMag(optInfo);
               const targetFov = Math.max(5.5, Math.min(26, 72 / mag));
               if (Math.abs(vrScopeCam.fov - targetFov) > 0.05) {
