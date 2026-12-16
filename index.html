@@ -829,6 +829,14 @@
         </div>
         <div id="keycase-bar" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
+      <!-- 免费永久 4 格专属战术腰带（仅限放弹匣） -->
+      <div style="margin-top:5px;background:#0e1726;border:1px solid #38bdf8;border-radius:7px;padding:6px 7px;flex-shrink:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;margin-bottom:4px;gap:6px;">
+          <span style="font-weight:800;color:#38bdf8;">🎗️ 战术腰带（免费永久 · 仅放弹匣）</span>
+          <select id="belt-gun-pick" style="background:#172130;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:10px;padding:1px 4px;"></select>
+        </div>
+        <div id="tactical-belt-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;"></div>
+      </div>
       <div class="rig-preview-box">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
           <span style="font-weight:800;color:#38bdf8;" id="rig-title">🎖️ 胸挂内部物资</span>
@@ -847,10 +855,8 @@
     <div style="display:flex;gap:10px;align-items:center;">
       <span id="career-stats" style="color:#64748b;">撤离：0 / 0</span>
       <button class="btn btn-primary deploy-btn" id="btn-vr-hub" style="padding:9px 16px;background:linear-gradient(135deg,#0ea5e9,#2563eb);">🥽 3D VR 特勤处基地（4大商店）</button>
-      <button class="btn btn-primary deploy-btn" id="btn-range" style="padding:9px 16px;">🎯 进入 VR 靶场试枪</button>
-      <button class="btn btn-success deploy-btn" id="btn-deploy">🥽 进入 VR 零号大坝</button>
-      <button class="btn btn-primary deploy-btn" id="btn-vr-range" style="padding:9px 14px;background:linear-gradient(135deg,#0d9488,#0284c7);border-color:#2dd4bf;box-shadow:0 0 12px rgba(45,212,191,0.4);">🥽 Quest 3 VR靶场</button>
-      <button class="btn btn-primary deploy-btn" id="btn-vr-deploy" style="padding:9px 16px;background:linear-gradient(135deg,#0284c7,#7c3aed);border-color:#38bdf8;box-shadow:0 0 14px rgba(56,189,248,0.45);">🥽 Quest 3 真VR部署</button>
+      <button class="btn btn-primary deploy-btn" id="btn-range" style="padding:9px 16px;background:linear-gradient(135deg,#0d9488,#0284c7);border-color:#2dd4bf;">🎯 进入 Quest 3 VR 靶场</button>
+      <button class="btn btn-success deploy-btn" id="btn-deploy" style="padding:9px 16px;">🥽 进入 VR 零号大坝</button>
       <button class="btn btn-warn deploy-btn" id="btn-coop-deploy" style="padding:9px 16px;">👥 双人一起进入游戏</button>
     </div>
   </div>
@@ -1344,32 +1350,66 @@
   }
 
   function initRaidMagazines(pObj, isRange) {
-    const counts = getMagBuyConfig();
+    const beltCfg = (profile.loadout.tacticalBelt && profile.loadout.tacticalBelt.length === 4)
+      ? profile.loadout.tacticalBelt
+      : [null, null, null, null];
+
+    pObj.beltMags = [null, null, null, null]; // 严格保留 4 个物理槽位（空就是 null）
     pObj.rigMags = [];
     let magSeq = 1;
+
+    // 1. 先给每把枪装好枪膛内原本的 1 个弹匣（纯防爆盾无副手手枪除外）
     pObj.weapons.forEach((w, slotIdx) => {
+      if (w.isShield && !w.shieldPistol) {
+        w.insertedMag = null; w.chambered = false; w.ammo = 0;
+        return;
+      }
       const cap = Math.max(1, w.mag || 30);
       const isPistolW = (slotIdx === 2) || (w.cat === '手枪');
-      // 同步特勤处弹匣商店配置（含手枪位与步枪位，靶场固定满配 5 个弹匣）
-      const wantCnt = isRange ? 5 : Math.min(5, Math.max(2, counts[slotIdx] || 3));
       const isT6 = requiresT6Ammo(w.id) || (canUseT6Ammo(w.id) && pObj.reserveT6 > 0);
-      const firstAmmo = isRange ? cap : Math.min(cap, w.ammo || cap);
-      w.insertedMag = { id: 'mag_' + (magSeq++), slotIdx, isPistolMag: isPistolW, weaponId: w.id, weaponName: w.short || w.name, maxCap: cap, ammo: firstAmmo, isT6 };
+      const firstAmmo = isRange ? cap : Math.min(cap, w.ammo ?? 0);
+      w.insertedMag = {
+        id: 'mag_' + (magSeq++), slotIdx, isPistolMag: isPistolW,
+        weaponId: w.id, weaponName: w.short || w.name,
+        maxCap: cap, ammo: firstAmmo, isT6
+      };
       w.chambered = firstAmmo > 0;
       w.ammo = firstAmmo;
-      for (let m = 1; m < wantCnt; m++) {
-        let fill = 0;
-        if (isRange) {
-          fill = cap;
-        } else {
-          const resKey = isT6 ? 'reserveT6' : 'reserve';
-          const avail = Math.max(0, pObj[resKey] || 0);
-          fill = Math.min(cap, avail);
-          pObj[resKey] = Math.max(0, avail - fill);
-        }
-        pObj.rigMags.push({ id: 'mag_' + (magSeq++), slotIdx, isPistolMag: isPistolW, weaponId: w.id, weaponName: w.short || w.name, maxCap: cap, ammo: fill, isT6 });
-      }
     });
+
+    // 2. 严格按局外 4 格战术腰带填充备用弹匣（没放的槽位保持 null，局内就是空的）
+    for (let i = 0; i < 4; i++) {
+      const slotCfg = beltCfg[i];
+      if (!slotCfg) {
+        pObj.beltMags[i] = null;
+        continue;
+      }
+      const isT6 = requiresT6Ammo(slotCfg.weaponId) || (canUseT6Ammo(slotCfg.weaponId) && pObj.reserveT6 > 0);
+      let fill = 0;
+      if (isRange) {
+        fill = slotCfg.maxCap;
+      } else {
+        const resKey = isT6 ? 'reserveT6' : 'reserve';
+        const avail = Math.max(0, pObj[resKey] || 0);
+        fill = Math.min(slotCfg.maxCap, avail);
+        pObj[resKey] = Math.max(0, avail - fill);
+      }
+      const magObj = {
+        id: 'mag_belt_' + (magSeq++),
+        beltSlot: i,
+        pouchIdx: i,
+        slotIdx: slotCfg.slotIdx,
+        isPistolMag: !!slotCfg.isPistolMag,
+        weaponId: slotCfg.weaponId,
+        weaponName: slotCfg.weaponName,
+        maxCap: slotCfg.maxCap,
+        ammo: fill,
+        isT6
+      };
+      pObj.beltMags[i] = magObj;
+      pObj.rigMags.push(magObj);
+    }
+
     if (pObj.weapons[0]) {
       pObj.ammo = pObj.weapons[0].insertedMag ? pObj.weapons[0].insertedMag.ammo : 0;
       pObj.maxAmmo = pObj.weapons[0].mag;
@@ -2200,9 +2240,14 @@
   let toastTimer = null;
   function showToast(msg) {
     const el = document.getElementById('toast');
-    el.textContent = msg; el.style.display = 'block';
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
+    if (el) {
+      el.textContent = msg; el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
+    }
+    if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive && threeEngine.showVrToast) {
+      try { threeEngine.showVrToast(msg); } catch (e) {}
+    }
   }
   let hitPopTimer = null;
   function showHitPopup(text, isHead) {
@@ -4131,6 +4176,65 @@
       }
     }
 
+    // ---------- 免费永久 4 格专属战术腰带（仅放弹匣） ----------
+    if (!Array.isArray(ld.tacticalBelt) || ld.tacticalBelt.length !== 4) {
+      ld.tacticalBelt = [null, null, null, null];
+    }
+    const beltPick = document.getElementById('belt-gun-pick');
+    const beltGrid = document.getElementById('tactical-belt-grid');
+    if (beltPick && beltGrid) {
+      const eqWeps = ld.weapons || [];
+      const prevPick = beltPick.value;
+      beltPick.innerHTML = eqWeps.length
+        ? eqWeps.map((g, i) => {
+            const wd = WEAPON_CATALOG.find(x => x.id === g.weaponId) || WEAPON_CATALOG[0];
+            return `<option value="${i}">装入 ${i + 1}号·${wd.short} 弹匣</option>`;
+          }).join('')
+        : '<option value="-1">请先装备武器</option>';
+      if (prevPick && eqWeps[Number(prevPick)]) beltPick.value = prevPick;
+
+      beltGrid.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const mag = ld.tacticalBelt[i];
+        const cell = document.createElement('div');
+        if (mag) {
+          cell.className = 'rig-cell filled is-ammo';
+          cell.style.cssText = 'width:100%;height:46px;cursor:pointer;text-align:center;justify-content:center;';
+          cell.title = '点击卸下该弹匣（该槽位局内将变空）';
+          cell.innerHTML = `<div style="font-weight:800;font-size:10px;color:#fde047;">🧲 ${mag.weaponName}</div><div style="font-size:9px;color:#cbd5e1;">${mag.maxCap}发 · 点此卸下</div>`;
+          cell.onclick = () => {
+            initAudio();
+            ld.tacticalBelt[i] = null;
+            SFX.drop(); saveProfile(); renderLobby();
+            showToast(`🎗️ 已清空战术腰带 ${i + 1} 号槽位（局内该位将空置）`);
+          };
+        } else {
+          cell.className = 'rig-cell';
+          cell.style.cssText = 'width:100%;height:46px;cursor:pointer;text-align:center;justify-content:center;border:1px dashed #38bdf8;';
+          cell.title = '点击放入上方所选枪械的弹匣';
+          cell.innerHTML = `<div style="font-size:10px;color:#64748b;">槽位 ${i + 1}</div><div style="font-size:9px;color:#38bdf8;">+ 放弹匣</div>`;
+          cell.onclick = () => {
+            initAudio();
+            const sIdx = Number(beltPick.value);
+            const g = eqWeps[sIdx];
+            if (!g) { showToast('⚠️ 请先在右侧装备至少 1 把武器！'); return; }
+            const built = buildInGameGun(g, sIdx + 1, 0);
+            if (built.isShield && !built.shieldPistol) { showToast('🛡️ 纯防爆盾牌不需要弹匣！'); return; }
+            ld.tacticalBelt[i] = {
+              slotIdx: sIdx,
+              weaponId: built.id,
+              weaponName: built.short || built.name,
+              maxCap: Math.max(1, built.mag || 30),
+              isPistolMag: (sIdx === 2) || (built.cat === '手枪')
+            };
+            SFX.buy(); saveProfile(); renderLobby();
+            showToast(`🎗️ 已将「${built.short}」弹匣放入战术腰带 ${i + 1} 号位`);
+          };
+        }
+        beltGrid.appendChild(cell);
+      }
+    }
+
     for (let s = 0; s < (rig ? rig.slots : 0); s++) {
       const it = rList[s];
       const cell = document.createElement('div');
@@ -4177,7 +4281,7 @@
         ? `<span style="color:#facc15;">🎟️ 凭通行证可进</span><br><span style="font-size:10px;color:#fde047;">持有 ${spacePasses} 张(消耗1张)</span>`
         : `<span style="color:#f87171;">需 3组红弹(180发)</span><br><span style="font-size:10px;color:#fca5a5;">差 ${180 - curT6} 发或买通行证</span>`);
     const dep = document.getElementById('btn-deploy');
-    dep.textContent = selectedMode === 'space' ? '进入【🚀 机密】航天基地' : (selectedMode === 'secret' ? '进入【机密】零号大坝' : (selectedMode === 'night' ? '进入【🌙 黑夜】零号大坝' : '进入【普通】零号大坝'));
+    dep.textContent = selectedMode === 'space' ? '🥽 VR 部署【🚀 机密】航天基地' : (selectedMode === 'secret' ? '🥽 VR 部署【机密】零号大坝' : (selectedMode === 'night' ? '🥽 VR 部署【🌙 黑夜】零号大坝' : '🥽 VR 部署【普通】零号大坝'));
     dep.className = 'btn deploy-btn ' + (selectedMode === 'space' ? 'btn-primary' : (selectedMode === 'secret' ? 'btn-danger' : (selectedMode === 'night' ? 'btn-primary' : 'btn-success')));
   }
 
@@ -4365,8 +4469,8 @@
     const tmp = buildInGameGun(g, slotNum, 0);
     const useT6 = requiresT6Ammo(tmp.id) || (canUseT6Ammo(tmp.id) && (isUnlimited ? getTotalRigT6Ammo() > 0 : false));
     tmp.usesT6 = useT6;
-    tmp.ammo = tmp.isShield ? 0 : (isUnlimited ? tmp.mag : Math.min(tmp.mag, useT6 ? (player ? player.reserveT6 : tmp.mag) : (player ? player.reserve : tmp.mag)));
-    if (!tmp.isShield) {
+    tmp.ammo = (tmp.isShield && !tmp.shieldPistol) ? 0 : (isUnlimited ? tmp.mag : Math.min(tmp.mag, useT6 ? (player ? player.reserveT6 : tmp.mag) : (player ? player.reserve : tmp.mag)));
+    if (!tmp.isShield || tmp.shieldPistol) {
       tmp.insertedMag = { id: 'mag_rt_' + Date.now() + '_' + Math.floor(Math.random() * 1000), slotIdx: Math.max(0, (slotNum || 1) - 1), isPistolMag: (tmp.cat === '手枪'), weaponId: tmp.id, weaponName: tmp.short || tmp.name, maxCap: Math.max(1, tmp.mag || 30), ammo: tmp.ammo, isT6: !!tmp.usesT6 };
       tmp.chambered = tmp.ammo > 0;
     } else {
@@ -4479,6 +4583,12 @@
 
   function startRange(skipPointerLock = false) {
     initAudio();
+    if (typeof vrInput !== 'undefined') {
+      Object.assign(vrInput, {
+        moveX: 0, moveY: 0, sprint: false, ads: false, fire: false, semiLock: false,
+        holdingGun: false, heldMag: null, heldGrenade: null, heldArmor: null, heldGear: null, twoHanding: false
+      });
+    }
     isRangeMode = true;
     rangeStats = { lastDmg: 0, totalDmg: 0, hits: 0, heads: 0 };
     MAP = RANGE_MAP_STR.map(r => r.split('').map(Number));
@@ -4523,6 +4633,12 @@
     if (coopRole === 'guest') {
       coopRequestJoinRaid();
       return;
+    }
+    if (typeof vrInput !== 'undefined') {
+      Object.assign(vrInput, {
+        moveX: 0, moveY: 0, sprint: false, ads: false, fire: false, semiLock: false,
+        holdingGun: false, heldMag: null, heldGrenade: null, heldArmor: null, heldGear: null, twoHanding: false
+      });
     }
     isRangeMode = false;
     const mode = MAP_MODES[selectedMode], isSpace = selectedMode === 'space', isSecret = selectedMode === 'secret' || selectedMode === 'night' || isSpace;
@@ -5054,12 +5170,16 @@
       } else if (use3DProj && threeEngine.spawnPhysShell) {
         threeEngine.spawnPhysShell();
       }
-      if (use3DProj && threeEngine.applyBulletImpulse) threeEngine.applyBulletImpulse(baseAimX, baseAimY, W, H);
-      if (!has3DPhysShell) {
+      if (isVrNow && threeEngine.applyBulletImpulseRay && threeEngine.vrAimOrigin && threeEngine.vrAimDir) {
+        threeEngine.applyBulletImpulseRay(threeEngine.vrAimOrigin, threeEngine.vrAimDir);
+      } else if (use3DProj && threeEngine.applyBulletImpulse) {
+        threeEngine.applyBulletImpulse(baseAimX, baseAimY, W, H);
+      }
+      if (!has3DPhysShell && !isVrNow) {
         const ejX = W * (0.68 - adsLerp * 0.12), ejY = H * (0.77 - adsLerp * 0.02);
         shellCasings.push({ x: ejX, y: ejY, vx: 165 + Math.random() * 110, vy: -145 - Math.random() * 85, rot: Math.random() * 6, vr: 14 + Math.random() * 10, life: 0.55 });
       }
-      setTimeout(() => SFX.shellClink(), 310);
+      if (!isVrNow) setTimeout(() => SFX.shellClink(), 310);
     }
     if (w.cat === '狙击步枪' || w.id === 'awm' || w.id === 'm82') SFX.sniper(silenced);
     else if (w.cat === '霰弹枪') SFX.shotgun();
@@ -6634,7 +6754,7 @@
       }
     } else {
       routeExtracted(safebox);
-      ld.weapons = [ makeGunInstance('m4a1') ]; ld.armorId = null; ld.armorHp = 0; ld.helmetId = null; ld.helmetHp = 0; ld.rigItems = [];
+      ld.weapons = [ makeGunInstance('m4a1') ]; ld.armorId = null; ld.armorHp = 0; ld.helmetId = null; ld.helmetHp = 0; ld.rigItems = []; ld.tacticalBelt = [null, null, null, null];
     }
     saveProfile();
 
@@ -10674,8 +10794,8 @@
             const spdR = (isLiveRound ? 1.35 : 1.85) + Math.random() * 0.65;
             const spdU = (isLiveRound ? 0.95 : 1.25) + Math.random() * 0.45;
             const vel = rightV.multiplyScalar(spdR).addScaledVector(upV, spdU).addScaledVector(fwdV, (Math.random() - 0.5) * 0.4);
-            vrShells3D.push({ mesh: m, vel, rotV: new THREE.Vector3(14 + Math.random() * 10, 11 + Math.random() * 9, 13 + Math.random() * 8), life: 2.4 });
-            if (vrShells3D.length > 14) {
+            vrShells3D.push({ mesh: m, vel, rotV: new THREE.Vector3(14 + Math.random() * 10, 11 + Math.random() * 9, 13 + Math.random() * 8), life: 4.5, clinked: false });
+            if (vrShells3D.length > 36) {
               const old = vrShells3D.shift();
               dynGroup.remove(old.mesh);
             }
@@ -10836,10 +10956,70 @@
           vrPromptTex.needsUpdate = true;
         };
 
+        const vrRigLastRenderPos = new THREE.Vector3();
+        const vrRigLastRenderQuat = new THREE.Quaternion();
+        let vrRigLastRenderValid = false;
+        const _vrHeadLocalPos = new THREE.Vector3(0, 1.45, 0);
+        const _vrHeadLocalQuat = new THREE.Quaternion();
+        const getVrHeadLocal = () => {
+          const isPresenting = !!(renderer.xr && renderer.xr.isPresenting);
+          if (!isPresenting || !vrRigLastRenderValid) {
+            _vrHeadLocalPos.set(0, 1.45, 0);
+            _vrHeadLocalQuat.identity();
+            return { pos: _vrHeadLocalPos, quat: _vrHeadLocalQuat };
+          }
+          const xrCam = (renderer.xr && typeof renderer.xr.getCamera === 'function') ? renderer.xr.getCamera(camera) : camera;
+          const wPos = new THREE.Vector3();
+          const wQuat = new THREE.Quaternion();
+          if (xrCam && xrCam.matrixWorld) {
+            wPos.setFromMatrixPosition(xrCam.matrixWorld);
+            wQuat.setFromRotationMatrix(xrCam.matrixWorld);
+          } else {
+            wPos.copy(camera.position);
+            wQuat.copy(camera.quaternion);
+          }
+          const invQ = vrRigLastRenderQuat.clone().conjugate();
+          _vrHeadLocalPos.copy(wPos).sub(vrRigLastRenderPos).applyQuaternion(invQ);
+          _vrHeadLocalQuat.copy(invQ).multiply(wQuat);
+          if (!isFinite(_vrHeadLocalPos.x) || !isFinite(_vrHeadLocalPos.y) || !isFinite(_vrHeadLocalPos.z) || Math.hypot(_vrHeadLocalPos.x, _vrHeadLocalPos.z) > 6.0) {
+            _vrHeadLocalPos.set(0, 1.45, 0);
+          }
+          if (_vrHeadLocalPos.y < 0.3 || _vrHeadLocalPos.y > 2.4) _vrHeadLocalPos.y = 1.45;
+          return { pos: _vrHeadLocalPos, quat: _vrHeadLocalQuat };
+        };
+
+        // 🥽 Quest 3 真 VR 3D 浮空提示条（确保扣扳机没弹匣/未上膛等提示在头显里清晰可见！）
+        const vrToastCanvas = document.createElement('canvas');
+        vrToastCanvas.width = 640; vrToastCanvas.height = 96;
+        const vrToastCtx = vrToastCanvas.getContext('2d');
+        const vrToastTex = new THREE.CanvasTexture(vrToastCanvas);
+        const vrToastMat = new THREE.MeshBasicMaterial({ map: vrToastTex, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+        const vrToastMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.102), vrToastMat);
+        vrToastMesh.renderOrder = 999;
+        vrToastMesh.visible = false;
+        vrRig.add(vrToastMesh);
+        let vrToastUntil = 0;
+        eng.showVrToast = (msg) => {
+          const txt = String(msg || '').slice(0, 44);
+          if (!txt) return;
+          const c = vrToastCtx;
+          c.clearRect(0, 0, 640, 96);
+          c.fillStyle = 'rgba(2, 6, 23, 0.88)';
+          c.fillRect(4, 4, 632, 88);
+          c.strokeStyle = '#38bdf8'; c.lineWidth = 4;
+          c.strokeRect(4, 4, 632, 88);
+          c.fillStyle = '#f8fafc'; c.font = 'bold 24px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText(txt, 320, 48);
+          c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+          vrToastTex.needsUpdate = true;
+          vrToastUntil = performance.now() + 3000;
+          vrToastMesh.visible = true;
+        };
+
         const placeVrBagInFrontOfHead = () => {
-          const headPos = camera.position.clone();
-          if (headPos.y < 0.3) headPos.y = 1.45;
-          const eul = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+          const hl = getVrHeadLocal();
+          const headPos = hl.pos.clone();
+          const eul = new THREE.Euler().setFromQuaternion(hl.quat, 'YXZ');
           const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, eul.y, 0));
           vrBagPanel.position.copy(headPos).addScaledVector(fwd, 1.15);
           vrBagPanel.position.y = headPos.y - 0.05;
@@ -11636,8 +11816,9 @@
         const syncVrRigWithRoomScaleCollision = (applyRoomWalk) => {
           if (!player) return;
           if (camera.parent !== vrRig) vrRig.add(camera);
-          const hx = camera.position.x || 0;
-          const hz = camera.position.z || 0;
+          const hl = getVrHeadLocal();
+          const hx = hl.pos.x || 0;
+          const hz = hl.pos.z || 0;
           const yaw = -player.angle - Math.PI / 2;
           const cy = Math.cos(yaw), sy = Math.sin(yaw);
           if (applyRoomWalk && vrHmdPrev.valid && state === 'playing') {
@@ -11665,7 +11846,7 @@
           vrRig.rotation.set(0, yaw, 0);
           vrRig.updateMatrixWorld(true);
         };
-        eng.resetVrHmdAnchor = () => { vrHmdPrev.valid = false; };
+        eng.resetVrHmdAnchor = () => { vrHmdPrev.valid = false; vrRigLastRenderValid = false; };
         eng.openVrBag = () => {
           placeVrBagInFrontOfHead();
           vrBagPanel.visible = true;
@@ -11706,11 +11887,16 @@
             if (sh.life <= 0) { dynGroup.remove(sh.mesh); vrShells3D.splice(si, 1); continue; }
             sh.vel.y -= 9.8 * dt;
             sh.mesh.position.addScaledVector(sh.vel, dt);
-            if (sh.mesh.position.y < 0.015) {
-              sh.mesh.position.y = 0.015;
+            if (sh.mesh.position.y < 0.012) {
+              sh.mesh.position.y = 0.012;
+              if (!sh.clinked) {
+                sh.clinked = true;
+                try { if (typeof SFX !== 'undefined' && SFX.shellClink) SFX.shellClink(); } catch (e) {}
+              }
               sh.vel.y = Math.abs(sh.vel.y) * 0.35;
-              sh.vel.x *= 0.65; sh.vel.z *= 0.65;
-              sh.rotV.multiplyScalar(0.5);
+              if (sh.vel.y < 0.12) sh.vel.y = 0;
+              sh.vel.x *= 0.62; sh.vel.z *= 0.62;
+              sh.rotV.multiplyScalar(0.45);
             }
             sh.mesh.rotation.x += sh.rotV.x * dt;
             sh.mesh.rotation.y += sh.rotV.y * dt;
@@ -11739,9 +11925,9 @@
           let chestL = new THREE.Vector3(0, 1.23, -0.22), chestGripL = new THREE.Vector3(0.10, 1.16, -0.22), backL = new THREE.Vector3(0.18, 1.4, 0.25), hipL = new THREE.Vector3(-0.22, 0.93, -0.10), nadeL = new THREE.Vector3(0.22, 0.95, -0.15), magPouchL = new THREE.Vector3(0, 1.07, -0.22);
           const totalNades = (player.frags || 0) + (player.impacts || 0) + (player.smokesNade || 0);
           try {
-            const headPosLocal = camera.position.clone();
-            if (headPosLocal.y < 0.3) headPosLocal.y = 1.45; // 若未提供身高则用标准站姿高度
-            const headEulerLocal = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+            const hlBody = getVrHeadLocal();
+            const headPosLocal = hlBody.pos.clone();
+            const headEulerLocal = new THREE.Euler().setFromQuaternion(hlBody.quat, 'YXZ');
             vrBodyRig.position.set(headPosLocal.x, headPosLocal.y, headPosLocal.z);
             vrBodyRig.rotation.set(0, headEulerLocal.y, 0);
             vrBodyRig.visible = true;
@@ -12868,8 +13054,8 @@
 
               // 双手同时按握把键物理交互：1) 双手放头顶往下扒拉摘头盔；2) 双手空手绕到屁股后方同时抓握卸下背包！
               if (state === 'playing' && !vrInput.holdingGun && !vrInput.heldMag && !vrInput.heldGrenade && !vrInput.heldArmor && !vrInput.heldGear && vrInput.prevBtn.lGrip && rGripNow && (vrInput.gearSnapCd || 0) <= 0) {
-                const headRef = camera.position.clone();
-                if (headRef.y < 0.3) headRef.y = 1.45;
+                const hlGrab = getVrHeadLocal();
+                const headRef = hlGrab.pos.clone();
                 // A) 双手在头部两侧/头顶 -> 扒拉摘下头盔！
                 if (player.helmId && player.helm > 0 && lLocal.distanceTo(headRef) < 0.36 && rLocal.distanceTo(headRef) < 0.36) {
                   const hd = HELMET_TIERS.find(x => x.id === player.helmId) || HELMET_TIERS[0];
@@ -12882,7 +13068,7 @@
                   showToast(`🪖 双手已摘下头盔「${vrInput.heldGear.name}」！贴头自动戴回 / 右肩塞包 / 松手丢地`);
                 } else if (player.bag && player.bag.id) {
                   // B) 双手空手绕到屁股后方同时按左右握把 -> 物理取下背包（包内物品跟着背包一起，只能丢地上或背回）！
-                  const invQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -(new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y), 0));
+                  const invQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -(new THREE.Euler().setFromQuaternion(hlGrab.quat, 'YXZ').y), 0));
                   const relL = lLocal.clone().sub(headRef).applyQuaternion(invQ);
                   const relR = rLocal.clone().sub(headRef).applyQuaternion(invQ);
                   if (relL.z > 0.06 && relR.z > 0.06 && relL.y < -0.15 && relR.y < -0.15) {
@@ -12929,6 +13115,7 @@
               if (state === 'lobby') return false;
             }
             vrHmdPrev.valid = false;
+            vrRigLastRenderValid = false;
 
             // 关键修复1：在 requestSession 前确保 WebGL 上下文已开启 XR 兼容模式，且显示 3D 画布！
             eng.canvas.style.display = 'block';
@@ -12984,6 +13171,8 @@
 
             session.addEventListener('end', () => {
               eng.vrActive = false;
+              vrRigLastRenderValid = false;
+              vrHmdPrev.valid = false;
               vrRightGlove.visible = false;
               vrLeftGlove.visible = false;
               vrLaserBeam.visible = false;
@@ -14366,6 +14555,26 @@
           } catch (e) {}
         };
 
+        eng.applyBulletImpulseRay = (origin, dir) => {
+          if (!physWorld || !physProps.length || !origin || !dir) return;
+          try {
+            const rayDir = dir.clone().normalize();
+            for (const p of physProps) {
+              const toP = new THREE.Vector3(p.body.position.x - origin.x, p.body.position.y - origin.y, p.body.position.z - origin.z);
+              const proj = toP.dot(rayDir);
+              if (proj > 0.25 && proj < 28) {
+                const closest = origin.clone().addScaledVector(rayDir, proj);
+                const miss = closest.distanceTo(new THREE.Vector3(p.body.position.x, p.body.position.y, p.body.position.z));
+                if (miss <= p.r + 0.10) {
+                  if (typeof p.body.wakeUp === 'function') p.body.wakeUp();
+                  p.body.applyImpulse(new CANNON.Vec3(rayDir.x * 16, rayDir.y * 16 + 3.5, rayDir.z * 16), new CANNON.Vec3(closest.x, closest.y, closest.z));
+                  break;
+                }
+              }
+            }
+          } catch (e) {}
+        };
+
         eng.applyBulletImpulse = (sx, sy, W, H) => {
           if (!physWorld || !physProps.length || !W || !H) return;
           try {
@@ -14768,6 +14977,22 @@
           if (camera.parent !== vrRig) vrRig.add(camera);
           if (isVrNow) {
             syncVrRigWithRoomScaleCollision(false);
+            // 每帧渲染前再次把身上装备槽（vrBodyRig）零延迟死锁在玩家身体局部原点，保证穿戴装备与人完全粘成一体！
+            const hlNow = getVrHeadLocal();
+            const hEulNow = new THREE.Euler().setFromQuaternion(hlNow.quat, 'YXZ');
+            vrBodyRig.position.set(hlNow.pos.x, hlNow.pos.y, hlNow.pos.z);
+            vrBodyRig.rotation.set(0, hEulNow.y, 0);
+            vrBodyRig.updateMatrixWorld(true);
+            if (vrToastMesh.visible) {
+              if (performance.now() > vrToastUntil) {
+                vrToastMesh.visible = false;
+              } else {
+                const fwdT = new THREE.Vector3(0, 0, -1).applyQuaternion(hlNow.quat);
+                const downT = new THREE.Vector3(0, -1, 0).applyQuaternion(hlNow.quat);
+                vrToastMesh.position.copy(hlNow.pos).addScaledVector(fwdT, 0.95).addScaledVector(downT, 0.22);
+                vrToastMesh.quaternion.copy(hlNow.quat);
+              }
+            }
             if (fpGunRoot && fpGunRoot.parent !== vrRightMount) {
               vrRightMount.add(fpGunRoot);
               fpGunRoot.visible = true;
@@ -15421,6 +15646,11 @@
             }
           }
           renderer.render(scene, camera);
+          if (isVrNow) {
+            vrRigLastRenderPos.copy(vrRig.position);
+            vrRigLastRenderQuat.copy(vrRig.quaternion);
+            vrRigLastRenderValid = true;
+          }
           eng._renderedThisFrame = true;
           return 12;
         };
