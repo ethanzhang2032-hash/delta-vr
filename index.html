@@ -1312,6 +1312,28 @@
   </div>
 </div>
 
+<!-- 🔭 瞄准镜详细数据与内镜分划板样式预览弹窗 -->
+<div id="optic-detail-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this && window.closeOpticDetailModal) window.closeOpticDetailModal()">
+  <div style="width:min(460px,96vw);background:linear-gradient(180deg,#0f172a,#090f1d);border:1.5px solid #38bdf8;border-radius:14px;box-shadow:0 22px 60px rgba(0,0,0,0.75);overflow:hidden;color:#e2e8f0;font-family:inherit;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 15px;background:rgba(15,23,42,0.95);border-bottom:1px solid #1e293b;">
+      <div>
+        <div id="optic-detail-name" style="font-size:15px;font-weight:800;color:#f8fafc;">瞄准镜详情</div>
+        <div id="optic-detail-sub" style="font-size:11px;color:#38bdf8;margin-top:2px;">内镜样式与战术参数</div>
+      </div>
+      <button class="btn btn-secondary" style="padding:5px 11px;font-size:12px;" onclick="if(window.closeOpticDetailModal) window.closeOpticDetailModal()">✕ 关闭</button>
+    </div>
+    <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;flex-direction:column;align-items:center;background:#020617;border:1px solid #1e293b;border-radius:12px;padding:12px;">
+        <canvas id="optic-detail-canvas" width="240" height="240" style="width:210px;height:210px;border-radius:50%;border:2px solid #334155;box-shadow:0 0 24px rgba(56,189,248,0.18);background:#000;"></canvas>
+        <div id="optic-detail-reticle-name" style="margin-top:9px;font-size:12px;font-weight:800;color:#facc15;text-align:center;">内镜样式</div>
+        <div id="optic-detail-reticle-desc" style="margin-top:3px;font-size:11px;color:#94a3b8;text-align:center;line-height:1.45;"></div>
+      </div>
+      <div id="optic-detail-stats" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.5px;"></div>
+      <div id="optic-detail-desc" style="background:#111c2d;border:1px solid #1e293b;border-radius:8px;padding:9px 11px;font-size:11.5px;color:#cbd5e1;line-height:1.5;"></div>
+    </div>
+  </div>
+</div>
+
 <script>
 (() => {
   // ========== 🥽 Meta Quest 3 WebXR 真VR配置与手柄输入状态 ==========
@@ -1337,6 +1359,7 @@
     magWellSnapCd: 0,
     rackCd: 0,
     twoHanding: false,
+    twoHandMode: null,
     magPouchSnapCd: 0,
     packTimer: 0,
     lHandPrevPos: null,
@@ -1768,6 +1791,280 @@
   ];
   let activeGsCat = 'muzzleId';
   let activeOpticSub = 'all';
+  function getOpticReticleMeta(optId) {
+    const id = optId || 'iron';
+    if (id === 'iron') return { style: '精简机械准星（荧光绿前准星）', note: '无镜片遮挡，开放式照门与荧光绿柱状准星，近战极速抬枪。', frame: '机械开放式' };
+    if (id === 'reddot') return { style: '微型圆框红点（2 MOA 中心红点）', note: '极细金属圆框配高对比度发光红点，视野通透。', frame: '微型圆框反射镜' };
+    if (id === 'rmr') return { style: 'RMR 拱形红点（3.25 MOA 红点）', note: '现实 Trijicon RMR 开放拱形护框，清晰红点居中归零。', frame: '拱形开放反射镜' };
+    if (id === 'greendot') return { style: '翡翠绿点微反射准星', note: '高亮度翡翠绿中心点，白墙与强光环境下极易辨识。', frame: '微型反射镜' };
+    if (id === 'kobra') return { style: '眼镜蛇俄式 T 型三叉红线', note: '底部与左右三向红色引导线，中心镂空不遮挡目标。', frame: '开放反射镜' };
+    if (id === 'reflex') return { style: '开放式全景红点准星', note: '超窄边框大视野，中心精密红点，近战拉枪极快。', frame: '开放式全景镜' };
+    if (id === 'holo') return { style: 'EOTech 经典 65 MOA 全息红环 + 中心点', note: '经典四向刻度外环 + 1 MOA 中心点，近战套人、中距精确点射。', frame: '矩形全息护罩' };
+    if (id === 'diamond_holo') return { style: '霓虹品红双菱形全息准星', note: '内外双层霓虹菱形框 + 亮白中心点，视觉辨识度极高。', frame: '菱形护框全息镜' };
+    if (id === 'cat_holo') return { style: '樱花粉光环中心准星（猫耳护框）', note: '柔和樱花粉圆环配中心亮粉点，趣味猫耳外形。', frame: '猫耳战术全息镜' };
+    if (id === 'panoholo') return { style: '青蓝全景激光圆环 + 两侧测距刻线', note: '宽幅青蓝环状全息，左右附带简易横向提前量刻线。', frame: '宽幅全景全息镜' };
+    if (id === 'hex_reflex') return { style: '蜂巢金黄箭形准星', note: '六边形蜂巢护框配高对比金黄人字箭尖，锁头利器。', frame: '六边形反射镜' };
+    if (id === 'prism_cross') return { style: '琥珀星芒十字标尺', note: '八角棱镜视野，琥珀色高能发光细十字配四向刻度。', frame: '八角棱镜' };
+    if (id === 'hybrid2x') return { style: '双环战术全息 2× 标尺', note: '65 MOA 外环 + 内圈 2× 弹道下坠点，中近距离通吃。', frame: '2× 混合全息镜' };
+    if (id === 'cyber_hud') return { style: '赛博青蓝 HUD 方框投影 + 实时测距', note: '无框全息投影界面，四角方框锁定与中心十字光点。', frame: '无框全息 HUD' };
+    if (id === 'ai_tracker') return { style: '零号原型 AI 蓝光锁定方框', note: '未来科技追踪准星，支持目标锁定框与实时测距。', frame: 'AI 智能全息镜' };
+    if (id === 'sniper10x' || id === 'sniper12x' || id === 'rangefinder8x' || id === 'thermal_sniper') {
+      return { style: '精密测距“圣诞树”MRAD 网格分划板', note: '中心精准十字下方布满密位点阵与风偏刻度，支持免拧旋钮直瞄远距弹道下坠。', frame: '掏空高倍狙击镜筒（PiP 放大）' };
+    }
+    if (id === 'acog3x' || id === 'lpvo6x' || id === 'nvg6x') {
+      return { style: '制式 ACOG 发光人字尖 + PSO-1 抛物线测距弧', note: '中心发光红/绿人字尖（Chevron）配下方弹道刻度与左侧身高比例抛物线测距弧。', frame: '掏空战术高倍镜筒（PiP 放大）' };
+    }
+    if (id === 'elcan4x' || id === 'sniper8x' || id === 'thermal') {
+      return { style: '经典双粗十字线（Duplex）+ Mil-Dot 密位点', note: '外粗内细经典十字线配高精密密位点与中心红点，视野干净通透、快速锁敌。', frame: '掏空战术高倍镜筒（PiP 放大）' };
+    }
+    return { style: '标准光学准星', note: '清晰中心点瞄准分划。', frame: '标准光学镜' };
+  }
+
+  function drawOpticDetailReticle(canvas, optId) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const S = canvas.width || 240;
+    const cx = S * 0.5, cy = S * 0.5, R = S * 0.45;
+    ctx.clearRect(0, 0, S, S);
+    const opt = getAttach('opticId', optId);
+    const isThermal = !!(opt && opt.thermal);
+    const isNvg = !!(opt && opt.nvg);
+    const isTube = !!(opt && opt.tube);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
+    ctx.clip();
+    const bg = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.05);
+    if (isThermal) {
+      bg.addColorStop(0, '#132a4f'); bg.addColorStop(0.75, '#091830'); bg.addColorStop(1, '#020612');
+    } else if (isNvg) {
+      bg.addColorStop(0, '#134e2a'); bg.addColorStop(0.75, '#072a16'); bg.addColorStop(1, '#021007');
+    } else if (isTube) {
+      bg.addColorStop(0, '#1e293b'); bg.addColorStop(0.78, '#0f172a'); bg.addColorStop(1, '#020617');
+    } else {
+      bg.addColorStop(0, '#1a273a'); bg.addColorStop(0.85, '#0f172a'); bg.addColorStop(1, '#060c18');
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, S, S);
+
+    ctx.strokeStyle = isNvg ? 'rgba(74,222,128,0.14)' : (isThermal ? 'rgba(253,224,71,0.12)' : 'rgba(148,163,184,0.14)');
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, cy + R * 0.18); ctx.lineTo(S, cy + R * 0.18); ctx.stroke();
+
+    const glowDot = (r, col) => {
+      ctx.save();
+      ctx.shadowColor = col; ctx.shadowBlur = 10;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    };
+
+    if (isTube) {
+      const isTree = (optId === 'sniper10x' || optId === 'sniper12x' || optId === 'rangefinder8x' || optId === 'thermal_sniper');
+      const isArc  = (optId === 'acog3x' || optId === 'lpvo6x' || optId === 'nvg6x');
+      const mainCol = isThermal ? '#fef08a' : (isNvg ? '#4ade80' : '#0b0f17');
+      const glowCol = isThermal ? '#facc15' : (isNvg ? '#4ade80' : '#ef4444');
+      ctx.strokeStyle = isThermal || isNvg ? mainCol : '#cbd5e1';
+      ctx.fillStyle = ctx.strokeStyle;
+
+      if (isTree) {
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+        ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+        ctx.stroke();
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - R, cy); ctx.lineTo(cx - R * 0.56, cy);
+        ctx.moveTo(cx + R * 0.56, cy); ctx.lineTo(cx + R, cy);
+        ctx.moveTo(cx, cy + R * 0.62); ctx.lineTo(cx, cy + R);
+        ctx.stroke();
+        ctx.lineWidth = 1.1;
+        for (let m = -5; m <= 5; m++) {
+          if (m === 0) continue;
+          const x = cx + m * (R * 0.11);
+          const tk = (m % 2 === 0) ? 5 : 3;
+          ctx.beginPath(); ctx.moveTo(x, cy - tk); ctx.lineTo(x, cy + tk); ctx.stroke();
+        }
+        for (let row = 1; row <= 5; row++) {
+          const y = cy + row * (R * 0.115);
+          const halfSpan = Math.min(row + 1, 5);
+          ctx.beginPath(); ctx.moveTo(cx - 5, y); ctx.lineTo(cx + 5, y); ctx.stroke();
+          for (let col = -halfSpan; col <= halfSpan; col++) {
+            if (col === 0) continue;
+            const px = cx + col * (R * 0.092);
+            ctx.beginPath(); ctx.arc(px, y, 1.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        glowDot(2.6, glowCol);
+      } else if (isArc) {
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - R, cy); ctx.lineTo(cx - 14, cy);
+        ctx.moveTo(cx + 14, cy); ctx.lineTo(cx + R, cy);
+        ctx.moveTo(cx, cy + 12); ctx.lineTo(cx, cy + R * 0.72);
+        ctx.stroke();
+        for (let k = 1; k <= 4; k++) {
+          const y = cy + 14 + k * 14;
+          const hw = 14 - k * 2;
+          ctx.beginPath(); ctx.moveTo(cx - hw, y); ctx.lineTo(cx + hw, y); ctx.stroke();
+        }
+        ctx.strokeStyle = isNvg ? '#86efac' : '#94a3b8';
+        ctx.lineWidth = 1.2;
+        const bx = cx - R * 0.62, by = cy + R * 0.56;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 42, by); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 30);
+        ctx.quadraticCurveTo(bx + 18, by - 16, bx + 42, by - 7);
+        ctx.stroke();
+        ctx.save();
+        ctx.strokeStyle = glowCol; ctx.shadowColor = glowCol; ctx.shadowBlur = 10; ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, cy + 10); ctx.lineTo(cx, cy); ctx.lineTo(cx + 10, cy + 10);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+        ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+        ctx.stroke();
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - R, cy); ctx.lineTo(cx - R * 0.42, cy);
+        ctx.moveTo(cx + R * 0.42, cy); ctx.lineTo(cx + R, cy);
+        ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy - R * 0.42);
+        ctx.moveTo(cx, cy + R * 0.42); ctx.lineTo(cx, cy + R);
+        ctx.stroke();
+        for (let m = -3; m <= 3; m++) {
+          if (m === 0) continue;
+          ctx.beginPath(); ctx.arc(cx + m * (R * 0.12), cy, 2.0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx, cy + m * (R * 0.12), 2.0, 0, Math.PI * 2); ctx.fill();
+        }
+        glowDot(2.8, glowCol);
+      }
+      ctx.strokeStyle = '#020617';
+      ctx.lineWidth = 18;
+      ctx.beginPath(); ctx.arc(cx, cy, R + 4, 0, Math.PI * 2); ctx.stroke();
+    } else if (optId === 'iron') {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(cx - 28, cy + 8, 12, 34);
+      ctx.fillRect(cx + 16, cy + 8, 12, 34);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(cx - 4, cy + 4, 8, 38);
+      glowDot(4.2, '#22c55e');
+    } else if (optId === 'greendot') {
+      glowDot(4.5, '#22c55e');
+    } else if (optId === 'kobra') {
+      ctx.strokeStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 8; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, cy); ctx.lineTo(cx - 8, cy);
+      ctx.moveTo(cx + 8, cy); ctx.lineTo(cx + 26, cy);
+      ctx.moveTo(cx, cy + 8); ctx.lineTo(cx, cy + 28);
+      ctx.stroke();
+      glowDot(2.4, '#ef4444');
+    } else if (optId === 'holo' || optId === 'hybrid2x') {
+      ctx.strokeStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 9; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.stroke();
+      for (let a = 0; a < 4; a++) {
+        const ang = a * Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * 26, cy + Math.sin(ang) * 26);
+        ctx.lineTo(cx + Math.cos(ang) * 38, cy + Math.sin(ang) * 38);
+        ctx.stroke();
+      }
+      glowDot(3.0, '#ef4444');
+      if (optId === 'hybrid2x') {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(cx, cy + 13, 2.0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (optId === 'diamond_holo') {
+      ctx.strokeStyle = '#e879f9'; ctx.shadowColor = '#e879f9'; ctx.shadowBlur = 10; ctx.lineWidth = 2.2;
+      for (const r of [34, 18]) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath();
+        ctx.stroke();
+      }
+      glowDot(3.0, '#f0abfc');
+    } else if (optId === 'cat_holo') {
+      ctx.strokeStyle = '#f472b6'; ctx.shadowColor = '#f472b6'; ctx.shadowBlur = 10; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.stroke();
+      glowDot(3.2, '#f9a8d4');
+    } else if (optId === 'panoholo') {
+      ctx.strokeStyle = '#22d3ee'; ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 9; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 52, cy); ctx.lineTo(cx - 32, cy);
+      ctx.moveTo(cx + 32, cy); ctx.lineTo(cx + 52, cy);
+      ctx.stroke();
+      glowDot(3.0, '#22d3ee');
+    } else if (optId === 'hex_reflex') {
+      ctx.strokeStyle = '#facc15'; ctx.shadowColor = '#facc15'; ctx.shadowBlur = 9; ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = i * Math.PI / 3 - Math.PI / 6;
+        const px = cx + Math.cos(ang) * 34, py = cy + Math.sin(ang) * 34;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - 10, cy + 9); ctx.lineTo(cx, cy); ctx.lineTo(cx + 10, cy + 9); ctx.stroke();
+    } else if (optId === 'prism_cross') {
+      ctx.strokeStyle = '#f59e0b'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 9; ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - 42, cy); ctx.lineTo(cx + 42, cy);
+      ctx.moveTo(cx, cy - 42); ctx.lineTo(cx, cy + 42);
+      ctx.stroke();
+      glowDot(3.0, '#fbbf24');
+    } else if (optId === 'cyber_hud' || optId === 'ai_tracker') {
+      const col = optId === 'ai_tracker' ? '#38bdf8' : '#06b6d4';
+      ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10; ctx.lineWidth = 2.2;
+      const b = 30, l = 11;
+      ctx.beginPath();
+      ctx.moveTo(cx - b, cy - b + l); ctx.lineTo(cx - b, cy - b); ctx.lineTo(cx - b + l, cy - b);
+      ctx.moveTo(cx + b - l, cy - b); ctx.lineTo(cx + b, cy - b); ctx.lineTo(cx + b, cy - b + l);
+      ctx.moveTo(cx - b, cy + b - l); ctx.lineTo(cx - b, cy + b); ctx.lineTo(cx - b + l, cy + b);
+      ctx.moveTo(cx + b - l, cy + b); ctx.lineTo(cx + b, cy + b); ctx.lineTo(cx + b, cy + b - l);
+      ctx.stroke();
+      glowDot(3.2, col);
+    } else {
+      glowDot(optId === 'rmr' ? 3.8 : 4.4, '#ff2a2a');
+    }
+    ctx.restore();
+  }
+
+  window.openOpticDetailModal = function(optId) {
+    const opt = getAttach('opticId', optId || 'iron');
+    if (!opt) return;
+    const modal = document.getElementById('optic-detail-modal');
+    if (!modal) return;
+    const meta = getOpticReticleMeta(opt.id);
+    const catLabel = opt.oCat === 'high' ? '🔭 高倍狙击镜' : (opt.oCat === '创意' ? '✨ 创意特种镜' : '🔴 红点/全息低倍镜');
+    const specials = [];
+    if (opt.thermal) specials.push('🔥 热成像透烟');
+    if (opt.nvg) specials.push('🌙 微光夜视');
+    if (opt.smartRange) specials.push('📏 实时激光测距');
+    if (opt.smartLock) specials.push('🤖 AI 目标方框锁定');
+    if (!specials.length) specials.push(opt.tube ? '🔍 高清画中画光学放大' : '⚡ 无延迟双目归零准星');
+
+    document.getElementById('optic-detail-name').textContent = opt.name;
+    document.getElementById('optic-detail-sub').textContent = `${catLabel} · ${meta.frame}`;
+    document.getElementById('optic-detail-reticle-name').textContent = `内镜样式：${meta.style}`;
+    document.getElementById('optic-detail-reticle-desc').textContent = meta.note;
+    document.getElementById('optic-detail-stats').innerHTML = `
+      <div style="background:#111c2d;border:1px solid #1e293b;border-radius:8px;padding:7px 9px;"><span style="color:#94a3b8;">光学倍率</span><div style="font-size:14px;font-weight:800;color:#38bdf8;margin-top:2px;">${opt.magLabel || '1.0×'}</div></div>
+      <div style="background:#111c2d;border:1px solid #1e293b;border-radius:8px;padding:7px 9px;"><span style="color:#94a3b8;">市场价值</span><div style="font-size:14px;font-weight:800;color:#facc15;margin-top:2px;">${opt.price ? '¥ ' + opt.price.toLocaleString() : '免费原厂'}</div></div>
+      <div style="background:#111c2d;border:1px solid #1e293b;border-radius:8px;padding:7px 9px;"><span style="color:#94a3b8;">镜体结构</span><div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-top:2px;">${opt.tube ? '掏空高倍镜筒 (PiP)' : (opt.id === 'iron' ? '原厂机械瞄具' : '开放式反射/全息')}</div></div>
+      <div style="background:#111c2d;border:1px solid #1e293b;border-radius:8px;padding:7px 9px;"><span style="color:#94a3b8;">战术特性</span><div style="font-size:11.5px;font-weight:700;color:#4ade80;margin-top:2px;">${specials.join(' · ')}</div></div>`;
+    document.getElementById('optic-detail-desc').textContent = `📋 实战说明：${opt.desc || '高精度战术光学瞄具'}`;
+    drawOpticDetailReticle(document.getElementById('optic-detail-canvas'), opt.id);
+    modal.style.display = 'flex';
+  };
+  window.closeOpticDetailModal = function() {
+    const modal = document.getElementById('optic-detail-modal');
+    if (modal) modal.style.display = 'none';
+  };
+
   function getAttach(key, id) {
     const cat = ATTACH_CATEGORIES.find(c => c.key === key);
     return (cat && (cat.list.find(x => x.id === id) || cat.list[0])) || {};
@@ -3437,8 +3734,17 @@
         const div = document.createElement('div');
         div.className = 'shop-item' + (eq ? ' equipped' : '') + getAttachGlowClass(curCat.key, it.id);
         if (lockReason) div.style.opacity = '0.58';
-        div.innerHTML = `<div class="shop-info"><div class="name">${it.name}</div><div class="desc">${it.desc}</div><div class="price">${lockReason ? '🔒 ' + lockReason : (it.price===0?'免费':'¥ '+it.price.toLocaleString())}</div></div><button class="btn ${eq?'btn-secondary':(lockReason?'btn-secondary':'btn-primary')}" ${eq?'disabled':''}>${eq?'已装':(lockReason?'未解锁':'安装到此枪')}</button>`;
-        if (!eq) div.querySelector('button').onclick = () => {
+        div.innerHTML = `<div class="shop-info"><div class="name">${it.name}${curCat.key === 'opticId' ? ' <span style="font-size:10px;color:#38bdf8;font-weight:600;">🔍详情</span>' : ''}</div><div class="desc">${it.desc}</div><div class="price">${lockReason ? '🔒 ' + lockReason : (it.price===0?'免费':'¥ '+it.price.toLocaleString())}</div></div><button class="btn ${eq?'btn-secondary':(lockReason?'btn-secondary':'btn-primary')}" ${eq?'disabled':''}>${eq?'已装':(lockReason?'未解锁':'安装到此枪')}</button>`;
+        if (curCat.key === 'opticId') {
+          div.style.cursor = 'pointer';
+          div.title = '点击查看瞄具内镜样式与详细数据';
+          div.onclick = (ev) => {
+            if (ev.target && ev.target.closest('button')) return;
+            window.openOpticDetailModal(it.id);
+          };
+        }
+        if (!eq) div.querySelector('button').onclick = (ev) => {
+          if (ev) ev.stopPropagation();
           initAudio();
           if (lockReason) { showToast(`🔒 无法安装：${lockReason}！请先在【护木(导轨)】中加装战术导轨护木`); return; }
           if (profile.coins < it.price) { showToast('哈夫币不足！'); return; }
@@ -3931,6 +4237,14 @@
           const canRig = !isWearable && (it.type === 'ammo' || it.type === 'med' || it.type === 'card' || it.isMed || it.isKit || it.cardType);
           const card = document.createElement('div');
           card.className = `stash-card rarity-${it.rarity || 'blue'}` + (it.type === 'attach' ? getAttachGlowClass(it.attachKey, it.attachId, it.value) : '');
+          if (it.type === 'attach' && it.attachKey === 'opticId') {
+            card.style.cursor = 'pointer';
+            card.title = '点击查看瞄具内镜样式与详细数据';
+            card.onclick = (ev) => {
+              if (ev.target && ev.target.closest('button')) return;
+              window.openOpticDetailModal(it.attachId);
+            };
+          }
           card.innerHTML = `
             <div>
               <div class="g-name">[${it.tag || '物资'}] ${it.name}</div>
@@ -4681,7 +4995,7 @@
     if (typeof vrInput !== 'undefined') {
       Object.assign(vrInput, {
         moveX: 0, moveY: 0, sprint: false, ads: false, fire: false, semiLock: false,
-        holdingGun: false, heldMag: null, heldGrenade: null, heldArmor: null, heldGear: null, twoHanding: false
+        holdingGun: false, heldMag: null, heldGrenade: null, heldArmor: null, heldGear: null, twoHanding: false, twoHandMode: null
       });
     }
     isRangeMode = true;
@@ -4732,7 +5046,7 @@
     if (typeof vrInput !== 'undefined') {
       Object.assign(vrInput, {
         moveX: 0, moveY: 0, sprint: false, ads: false, fire: false, semiLock: false,
-        holdingGun: false, heldMag: null, heldGrenade: null, heldArmor: null, heldGear: null, twoHanding: false
+        holdingGun: false, heldMag: null, heldGrenade: null, heldArmor: null, heldGear: null, twoHanding: false, twoHandMode: null
       });
     }
     isRangeMode = false;
@@ -5115,8 +5429,8 @@
         if (isVrRay) {
           const orig = threeEngine.vrAimOrigin;
           const rDir = threeEngine.vrAimDir;
-          // VR 真实举枪瞄准：单发弹丸沿枪管/瞄具精准直线飞行（不再叠加桌面腰射大散布导致打歪！）
-          const spRad = w.pellets > 1 ? 0.075 : 0.0015;
+          // VR 真实举枪瞄准：单发弹丸沿枪管/瞄具精准直线飞行；双手握持前握把/护木再提升 20% 稳定性！
+          const spRad = (w.pellets > 1 ? 0.075 : 0.0015) * (vrInput.twoHanding ? 0.80 : 1.0);
           let rxD = rDir.x + (Math.random() - 0.5) * spRad;
           let ryD = rDir.y + (Math.random() - 0.5) * spRad;
           let rzD = rDir.z + (Math.random() - 0.5) * spRad;
@@ -5254,9 +5568,10 @@
       player.pitch = Math.min(0.62, player.pitch + baseV * vMult * adsStab * armRecoilMult);
       player.angle += baseH * hMult * adsStab * armRecoilMult * hIrreg;
     }
-    gunKickY = Math.max(-44, gunKickY - (w.auto ? 11 : 20) * vMult);
-    gunKickX = Math.max(-38, Math.min(38, gunKickX + hIrreg * (w.auto ? 10 : 15) * hMult));
-    recoil = (w.auto ? 0.85 : 1.6) * vMult;
+    const twoHandStab = (isVrNow && vrInput.twoHanding) ? 0.80 : 1.0;
+    gunKickY = Math.max(-44, gunKickY - (w.auto ? 11 : 20) * vMult * twoHandStab);
+    gunKickX = Math.max(-38, Math.min(38, gunKickX + hIrreg * (w.auto ? 10 : 15) * hMult * twoHandStab));
+    recoil = (w.auto ? 0.85 : 1.6) * vMult * twoHandStab;
     muzzleTimer = noFlash ? 0.015 : (w.auto ? 0.045 : 0.08);
     if (!w.isShield) {
       const has3DPhysShell = !!(use3DProj && ((threeEngine.isPhysWorldActive && threeEngine.isPhysWorldActive()) || threeEngine.hasPhysWorld));
@@ -6329,8 +6644,15 @@
       for (const entry of looseList) {
         const div = document.createElement('div');
         div.className = 'shop-item' + getAttachGlowClass(entry.it.attachKey, entry.it.attachId, entry.it.value);
-        div.innerHTML = `<div class="shop-info"><div class="name">${entry.it.name}</div><div class="desc">[${entry.it.tag}] 位于${entry.label}</div></div><button class="btn btn-success" style="padding:4px 8px;">装到此枪</button>`;
-        div.querySelector('button').onclick = () => installLoosePartToInspectedGun(entry.fromKind, entry.idx);
+        div.innerHTML = `<div class="shop-info"><div class="name">${entry.it.name}${entry.it.attachKey === 'opticId' ? ' <span style="font-size:10px;color:#38bdf8;">🔍详情</span>' : ''}</div><div class="desc">[${entry.it.tag}] 位于${entry.label}</div></div><button class="btn btn-success" style="padding:4px 8px;">装到此枪</button>`;
+        if (entry.it.attachKey === 'opticId') {
+          div.style.cursor = 'pointer';
+          div.onclick = (ev) => {
+            if (ev.target && ev.target.closest('button')) return;
+            window.openOpticDetailModal(entry.it.attachId);
+          };
+        }
+        div.querySelector('button').onclick = (ev) => { ev.stopPropagation(); installLoosePartToInspectedGun(entry.fromKind, entry.idx); };
         looseEl.appendChild(div);
       }
     }
@@ -6381,6 +6703,14 @@
       const div = document.createElement('div');
       div.className = `grid-item rarity-${it.rarity || 'blue'}` + (it.type === 'attach' ? getAttachGlowClass(it.attachKey, it.attachId, it.value) : '');
       div.draggable = true;
+      if (it.type === 'attach' && it.attachKey === 'opticId') {
+        div.style.cursor = 'pointer';
+        div.title = '点击查看瞄具内镜样式与详细数据';
+        div.onclick = (ev) => {
+          if (ev.target && ev.target.closest('button')) return;
+          window.openOpticDetailModal(it.attachId);
+        };
+      }
       div.style.gridColumn = `${it.gx + 1} / span ${it.w}`;
       div.style.gridRow = `${it.gy + 1} / span ${it.h}`;
       const gKind = it.tierId ? (it.gearType || it.type) : null;
@@ -10598,9 +10928,9 @@
         vrBackRifleSlot.add(backRifleProxy);
         vrBodyRig.add(vrBackRifleSlot);
 
-        // 右肩后背背包收纳区（拿除枪/弹匣以外的物品往右肩后背松手即可塞入背包！）
+        // 右侧绕到背包后方的快速收纳区（拿枪、头盔或胸甲从右侧绕到背后背包处即可直接装入背包！）
         const vrRightBackBagSlot = new THREE.Group();
-        vrRightBackBagSlot.position.set(0.20, -0.02, 0.24);
+        vrRightBackBagSlot.position.set(0.22, -0.22, 0.25);
         const vrBagCueRing = new THREE.Mesh(
           new THREE.TorusGeometry(0.10, 0.012, 8, 20),
           new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.75 })
@@ -12068,8 +12398,8 @@
             vrHeldRigRight.visible    = !inVrBag && !!(hg && hg.kind === 'rig' && hg.hand === 'right');
             vrHeldBagLeft.visible     = !inVrBag && !!(hg && hg.kind === 'bag' && hg.hand === 'left');
             vrHeldBagRight.visible    = !inVrBag && !!(hg && hg.kind === 'bag' && hg.hand === 'right');
-            // 拿护甲或未拔环手雷时，右肩后背亮起绿色收纳光环提示！
-            vrBagCueRing.visible = !inVrBag && !!(vrInput.holdingGun || vrInput.heldArmor || (vrInput.heldGrenade && !vrInput.heldGrenade.pinPulled));
+            // 拿枪、胸甲、头盔、胸挂或未拔环手雷时，右侧后背背包收纳区亮起绿色光环提示！
+            vrBagCueRing.visible = !inVrBag && !!(vrInput.holdingGun || vrInput.heldArmor || (vrInput.heldGear && vrInput.heldGear.kind !== 'bag') || (vrInput.heldGrenade && !vrInput.heldGrenade.pinPulled));
             // 胸前 4 槽 (0..3) 专放步枪/长枪弹匣，左胯双联手枪弹夹套 (pouchIdx=4、5) 专放 2 个手枪弹匣！
             const rigMagsList = player.rigMags || [];
             rigMagsList.forEach((m) => {
@@ -12491,11 +12821,25 @@
             return true;
           };
 
+          const isHandInRightBackBagZone = (handLocal) => {
+            if (!handLocal) return false;
+            if (vrInput._rightBagL && handLocal.distanceTo(vrInput._rightBagL) < 0.44) return true;
+            try {
+              const wPt = vrRig.localToWorld(handLocal.clone());
+              const bLoc = vrBodyRig.worldToLocal(wPt);
+              // 从身体右侧绕到背后背包后方区域（肩部至腰部均有效，极易触发！）
+              if (bLoc.x > 0.04 && bLoc.x < 0.58 && bLoc.z > 0.08 && bLoc.z < 0.56 && bLoc.y > -0.68 && bLoc.y < 0.20) {
+                return true;
+              }
+            } catch (rbErr) {}
+            return false;
+          };
+
           const releaseHeldArmor = (hand, handLocal, handW) => {
             const ha = vrInput.heldArmor;
             if (!ha || ha.hand !== hand) return;
             vrInput.heldArmor = null;
-            const inRightBag = vrInput._rightBagL && handLocal.distanceTo(vrInput._rightBagL) < 0.38;
+            const inRightBag = isHandInRightBackBagZone(handLocal);
             if (inRightBag) {
               const stItem = makeArmorStashItem(ha.armorId, ha.armorHp);
               if (isHubMode) {
@@ -12548,7 +12892,7 @@
             const hg = vrInput.heldGear;
             if (!hg || hg.hand !== hand) return;
             vrInput.heldGear = null;
-            const inRightBag = vrInput._rightBagL && handLocal.distanceTo(vrInput._rightBagL) < 0.38;
+            const inRightBag = isHandInRightBackBagZone(handLocal);
             // 背包拿起来后只能丢在地上（包内物品跟着背包走）；头盔/胸挂可往右肩塞进背包！
             if (inRightBag && hg.kind !== 'bag') {
               const stItem = hg.kind === 'helmet'
@@ -12567,8 +12911,10 @@
                   if (fit.rotated) { const tw = stItem.w; stItem.w = stItem.h; stItem.h = tw; }
                   backpack.push(stItem);
                   SFX.buy(); updateHUD(); eng.pulseVrHaptic(hand, 0.5, 40);
-                  showToast(`🎒 已从右肩将「${hg.name}」塞入背包！`);
+                  showToast(`🎒 已从右侧绕入背包，装入「${hg.name}」！`);
                   return;
+                } else {
+                  showToast(`⚠️ 背包空间不足，「${hg.name}」已掉落在地面！`);
                 }
               }
             }
@@ -12871,14 +13217,15 @@
                         }
                       }
                     } else if (vrInput.holdingGun && aw && !aw.isShield) {
-                      // ⑦ 双手握持护木稳枪锁轴：左手在枪身护木前方按下左握把，立即锁定双手稳枪！
+                      // ⑦ 双手握持前握把/护木稳枪锁轴（也兼容左握把按住模式）
                       const dLR = lWorld.distanceTo(rWorld);
                       const gunFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(vrRightMount.getWorldQuaternion(new THREE.Quaternion())).normalize();
                       const relLR = lWorld.clone().sub(rWorld);
                       const fwdProj = relLR.dot(gunFwd);
                       const perpDist = relLR.clone().addScaledVector(gunFwd, -fwdProj).length();
-                      if (dLR >= 0.10 && dLR <= 0.65 && fwdProj >= 0.04 && perpDist < 0.28) {
+                      if (dLR >= 0.08 && dLR <= 0.68 && fwdProj >= 0.02 && perpDist < 0.30) {
                         vrInput.twoHanding = true;
+                        vrInput.twoHandMode = 'grip';
                         eng.pulseVrHaptic('left', 0.32, 24);
                         eng.pulseVrHaptic('right', 0.22, 18);
                       }
@@ -12886,9 +13233,45 @@
                     }
                   }
                 }
-                // 松开左握把或未持枪/双手拉开过远时自动解除双手稳枪
-                if (!lGripNow || !vrInput.holdingGun || state !== 'playing' || lWorld.distanceTo(rWorld) > 0.72) {
+                // 左手前够按一下【左扳机键】直接握住枪前半部分（有握把抓握把，无握把抓护木），稳定性 +20%！再按一次或拉开松手解除
+                if (lTrigNow && !vrInput.prevBtn.lTrig && vrInput.holdingGun && state === 'playing') {
+                  const awTh = getActiveWeapon();
+                  if (awTh && !awTh.isShield) {
+                    if (vrInput.twoHanding) {
+                      vrInput.twoHanding = false;
+                      vrInput.twoHandMode = null;
+                      eng.pulseVrHaptic('left', 0.22, 18);
+                      showToast('✋ 左手已松开枪身前半部分');
+                    } else {
+                      let nearFront = false;
+                      if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.foregripAnchor) {
+                        const fgW = new THREE.Vector3();
+                        fpGunMesh.userData.foregripAnchor.getWorldPosition(fgW);
+                        if (lWorld.distanceTo(fgW) < 0.34) nearFront = true;
+                      }
+                      if (!nearFront) {
+                        const dLR = lWorld.distanceTo(rWorld);
+                        const gunFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(vrRightMount.getWorldQuaternion(new THREE.Quaternion())).normalize();
+                        const relLR = lWorld.clone().sub(rWorld);
+                        const fwdProj = relLR.dot(gunFwd);
+                        const perpDist = relLR.clone().addScaledVector(gunFwd, -fwdProj).length();
+                        if (dLR >= 0.08 && dLR <= 0.68 && fwdProj >= 0.02 && perpDist < 0.30) nearFront = true;
+                      }
+                      if (nearFront) {
+                        vrInput.twoHanding = true;
+                        vrInput.twoHandMode = 'trigger';
+                        const hasFg = !!(fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.hasForegrip);
+                        eng.pulseVrHaptic('left', 0.40, 30);
+                        eng.pulseVrHaptic('right', 0.25, 20);
+                        showToast(hasFg ? '🤲 左手已握住前握把（枪械稳定性 +20%）' : '🤲 左手已握住护木（枪械稳定性 +20%）');
+                      }
+                    }
+                  }
+                }
+                // 未持枪 / 切状态 / 拉开过远 / grip模式松开时自动解除双手稳枪
+                if (!vrInput.holdingGun || state !== 'playing' || vrInput.heldMag || vrInput.heldGrenade || vrInput.heldArmor || vrInput.heldGear || lWorld.distanceTo(rWorld) > 0.78 || (vrInput.twoHandMode === 'grip' && !lGripNow)) {
                   vrInput.twoHanding = false;
+                  vrInput.twoHandMode = null;
                 }
               }
               vrInput.prevBtn.lGrip = lGripNow;
@@ -13048,8 +13431,8 @@
                   const dN2R = vrInput._nade2L ? rLocal.distanceTo(vrInput._nade2L) : 99;
                   const dNade  = (totalNades > 0 && !vrInput.heldGrenade) ? Math.min(dN1R, dN2R) : 99;
                   const cands = [];
-                  const dRightBag = (vrInput.holdingGun && vrInput._rightBagL) ? rLocal.distanceTo(vrInput._rightBagL) : 99;
-                  if (dRightBag < 0.34) cands.push({ k: 'rightBagGun', d: dRightBag - 0.08 });
+                  const inRightBagGun = vrInput.holdingGun && isHandInRightBackBagZone(rLocal);
+                  if (inRightBagGun) cands.push({ k: 'rightBagGun', d: -1.0 });
                   if (dChest < 0.38) cands.push({ k: 'chest', d: dChest });
                   if (dBack  < 0.46) cands.push({ k: 'back',  d: dBack });
                   if (dHip   < 0.34) cands.push({ k: 'hip',   d: dHip });
@@ -13057,6 +13440,7 @@
                   cands.sort((a, b) => a.d - b.d);
                   const best = cands[0] ? cands[0].k : null;
                   if (best === 'rightBagGun' && vrInput.holdingGun && getActiveWeapon()) {
+                    vrInput.twoHanding = false; vrInput.twoHandMode = null;
                     const awBag = getActiveWeapon();
                     const wItem = makeWeaponStashItem(awBag.id, awBag.attachments || defaultAttachments(), awBag.uid);
                     const rmIdx = player.activeWepIdx;
@@ -13954,18 +14338,20 @@
           return tex;
         }
 
-        // 画中画（PiP）高倍狙击镜独立副相机 + 512x512 高清 RenderTarget（仅在特定眼盒角度内清晰放大，偏角显现纯黑！）
-        const vrScopeRT = new THREE.WebGLRenderTarget(512, 512, {
+        // 画中画（PiP）高倍狙击镜独立副相机 + 768x768 超清 RenderTarget（高清晰度 + 零跳帧流畅放大，偏角自然黑边/纯黑！）
+        const vrScopeRT = new THREE.WebGLRenderTarget(768, 768, {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           depthBuffer: true,
           stencilBuffer: false,
+          generateMipmaps: false,
         });
-        vrScopeRT.texture.anisotropy = Math.min(4, maxAniso || 4);
+        vrScopeRT.texture.anisotropy = Math.min(8, maxAniso || 4);
         let vrScopeFrameTick = 0;
-        const vrScopeCam = new THREE.PerspectiveCamera(18, 1.0, 0.12, 120);
+        let vrScopeWasInEyebox = false;
+        const vrScopeCam = new THREE.PerspectiveCamera(18, 1.0, 0.25, 130);
         const vrScopeDarkMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-        const vrScopePipMat  = new THREE.MeshBasicMaterial({ map: vrScopeRT.texture });
+        const vrScopePipMat  = new THREE.MeshBasicMaterial({ map: vrScopeRT.texture, color: 0xffffff });
 
         // 热成像 / 夜视镜副相机临时材质替换池（零每帧内存分配）
         const vrThermalEnemyMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
@@ -14206,10 +14592,16 @@
           const bulletRestPos = new THREE.Vector3(recW * 0.52, recH * 0.16, -bodyLen * 0.28);
           bulletMesh.position.copy(bulletRestPos);
           g.add(bulletMesh);
-          if (!isPistol && player.grip && player.grip.id !== 'none') {
+          const hasForegrip = !isPistol && !!(player.grip && player.grip.id !== 'none');
+          const foregripAnchor = new THREE.Object3D();
+          if (hasForegrip) {
             const fg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.11, 10), metalMat);
             fg.position.set(0, -recH * 0.5 - 0.05, hg.position.z); g.add(fg);
+            foregripAnchor.position.set(0, -recH * 0.5 - 0.055, hg.position.z);
+          } else {
+            foregripAnchor.position.set(0, isPistol ? (-recH * 0.55) : (-recH * 0.42), isPistol ? 0.035 : hg.position.z);
           }
+          g.add(foregripAnchor);
           const laserSpecs = [], laserBeams = [];
           if (player.laserLeft) laserSpecs.push({ sx: -0.042, col: player.laserLeftColor || '#ef4444' });
           if (player.laserRight) laserSpecs.push({ sx: 0.042, col: player.laserRightColor || '#22c55e' });
@@ -14329,12 +14721,12 @@
               const turretTop = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.018, 10), railMat);
               turretTop.position.set(0, housingCenterY + 0.034, -0.06); optGrp.add(turretTop);
               const eyeZ = -0.06 + tubeLen * 0.5 + 0.002;
-              scopeLens = new THREE.Mesh(new THREE.CircleGeometry(0.028, 28), vrScopeDarkMat);
+              scopeLens = new THREE.Mesh(new THREE.CircleGeometry(0.0285, 36), vrScopeDarkMat);
               scopeLens.position.set(0, housingCenterY, eyeZ); optGrp.add(scopeLens);
-              // 高倍镜目镜叠加 1024x1024 高清军用分化线（根据瞄具名自动匹配圣诞树/双粗十字/ACOG人字尖，关闭深度遮挡绝不闪烁消失！）
-              const sRetMat = new THREE.MeshBasicMaterial({ map: makeVrScopeReticleTex(optId), transparent: true, depthTest: false, depthWrite: false });
-              scopeReticle = new THREE.Mesh(new THREE.CircleGeometry(0.028, 28), sRetMat);
-              scopeReticle.position.set(0, housingCenterY, eyeZ + 0.0022);
+              // 高倍镜目镜叠加 1024x1024 高清军用分化线（贴合镜片内侧，开启深度测试自然嵌在镜筒内不浮空！）
+              const sRetMat = new THREE.MeshBasicMaterial({ map: makeVrScopeReticleTex(optId), transparent: true, depthTest: true, depthWrite: false });
+              scopeReticle = new THREE.Mesh(new THREE.CircleGeometry(0.0285, 36), sRetMat);
+              scopeReticle.position.set(0, housingCenterY, eyeZ + 0.0012);
               scopeReticle.renderOrder = 25;
               scopeReticle.visible = false;
               optGrp.add(scopeReticle);
@@ -14410,7 +14802,7 @@
           const ejectOrigin = new THREE.Object3D();
           ejectOrigin.position.set(recW * 0.62, recH * 0.16, -bodyLen * 0.28);
           g.add(ejectOrigin);
-          g.userData = { opticY: optCenterY, opticGroup: optGrp, scopeLens: optGrp.userData.scopeLens || null, scopeFront: optGrp.userData.scopeFront || null, scopeReticle: optGrp.userData.scopeReticle || null, opticAnchor: optGrp.userData.opticAnchor || optGrp, parallaxReticle: optGrp.userData.parallaxReticle || null, parallaxLensAnchor: optGrp.userData.parallaxLensAnchor || null, parallaxBounds: optGrp.userData.parallaxBounds || null, opticInfo: player.optic || null, laserBeams, mechType, magMesh, magRestX: 0, magRestY, magRestZ, magRestRx, boltMesh, boltRestZ, topCoverMesh, bulletMesh, bulletRestPos, ejectOrigin };
+          g.userData = { opticY: optCenterY, opticGroup: optGrp, scopeLens: optGrp.userData.scopeLens || null, scopeFront: optGrp.userData.scopeFront || null, scopeReticle: optGrp.userData.scopeReticle || null, opticAnchor: optGrp.userData.opticAnchor || optGrp, parallaxReticle: optGrp.userData.parallaxReticle || null, parallaxLensAnchor: optGrp.userData.parallaxLensAnchor || null, parallaxBounds: optGrp.userData.parallaxBounds || null, opticInfo: player.optic || null, foregripAnchor, hasForegrip, laserBeams, mechType, magMesh, magRestX: 0, magRestY, magRestZ, magRestRx, boltMesh, boltRestZ, topCoverMesh, bulletMesh, bulletRestPos, ejectOrigin };
           return g;
         }
 
@@ -15313,14 +15705,15 @@
               }
             }
             if (isVrNow) {
-              // VR 右手持枪 + 双手护木锁轴 + 虚拟枪托高倍动态阻尼平滑（完全消除 Quest 3 手柄微抖！）
-              fpGunRoot.position.set(0, 0.015, -0.02 + recoil * 0.045);
+              // VR 右手持枪 + 双手护木/前握把锁轴（稳定性 +20%）+ 速度自适应丝滑稳枪（大角度瞬跟不拖沓，微抖自动滤除！）
+              const thRec = vrInput.twoHanding ? 0.80 : 1.0;
+              fpGunRoot.position.set(0, 0.015, -0.02 + recoil * 0.045 * thRec);
               vrRightMount.updateMatrixWorld(true);
               const mountWorldQ = new THREE.Quaternion();
               vrRightMount.getWorldQuaternion(mountWorldQ);
               const targetWorldQ = mountWorldQ.clone();
 
-              // ① 双手握持护木：枪口朝向由「右手位置 → 左手位置」两点连线锁定，天然消除手腕微抖！
+              // ① 双手握持前握把/护木：枪口朝向由「右手位置 → 左手位置」两点连线锁定，天然消除手腕微抖！
               if (vrInput.twoHanding && vrInput.holdingGun && state === 'playing' && vrLeftCtrl && vrRightCtrl) {
                 const rPosW = new THREE.Vector3();
                 const lPosW = new THREE.Vector3();
@@ -15335,7 +15728,7 @@
                 }
               }
 
-              // ② 计算瞄具到头显眼睛的距离，靠近瞄准时开启倍率自适应四元数阻尼平滑
+              // ② 计算瞄具到头显眼睛的距离，采用速度自适应平滑（甩枪零延迟跟手，静态瞄准丝滑滤除微抖！）
               let opticEyeDist = 9.9;
               if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.opticAnchor) {
                 const eyePosW = new THREE.Vector3();
@@ -15348,28 +15741,46 @@
               vrLastScopeEyeDist = opticEyeDist;
 
               const optMag = parseOpticMag(player.optic);
-              const useSmooth = vrInput.holdingGun && state === 'playing' && (vrInput.twoHanding || opticEyeDist < 0.36);
+              const useSmooth = vrInput.holdingGun && state === 'playing' && (vrInput.twoHanding || opticEyeDist < 0.42);
               if (useSmooth) {
                 if (!vrSmoothedGunInit) { vrSmoothedGunQuat.copy(targetWorldQ); vrSmoothedGunInit = true; }
-                // 倍率越高阻尼越强（4x≈11, 8x≈7.8, 12x≈6.3），高倍狙击稳如泰山
-                const smoothRate = (optMag >= 3 && opticEyeDist < 0.36)
-                  ? Math.max(5.5, 22 / Math.sqrt(optMag))
-                  : (vrInput.twoHanding ? 16.0 : 20.0);
-                const alpha = Math.min(1, Math.max(0.05, holeDt * smoothRate));
-                vrSmoothedGunQuat.slerp(targetWorldQ, alpha);
+                const qDot = Math.min(1, Math.abs(vrSmoothedGunQuat.dot(targetWorldQ)));
+                const angDiff = 2 * Math.acos(qDot);
+                const fastFactor = Math.min(1, Math.max(0, (angDiff - 0.012) / 0.045));
+                const baseSteady = (optMag >= 3 && opticEyeDist < 0.42)
+                  ? (vrInput.twoHanding ? 11.5 : 14.5)
+                  : (vrInput.twoHanding ? 16.0 : 22.0);
+                const smoothRate = baseSteady + fastFactor * 24.0;
+                const alpha = 1 - Math.exp(-holeDt * smoothRate);
+                vrSmoothedGunQuat.slerp(targetWorldQ, Math.min(1, Math.max(0.12, alpha)));
               } else {
                 vrSmoothedGunQuat.copy(targetWorldQ);
                 vrSmoothedGunInit = true;
               }
 
-              // 将平滑后的世界四元数转回 vrRightMount 局部旋转并叠加真实后坐力上跳（使用全版本兼容的 conjugate() 替代 invert()，杜绝旧版 Three.js 报错卡死！）
+              // 将平滑后的世界四元数转回 vrRightMount 局部旋转并叠加真实后坐力上跳（双手持枪后坐力上跳再 -20%）
               try {
                 const invMountQ = mountWorldQ.clone().conjugate();
                 const localQ = invMountQ.multiply(vrSmoothedGunQuat);
-                const recoilQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(recoil * 0.16, 0, 0));
+                const recoilQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(recoil * 0.16 * thRec, 0, 0));
                 fpGunRoot.quaternion.copy(localQ).multiply(recoilQ);
               } catch (qErr) {
-                fpGunRoot.rotation.set(recoil * 0.16, 0, 0);
+                fpGunRoot.rotation.set(recoil * 0.16 * thRec, 0, 0);
+              }
+
+              // 左手视觉贴合前握把或护木（松开后立即恢复到左手柄原位）
+              if (vrLeftGlove) {
+                if (vrInput.twoHanding && vrInput.holdingGun && fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.foregripAnchor && vrLeftCtrl) {
+                  try {
+                    fpGunRoot.updateMatrixWorld(true);
+                    const fgW = new THREE.Vector3();
+                    fpGunMesh.userData.foregripAnchor.getWorldPosition(fgW);
+                    vrLeftCtrl.worldToLocal(fgW);
+                    vrLeftGlove.position.lerp(fgW, Math.min(1, holeDt * 24));
+                  } catch (lgErr) {}
+                } else {
+                  vrLeftGlove.position.set(0, 0, 0);
+                }
               }
 
               // ③ 红点/全息近程瞄准镜：正中心锁定准星（左右眼同一画面无重影，与子弹射线 100% 精准归零！）
@@ -15647,20 +16058,29 @@
                 const eyeInScope = xrCamScope.getWorldPosition(new THREE.Vector3());
                 scopeLens.worldToLocal(eyeInScope);
                 const offAxis = Math.hypot(eyeInScope.x, eyeInScope.y);
-                // 宽容自然的真实 VR 眼盒范围（兼容左右眼瞳距偏移，抬枪大致对准即可显现高清放大与十字分化，放低/偏角则纯黑！）
-                const maxOffAxis = 0.095 + eyeInScope.z * 0.28;
-                inEyebox = (eyeInScope.z > 0.02 && eyeInScope.z <= 0.55 && offAxis <= maxOffAxis);
+                // 宽容自然的真实 VR 眼盒范围 + 边缘平滑渐暗与防抖滞回（彻底告别闪烁跳变与生硬割裂感！）
+                const baseOffAxis = 0.10 + eyeInScope.z * 0.30;
+                const maxOffAxis = vrScopeWasInEyebox ? (baseOffAxis * 1.12) : baseOffAxis;
+                inEyebox = (eyeInScope.z > 0.02 && eyeInScope.z <= 0.58 && offAxis <= maxOffAxis);
+                if (inEyebox) {
+                  const ratio = offAxis / Math.max(0.01, maxOffAxis);
+                  const eyeBright = ratio > 0.72 ? Math.max(0.28, 1.0 - (ratio - 0.72) * 2.4) : 1.0;
+                  vrScopePipMat.color.setScalar(eyeBright);
+                }
               } catch (ebErr) {
-                inEyebox = (vrLastScopeEyeDist > 0.04 && vrLastScopeEyeDist <= 0.28);
+                inEyebox = (vrLastScopeEyeDist > 0.04 && vrLastScopeEyeDist <= 0.32);
+                vrScopePipMat.color.setScalar(1.0);
               }
             }
+            vrScopeWasInEyebox = inEyebox;
             const canPip = inEyebox;
             if (canPip) {
               scopeLens.material = vrScopePipMat;
               if (scopeReticle) scopeReticle.visible = true;
               if (true) {
+              fpGunRoot.updateMatrixWorld(true);
               const mag = parseOpticMag(optInfo);
-              const targetFov = Math.max(5.5, Math.min(26, 72 / mag));
+              const targetFov = Math.max(5.5, Math.min(28, 72 / mag));
               if (Math.abs(vrScopeCam.fov - targetFov) > 0.05) {
                 vrScopeCam.fov = targetFov;
                 vrScopeCam.updateProjectionMatrix();
