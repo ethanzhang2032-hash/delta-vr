@@ -2686,12 +2686,14 @@
 
   // ---------- 2D 格子背包装箱算法（支持横竖自动旋转摆放） ----------
   function findGridSpot(placedItems, cols, rows, w, h, allowRotate = true) {
+    if (!cols || !rows || cols <= 0 || rows <= 0) return null;
     const occ = Array.from({ length: rows }, () => Array(cols).fill(false));
-    for (const it of placedItems) {
+    for (const it of (placedItems || [])) {
+      if (!it || typeof it.gx !== 'number' || typeof it.gy !== 'number') continue;
       const iw = it.w || 1, ih = it.h || 1;
       for (let dy = 0; dy < ih; dy++)
         for (let dx = 0; dx < iw; dx++)
-          if (it.gy + dy < rows && it.gx + dx < cols) occ[it.gy + dy][it.gx + dx] = true;
+          if (it.gy + dy >= 0 && it.gy + dy < rows && it.gx + dx >= 0 && it.gx + dx < cols) occ[it.gy + dy][it.gx + dx] = true;
     }
     const tryFit = (tw, th, rotated) => {
       for (let y = 0; y <= rows - th; y++) {
@@ -2710,7 +2712,31 @@
     if (allowRotate && w !== h) return tryFit(h, w, true);
     return null;
   }
-  function countUsedCells(items) { return items.reduce((s, i) => s + (i.w || 1) * (i.h || 1), 0); }
+  const findGridFit = findGridSpot;
+  function ensureBackpackGridLayout() {
+    if (!player || !player.bag || !Array.isArray(backpack)) return;
+    const cols = player.bag.cols || 0, rows = player.bag.rows || 0;
+    if (cols <= 0 || rows <= 0) return;
+    const placed = [];
+    for (const it of backpack) {
+      if (!it) continue;
+      const iw = Math.max(1, it.w || 1), ih = Math.max(1, it.h || 1);
+      const validPos = (typeof it.gx === 'number' && typeof it.gy === 'number' && it.gx >= 0 && it.gy >= 0 && it.gx + iw <= cols && it.gy + ih <= rows);
+      if (validPos) {
+        let overlap = false;
+        for (const p of placed) {
+          if (it.gx < p.gx + (p.w || 1) && it.gx + iw > p.gx && it.gy < p.gy + (p.h || 1) && it.gy + ih > p.gy) { overlap = true; break; }
+        }
+        if (!overlap) { placed.push(it); continue; }
+      }
+      const spot = findGridSpot(placed, cols, rows, iw, ih, true);
+      if (spot) {
+        it.gx = spot.gx; it.gy = spot.gy; it.w = spot.w; it.h = spot.h;
+        placed.push(it);
+      }
+    }
+  }
+  function countUsedCells(items) { return (items || []).reduce((s, i) => s + (i.w || 1) * (i.h || 1), 0); }
 
   // ---------- 摩斯电码 ----------
   const MORSE_TABLE = { '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.' };
@@ -10893,6 +10919,9 @@
         vrWristHud.rotation.set(-0.62, 0.35, 0.08);
         vrWristHud.visible = false;
         let lastWristDraw = 0;
+        let vrWristMode = 'status'; // 'status' (身体与头甲) | 'map' (实时战术地图)
+        let vrWristToggleCd = 0;
+        let vrWristBtnHover = false;
 
         // ========== 🦺 VR 3D 身体战术背心（胸前主枪 / 背后副枪 / 右腰手枪 / 胸挂三槽弹匣 / 弹匣下方手雷） ==========
         const vrBodyRig = new THREE.Group();
@@ -12064,33 +12093,108 @@
             vrInput.holdingGun = false; showToast('📥 武器已挂回身体槽位'); drawVrBagPanel(true);
           });
 
-          // 右列：背包战利品列表（可点击丢弃）
+          // 右列：真实背包容量格子可视化（按 BAG_TIERS 真实 cols×rows 绘制每个背包的全部格子！）
           c.fillStyle = '#0f172a'; c.fillRect(686, 74, 318, 544);
-          c.fillStyle = '#38bdf8'; c.font = 'bold 22px sans-serif';
-          c.fillText(`📦 背包物资 (${(backpack||[]).length}件)`, 700, 106);
+          const curBag = player.bag;
+          const bagCols = (curBag && curBag.cols) ? curBag.cols : 0;
+          const bagRows = (curBag && curBag.rows) ? curBag.rows : 0;
+          const totalCells = bagCols * bagRows;
+          if (typeof ensureBackpackGridLayout === 'function') ensureBackpackGridLayout();
           const bagList = backpack || [];
-          if (bagList.length === 0) {
+          const usedCells = (typeof countUsedCells === 'function') ? countUsedCells(bagList) : bagList.length;
+          c.fillStyle = '#38bdf8'; c.font = 'bold 19px sans-serif';
+          const bagTitle = curBag ? `🎒 ${curBag.name.slice(0, 8)}` : '🎒 未装备背包';
+          c.fillText(`${bagTitle} (${usedCells}/${totalCells}格)`, 698, 102);
+          c.fillStyle = '#94a3b8'; c.font = '14px sans-serif';
+          c.fillText(curBag ? `真实容量：${bagCols}列 × ${bagRows}行 = ${totalCells}格 · 点击格子选中物品` : '装备背包后将显示真实格子容量', 698, 122);
+
+          if (!curBag || totalCells <= 0) {
             c.fillStyle = '#64748b'; c.font = '20px sans-serif';
-            c.fillText('背包空空如也', 780, 260);
+            c.fillText('当前未背负背包 (0格)', 748, 280);
           } else {
-            const maxShow = Math.min(7, bagList.length);
-            for (let bi = 0; bi < maxShow; bi++) {
+            const areaX = 696, areaY = 132, areaW = 298, areaH = 316;
+            const cellSize = Math.max(22, Math.min(Math.floor(areaW / bagCols), Math.floor(areaH / bagRows)));
+            const gridW = cellSize * bagCols;
+            const gridH = cellSize * bagRows;
+            const gx0 = areaX + Math.floor((areaW - gridW) / 2);
+            const gy0 = areaY + Math.floor((areaH - gridH) / 2);
+
+            // 1) 绘制所有空格底格
+            c.fillStyle = '#020617';
+            c.fillRect(gx0 - 2, gy0 - 2, gridW + 4, gridH + 4);
+            c.strokeStyle = '#334155'; c.lineWidth = 1.5;
+            for (let r = 0; r < bagRows; r++) {
+              for (let col = 0; col < bagCols; col++) {
+                const cx = gx0 + col * cellSize;
+                const cy = gy0 + r * cellSize;
+                c.fillStyle = ((r + col) % 2 === 0) ? '#0f172a' : '#131d33';
+                c.fillRect(cx + 1, cy + 1, cellSize - 2, cellSize - 2);
+                c.strokeRect(cx + 0.5, cy + 0.5, cellSize - 1, cellSize - 1);
+              }
+            }
+
+            // 2) 绘制背包内的每一件物品（按真实 gx, gy, w, h 占格）
+            if (typeof vrInput._vrBagSelIdx !== 'number' || vrInput._vrBagSelIdx >= bagList.length) {
+              vrInput._vrBagSelIdx = bagList.length > 0 ? 0 : -1;
+            }
+            const rarityFill = { red: '#7f1d1d', gold: '#713f12', purple: '#4c1d95', blue: '#1e3a8a', green: '#14532d', gray: '#334155' };
+            const rarityStroke = { red: '#f87171', gold: '#facc15', purple: '#c084fc', blue: '#60a5fa', green: '#4ade80', gray: '#94a3b8' };
+            for (let bi = 0; bi < bagList.length; bi++) {
               const it = bagList[bi];
-              const by = 124 + bi * 68;
-              c.fillStyle = 'rgba(30, 41, 59, 0.85)';
-              c.fillRect(698, by, 294, 58);
-              c.fillStyle = it.rarity === 'red' ? '#f87171' : (it.rarity === 'gold' ? '#facc15' : '#e2e8f0');
-              c.font = 'bold 17px sans-serif';
-              c.fillText((it.name || '物资').slice(0, 11), 708, by + 25);
-              c.fillStyle = '#4ade80'; c.font = '15px sans-serif';
-              c.fillText(`¥${Math.round(it.value || 0).toLocaleString()}`, 708, by + 48);
+              if (!it || typeof it.gx !== 'number' || typeof it.gy !== 'number') continue;
+              const iw = Math.max(1, it.w || 1), ih = Math.max(1, it.h || 1);
+              const ix = gx0 + it.gx * cellSize + 2;
+              const iy = gy0 + it.gy * cellSize + 2;
+              const rw = iw * cellSize - 4;
+              const rh = ih * cellSize - 4;
+              const rar = it.rarity || 'gray';
+              const isSel = (vrInput._vrBagSelIdx === bi);
+              c.fillStyle = rarityFill[rar] || '#1e293b';
+              c.fillRect(ix, iy, rw, rh);
+              c.strokeStyle = isSel ? '#ffffff' : (rarityStroke[rar] || '#94a3b8');
+              c.lineWidth = isSel ? 3 : 1.5;
+              c.strokeRect(ix, iy, rw, rh);
+
+              // 物品简称与占格
+              c.fillStyle = '#f8fafc';
+              c.font = `bold ${cellSize >= 38 ? 13 : 11}px sans-serif`;
+              const shortNm = (it.name || '物资').replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, Math.max(2, iw * 3));
+              c.fillText(shortNm, ix + 3, iy + Math.min(rh - 4, 15), Math.max(10, rw - 6));
+              if (rh >= 28) {
+                c.fillStyle = '#cbd5e1'; c.font = '10px sans-serif';
+                c.fillText(`${iw}×${ih}`, ix + 3, iy + rh - 4);
+              }
               const capIdx = bi;
-              addBtn(906, by + 10, 78, 38, '丢弃', '#7f1d1d', '#ffffff', () => {
-                const rem = backpack.splice(capIdx, 1)[0];
+              vrBagButtons.push({ x: ix, y: iy, w: rw, h: rh, action: () => { vrInput._vrBagSelIdx = capIdx; drawVrBagPanel(true); } });
+            }
+
+            // 3) 底部选中物品详情与丢弃按钮
+            c.fillStyle = '#1e293b';
+            c.fillRect(696, 462, 298, 146);
+            c.strokeStyle = '#334155'; c.lineWidth = 2;
+            c.strokeRect(696, 462, 298, 146);
+            const selIt = (vrInput._vrBagSelIdx >= 0 && bagList[vrInput._vrBagSelIdx]) ? bagList[vrInput._vrBagSelIdx] : null;
+            if (selIt) {
+              c.fillStyle = rarityStroke[selIt.rarity] || '#f8fafc';
+              c.font = 'bold 18px sans-serif';
+              c.fillText((selIt.name || '物资').slice(0, 14), 708, 490);
+              c.fillStyle = '#4ade80'; c.font = 'bold 16px sans-serif';
+              c.fillText(`估值 ¥${Math.round(selIt.value || 0).toLocaleString()}   占格 ${(selIt.w||1)}×${(selIt.h||1)}`, 708, 516);
+              c.fillStyle = '#94a3b8'; c.font = '14px sans-serif';
+              c.fillText(`剩余空间：${Math.max(0, totalCells - usedCells)} 格`, 708, 540);
+              const delIdx = vrInput._vrBagSelIdx;
+              addBtn(708, 554, 274, 42, '🗑️ 丢弃选中物品', '#991b1b', '#ffffff', () => {
+                const rem = backpack.splice(delIdx, 1)[0];
+                vrInput._vrBagSelIdx = Math.min(delIdx, backpack.length - 1);
                 updateHUD();
                 showToast(`🗑️ 已丢弃：${rem ? rem.name : '物品'}`);
                 drawVrBagPanel(true);
               });
+            } else {
+              c.fillStyle = '#94a3b8'; c.font = '17px sans-serif';
+              c.fillText(bagList.length === 0 ? '背包目前空空如也' : '点击上方格子查看物品', 748, 522);
+              c.fillStyle = '#38bdf8'; c.font = '15px sans-serif';
+              c.fillText(`可用空间：${totalCells - usedCells} / ${totalCells} 格`, 754, 552);
             }
           }
           vrBagTex.needsUpdate = true;
@@ -12123,19 +12227,142 @@
         if (vrCtrl0.addEventListener) vrCtrl0.addEventListener('connected', (e) => onCtrlConnected(vrCtrl0, e));
         if (vrCtrl1.addEventListener) vrCtrl1.addEventListener('connected', (e) => onCtrlConnected(vrCtrl1, e));
 
-        function drawVrWristHud(nowMs) {
-          if (!eng.vrActive || nowMs - lastWristDraw < 250) return;
+        function drawVrWristHud(nowMs, force) {
+          if (!eng.vrActive) return;
+          const refreshMs = (vrWristMode === 'map') ? 160 : 250;
+          if (!force && nowMs - lastWristDraw < refreshMs) return;
           lastWristDraw = nowMs;
           const c = wristCtx;
           c.clearRect(0, 0, 512, 320);
-          c.fillStyle = 'rgba(8, 15, 28, 0.92)';
+          c.fillStyle = 'rgba(8, 15, 28, 0.94)';
           c.fillRect(0, 0, 512, 320);
-          c.strokeStyle = '#38bdf8'; c.lineWidth = 4;
+          c.strokeStyle = vrWristMode === 'map' ? '#22c55e' : '#38bdf8'; c.lineWidth = 4;
           c.strokeRect(4, 4, 504, 312);
 
           // 顶部标题
-          c.fillStyle = '#38bdf8'; c.font = 'bold 19px sans-serif';
-          c.fillText('DELTA FORCE VR · 部位伤势与头甲终端', 16, 28);
+          c.fillStyle = vrWristMode === 'map' ? '#4ade80' : '#38bdf8';
+          c.font = 'bold 18px sans-serif';
+          c.fillText(vrWristMode === 'map' ? '🗺️ 战术小地图 · 点 ☰ 切回状态' : 'DELTA FORCE · 身体与头甲终端', 16, 31);
+
+          // 右上角三条杠 ☰ 切换按钮（点击可在「身体头甲状态」与「实时战术地图」之间一键切换！）
+          const bx = 436, by = 8, bw = 64, bh = 38;
+          c.fillStyle = vrWristBtnHover ? '#0284c7' : (vrWristMode === 'map' ? '#14532d' : '#1e293b');
+          c.fillRect(bx, by, bw, bh);
+          c.strokeStyle = vrWristBtnHover ? '#ffffff' : '#38bdf8';
+          c.lineWidth = vrWristBtnHover ? 3 : 2;
+          c.strokeRect(bx, by, bw, bh);
+          c.fillStyle = '#ffffff';
+          for (let li = 0; li < 3; li++) {
+            c.fillRect(bx + 15, by + 10 + li * 8, 34, 3);
+          }
+
+          if (vrWristMode === 'map') {
+            // 左侧：实时战术地图（墙体、撤离点、拉闸点、物资箱、附近敌军、队友、自己实时朝向）
+            const mx0 = 14, my0 = 54, mSz = 252;
+            c.fillStyle = '#020617';
+            c.fillRect(mx0, my0, mSz, mSz);
+            c.strokeStyle = '#334155'; c.lineWidth = 2;
+            c.strokeRect(mx0, my0, mSz, mSz);
+
+            const mSize = (typeof MAP_SIZE === 'number' && MAP_SIZE > 0) ? MAP_SIZE : 40;
+            const sc = mSz / mSize;
+            if (typeof MAP !== 'undefined' && Array.isArray(MAP)) {
+              for (let y = 0; y < mSize; y++) {
+                const row = MAP[y];
+                if (!row) continue;
+                for (let x = 0; x < mSize; x++) {
+                  const t = row[x];
+                  if (t > 0) {
+                    c.fillStyle = t === 4 ? '#1e3a8a' : (t === 5 ? '#7c2d12' : '#334155');
+                    c.fillRect(mx0 + x * sc, my0 + y * sc, Math.ceil(sc), Math.ceil(sc));
+                  }
+                }
+              }
+            }
+            // 拉闸点
+            if (typeof switchPos !== 'undefined' && switchPos && typeof switchPos.x === 'number') {
+              c.fillStyle = (typeof extractState !== 'undefined' && extractState === 'open') ? '#22c55e' : '#38bdf8';
+              c.beginPath(); c.arc(mx0 + switchPos.x * sc, my0 + switchPos.y * sc, 5, 0, Math.PI * 2); c.fill();
+            }
+            // 撤离区
+            if (typeof extractZone !== 'undefined' && extractZone && typeof extractZone.x === 'number') {
+              c.fillStyle = (typeof extractState !== 'undefined' && extractState === 'open') ? 'rgba(34,197,94,0.45)' : 'rgba(250,204,21,0.35)';
+              c.fillRect(mx0 + (extractZone.x - 1.5) * sc, my0 + (extractZone.y - 1.5) * sc, 3 * sc, 3 * sc);
+              c.strokeStyle = (typeof extractState !== 'undefined' && extractState === 'open') ? '#4ade80' : '#facc15';
+              c.lineWidth = 2;
+              c.strokeRect(mx0 + (extractZone.x - 1.5) * sc, my0 + (extractZone.y - 1.5) * sc, 3 * sc, 3 * sc);
+            }
+            // 战利品箱
+            if (typeof lootBoxes !== 'undefined' && Array.isArray(lootBoxes)) {
+              for (const b of lootBoxes) {
+                if (!b || !b.items || b.items.length === 0) continue;
+                c.fillStyle = b.tier === 'high' ? '#f59e0b' : '#38bdf8';
+                c.fillRect(mx0 + b.x * sc - 2, my0 + b.y * sc - 2, 4, 4);
+              }
+            }
+            // 附近/被侦测敌军
+            const hearR = (typeof getHearRadius === 'function') ? getHearRadius() : 12;
+            if (typeof enemies !== 'undefined' && Array.isArray(enemies)) {
+              for (const e of enemies) {
+                if (!e || e.hp <= 0) continue;
+                const d = Math.hypot(e.x - player.x, e.y - player.y);
+                if (d < hearR || (e.spottedTimer && e.spottedTimer > 0)) {
+                  c.fillStyle = e.isBoss ? '#f43f5e' : '#ef4444';
+                  c.beginPath(); c.arc(mx0 + e.x * sc, my0 + e.y * sc, e.isBoss ? 5 : 3.5, 0, Math.PI * 2); c.fill();
+                }
+              }
+            }
+            // 队友
+            if (typeof coopMate !== 'undefined' && coopMate && coopMate.active && coopMate.hp > 0) {
+              c.fillStyle = '#60a5fa';
+              c.beginPath(); c.arc(mx0 + coopMate.x * sc, my0 + coopMate.y * sc, 4.5, 0, Math.PI * 2); c.fill();
+            }
+            // 玩家位置与真实头显朝向箭头
+            const px = mx0 + (player.x || 0) * sc;
+            const py = my0 + (player.y || 0) * sc;
+            const pAng = (typeof vrInput._headWorldYaw === 'number') ? vrInput._headWorldYaw : (player.angle || 0);
+            c.strokeStyle = 'rgba(74, 222, 128, 0.35)'; c.lineWidth = 1.5;
+            c.beginPath(); c.arc(px, py, hearR * sc, 0, Math.PI * 2); c.stroke();
+            c.save();
+            c.translate(px, py);
+            c.rotate(pAng);
+            c.fillStyle = '#4ade80';
+            c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, -5); c.lineTo(-2, 0); c.lineTo(-5, 5); c.closePath(); c.fill();
+            c.restore();
+
+            // 右侧：战局坐标、撤离距离与图例
+            const rx = 278;
+            c.fillStyle = '#0f172a'; c.fillRect(rx, 54, 220, 252);
+            c.strokeStyle = '#1e293b'; c.lineWidth = 2; c.strokeRect(rx, 54, 220, 252);
+
+            const mapLabel = isHubMode ? '🏠 特勤处基地' : (isRangeMode ? '🎯 特勤处靶场' : ((typeof currentMapDef !== 'undefined' && currentMapDef && currentMapDef.name) ? currentMapDef.name : '⚔️ 战术战局'));
+            c.fillStyle = '#f8fafc'; c.font = 'bold 17px sans-serif';
+            c.fillText(mapLabel.slice(0, 12), rx + 10, 80);
+
+            const exDistM = Math.hypot(((typeof extractPos !== 'undefined' && extractPos.x) || 0) - player.x, ((typeof extractPos !== 'undefined' && extractPos.y) || 0) - player.y);
+            c.fillStyle = (typeof extractState !== 'undefined' && extractState === 'open') ? '#4ade80' : '#facc15';
+            c.font = 'bold 15px sans-serif';
+            c.fillText((typeof extractState !== 'undefined' && extractState === 'open') ? `🚁 撤离已开 ${exDistM.toFixed(0)}m` : `🔒 撤离点 ${exDistM.toFixed(0)}m`, rx + 10, 108);
+
+            const dirs = ['东 E', '东南', '南 S', '西南', '西 W', '西北', '北 N', '东北'];
+            const deg = ((pAng * 180 / Math.PI) % 360 + 360) % 360;
+            const comp = dirs[Math.round(deg / 45) % 8];
+            c.fillStyle = '#38bdf8'; c.font = '14px sans-serif';
+            c.fillText(`朝向: ${comp}  (${Math.round(player.x)}, ${Math.round(player.y)})`, rx + 10, 134);
+
+            c.fillStyle = '#94a3b8'; c.font = 'bold 14px sans-serif';
+            c.fillText('图例说明：', rx + 10, 166);
+            c.font = '14px sans-serif';
+            c.fillStyle = '#4ade80'; c.fillText('▲ 绿箭头：你的位置与朝向', rx + 10, 190);
+            c.fillStyle = '#facc15'; c.fillText('■ 黄/绿框：撤离区域', rx + 10, 212);
+            c.fillStyle = '#38bdf8'; c.fillText('● 蓝点：拉闸开关 / 物资', rx + 10, 234);
+            c.fillStyle = '#f87171'; c.fillText('● 红点：听觉内敌军/Boss', rx + 10, 256);
+            c.fillStyle = '#cbd5e1'; c.font = '13px sans-serif';
+            c.fillText('👉 右手点右上角 ☰ 切回状态', rx + 10, 290);
+
+            wristTex.needsUpdate = true;
+            return;
+          }
 
           // 左侧：9分区人体部位状态图（头/胸/腹/双臂/双大腿/双小腿，去掉血条！）
           const limbs = (player && player.limbs) || {};
@@ -12334,12 +12561,14 @@
           }
           try { syncVrRigWithRoomScaleCollision(true); } catch (colErr) {}
 
-          // 1. 计算头显真实朝向（独立 try/catch，绝不阻塞摇杆移动）
+          // 1. 计算头显真实世界朝向（直接用 vrRig 朝向 × Quest 原生 viewerPose 四元数，彻底杜绝 camera.matrixWorld 污染导致前推变左走！）
           let headFwd = new THREE.Vector3(Math.cos(player.angle), 0, Math.sin(player.angle));
           let headRight = new THREE.Vector3(-headFwd.z, 0, headFwd.x);
           try {
-            const headQuat = new THREE.Quaternion();
-            camera.getWorldQuaternion(headQuat);
+            const hlMove = getVrHeadLocal();
+            const rigYaw = -player.angle - Math.PI / 2;
+            const rigQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rigYaw, 0));
+            const headQuat = rigQ.multiply(hlMove.quat.clone());
             const f = new THREE.Vector3(0, 0, -1).applyQuaternion(headQuat);
             f.y = 0;
             if (f.lengthSq() > 1e-4) {
@@ -12348,6 +12577,41 @@
               headRight = new THREE.Vector3(-headFwd.z, 0, headFwd.x);
             }
           } catch (e) {}
+          vrInput._headWorldYaw = Math.atan2(headFwd.z, headFwd.x);
+
+          // 1.5 左手腕操作面板：左手空手时显示，右手点按/轻碰右上角三条杠 ☰ 一键切换【地图 / 身体头甲状态】
+          if (vrWristToggleCd > 0) vrWristToggleCd = Math.max(0, vrWristToggleCd - dt);
+          const leftHandEmpty = !vrInput.heldMag && !(vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') && !(vrInput.heldArmor && vrInput.heldArmor.hand === 'left') && !(vrInput.heldGear && vrInput.heldGear.hand === 'left') && !vrInput.twoHanding;
+          vrWristHud.visible = eng.vrActive && (state === 'playing' || state === 'loot') && leftHandEmpty;
+          let _prevWristHover = vrWristBtnHover;
+          vrWristBtnHover = false;
+          if (vrWristHud.visible && vrLeftCtrl && vrRightCtrl) {
+            try {
+              // 画布右上角 ☰ 按钮中心 (468, 27) 对应 PlaneGeometry(0.22, 0.138) 的局部坐标 (+0.091, +0.057, 0)
+              const btnWorld = new THREE.Vector3(0.091, 0.057, 0.008);
+              vrWristHud.localToWorld(btnWorld);
+              const rHandWorld = new THREE.Vector3();
+              vrRightCtrl.getWorldPosition(rHandWorld);
+              const distToMenuBtn = rHandWorld.distanceTo(btnWorld);
+              if (distToMenuBtn < 0.115) {
+                vrWristBtnHover = true;
+                // 右手直接轻碰 ☰ 按钮（< 0.068m）或靠近按钮并按右扳机即可切换！
+                const rTrigTap = !!vrInput._rTrigTapWrist;
+                if (vrWristToggleCd <= 0 && (distToMenuBtn < 0.068 || rTrigTap)) {
+                  vrWristMode = (vrWristMode === 'status') ? 'map' : 'status';
+                  vrWristToggleCd = 0.50;
+                  eng.pulseVrHaptic('left', 0.45, 35);
+                  eng.pulseVrHaptic('right', 0.45, 35);
+                  if (typeof SFX !== 'undefined' && SFX.click) SFX.click();
+                  drawVrWristHud(performance.now(), true);
+                }
+              }
+            } catch (wBtnErr) {}
+          }
+          vrInput._rTrigTapWrist = false;
+          if (vrWristBtnHover !== _prevWristHover && vrWristHud.visible) {
+            drawVrWristHud(performance.now(), true);
+          }
 
           // 2. 更新 3D 身体战术背心挂点位置（在 vrRig 局部空间计算，与手柄完全同一坐标系！）
           let lLocal = new THREE.Vector3(-0.25, 1.0, -0.35), rLocal = new THREE.Vector3(0.25, 1.0, -0.35);
@@ -13082,7 +13346,7 @@
                     for (let k = activeLootBox.items.length - 1; k >= 0; k--) {
                       const it = activeLootBox.items[k];
                       if (it && it.unlocked) {
-                        const pos = (typeof findGridFit === 'function') ? findGridFit(backpack, player.bag.cols, player.bag.rows, it.w || 1, it.h || 1) : null;
+                        const pos = (player.bag && typeof findGridSpot === 'function') ? findGridSpot(backpack, player.bag.cols, player.bag.rows, it.w || 1, it.h || 1) : null;
                         if (pos) {
                           it.gx = pos.gx; it.gy = pos.gy;
                           if (pos.rotated) { const tw = it.w; it.w = it.h; it.h = tw; it.rotated = !it.rotated; }
@@ -13202,7 +13466,7 @@
                           const it = bx.items[k];
                           if (!it) continue;
                           it.unlocked = true;
-                          const pos = (typeof findGridFit === 'function') ? findGridFit(backpack, player.bag.cols, player.bag.rows, it.w || 1, it.h || 1) : null;
+                          const pos = (player.bag && typeof findGridSpot === 'function') ? findGridSpot(backpack, player.bag.cols, player.bag.rows, it.w || 1, it.h || 1) : null;
                           if (pos) {
                             it.gx = pos.gx; it.gy = pos.gy;
                             if (pos.rotated) { const tw = it.w; it.w = it.h; it.h = tw; it.rotated = !it.rotated; }
@@ -13313,8 +13577,13 @@
               } else if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right') {
                 if (!rGripNow) releaseHeldGrenade('right', rWorld, vrInput.rHandVel);
               } else {
-                if (!rTrigNow) vrInput.semiLock = false;
-                vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock;
+                if (rTrigNow && !vrInput.prevBtn.rTrig && vrWristBtnHover) {
+                  vrInput._rTrigTapWrist = true;
+                  vrInput.fire = false;
+                } else {
+                  if (!rTrigNow) vrInput.semiLock = false;
+                  vrInput.fire = (state === 'playing') && rTrigNow && !vrInput.semiLock && !vrWristBtnHover;
+                }
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
                   // 特勤处东区武器商贩后方：无限容量武器展示架（右手握把挂枪入库 / 取枪，带防抖冷却与1对1武器槽同步！）
                   if (vrNearInteractable && vrNearInteractable.kind === 'rack' && isHubMode) {
