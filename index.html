@@ -11388,28 +11388,33 @@
         const _vrHeadLocalQuat = new THREE.Quaternion();
         const getVrHeadLocal = () => {
           const isPresenting = !!(renderer.xr && renderer.xr.isPresenting);
-          if (!isPresenting || !vrRigLastRenderValid) {
+          if (!isPresenting) {
             _vrHeadLocalPos.set(0, 1.45, 0);
             _vrHeadLocalQuat.identity();
             return { pos: _vrHeadLocalPos, quat: _vrHeadLocalQuat };
           }
-          const xrCam = (renderer.xr && typeof renderer.xr.getCamera === 'function') ? renderer.xr.getCamera(camera) : camera;
-          const wPos = new THREE.Vector3();
-          const wQuat = new THREE.Quaternion();
-          if (xrCam && xrCam.matrixWorld) {
-            wPos.setFromMatrixPosition(xrCam.matrixWorld);
-            wQuat.setFromRotationMatrix(xrCam.matrixWorld);
-          } else {
-            wPos.copy(camera.position);
-            wQuat.copy(camera.quaternion);
-          }
-          const invQ = vrRigLastRenderQuat.clone().conjugate();
-          _vrHeadLocalPos.copy(wPos).sub(vrRigLastRenderPos).applyQuaternion(invQ);
-          _vrHeadLocalQuat.copy(invQ).multiply(wQuat);
+          // 优先直读 Quest 3 原生 WebXR ReferenceSpace 头显位姿（完全独立于 vrRig 移动与副相机渲染，彻底杜绝移动时胸挂/装备乱跑和停下瞬移！）
+          try {
+            const xrf = eng._xrFrame || (renderer.xr && typeof renderer.xr.getFrame === 'function' ? renderer.xr.getFrame() : null);
+            const refSp = (renderer.xr && typeof renderer.xr.getReferenceSpace === 'function') ? renderer.xr.getReferenceSpace() : null;
+            if (xrf && refSp && typeof xrf.getViewerPose === 'function') {
+              const vp = xrf.getViewerPose(refSp);
+              if (vp && vp.transform && vp.transform.position && vp.transform.orientation) {
+                const p = vp.transform.position;
+                const q = vp.transform.orientation;
+                if (isFinite(p.x) && isFinite(p.y) && isFinite(p.z)) {
+                  _vrHeadLocalPos.set(p.x, (p.y >= 0.3 && p.y <= 2.4) ? p.y : 1.45, p.z);
+                  _vrHeadLocalQuat.set(q.x, q.y, q.z, q.w);
+                  return { pos: _vrHeadLocalPos, quat: _vrHeadLocalQuat };
+                }
+              }
+            }
+          } catch (vpErr) {}
+          // 兜底：若当前帧暂未取到 viewerPose，保持上一帧稳定的本地头部坐标（绝不读已被污染的 camera.matrixWorld！）
           if (!isFinite(_vrHeadLocalPos.x) || !isFinite(_vrHeadLocalPos.y) || !isFinite(_vrHeadLocalPos.z) || Math.hypot(_vrHeadLocalPos.x, _vrHeadLocalPos.z) > 6.0) {
             _vrHeadLocalPos.set(0, 1.45, 0);
+            _vrHeadLocalQuat.identity();
           }
-          if (_vrHeadLocalPos.y < 0.3 || _vrHeadLocalPos.y > 2.4) _vrHeadLocalPos.y = 1.45;
           return { pos: _vrHeadLocalPos, quat: _vrHeadLocalQuat };
         };
 
@@ -13217,37 +13222,12 @@
                         }
                       }
                     } else if (vrInput.holdingGun && aw && !aw.isShield) {
-                      // ⑦ 双手握持前握把/护木稳枪锁轴（也兼容左握把按住模式）
-                      const dLR = lWorld.distanceTo(rWorld);
-                      const gunFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(vrRightMount.getWorldQuaternion(new THREE.Quaternion())).normalize();
-                      const relLR = lWorld.clone().sub(rWorld);
-                      const fwdProj = relLR.dot(gunFwd);
-                      const perpDist = relLR.clone().addScaledVector(gunFwd, -fwdProj).length();
-                      if (dLR >= 0.08 && dLR <= 0.68 && fwdProj >= 0.02 && perpDist < 0.30) {
-                        vrInput.twoHanding = true;
-                        vrInput.twoHandMode = 'grip';
-                        eng.pulseVrHaptic('left', 0.32, 24);
-                        eng.pulseVrHaptic('right', 0.22, 18);
-                      }
-                    }
-                    }
-                  }
-                }
-                // 左手前够按一下【左扳机键】直接握住枪前半部分（有握把抓握把，无握把抓护木），稳定性 +20%！再按一次或拉开松手解除
-                if (lTrigNow && !vrInput.prevBtn.lTrig && vrInput.holdingGun && state === 'playing') {
-                  const awTh = getActiveWeapon();
-                  if (awTh && !awTh.isShield) {
-                    if (vrInput.twoHanding) {
-                      vrInput.twoHanding = false;
-                      vrInput.twoHandMode = null;
-                      eng.pulseVrHaptic('left', 0.22, 18);
-                      showToast('✋ 左手已松开枪身前半部分');
-                    } else {
+                      // ⑦ 双手握持前握把/护木：左手前够按住【左抓握键】直接焊在枪前半部分（有握把抓握把，无握把抓护木），稳定性 +20%！松开左抓握键即松手
                       let nearFront = false;
                       if (fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.foregripAnchor) {
                         const fgW = new THREE.Vector3();
                         fpGunMesh.userData.foregripAnchor.getWorldPosition(fgW);
-                        if (lWorld.distanceTo(fgW) < 0.34) nearFront = true;
+                        if (lWorld.distanceTo(fgW) < 0.36) nearFront = true;
                       }
                       if (!nearFront) {
                         const dLR = lWorld.distanceTo(rWorld);
@@ -13255,21 +13235,22 @@
                         const relLR = lWorld.clone().sub(rWorld);
                         const fwdProj = relLR.dot(gunFwd);
                         const perpDist = relLR.clone().addScaledVector(gunFwd, -fwdProj).length();
-                        if (dLR >= 0.08 && dLR <= 0.68 && fwdProj >= 0.02 && perpDist < 0.30) nearFront = true;
+                        if (dLR >= 0.08 && dLR <= 0.70 && fwdProj >= 0.02 && perpDist < 0.32) nearFront = true;
                       }
                       if (nearFront) {
                         vrInput.twoHanding = true;
-                        vrInput.twoHandMode = 'trigger';
+                        vrInput.twoHandMode = 'grip';
                         const hasFg = !!(fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.hasForegrip);
-                        eng.pulseVrHaptic('left', 0.40, 30);
+                        eng.pulseVrHaptic('left', 0.40, 28);
                         eng.pulseVrHaptic('right', 0.25, 20);
-                        showToast(hasFg ? '🤲 左手已握住前握把（枪械稳定性 +20%）' : '🤲 左手已握住护木（枪械稳定性 +20%）');
+                        showToast(hasFg ? '🤲 左手已焊握前握把（稳定性 +20%，松开左抓握解除）' : '🤲 左手已焊握护木（稳定性 +20%，松开左抓握解除）');
                       }
+                    }
                     }
                   }
                 }
-                // 未持枪 / 切状态 / 拉开过远 / grip模式松开时自动解除双手稳枪
-                if (!vrInput.holdingGun || state !== 'playing' || vrInput.heldMag || vrInput.heldGrenade || vrInput.heldArmor || vrInput.heldGear || lWorld.distanceTo(rWorld) > 0.78 || (vrInput.twoHandMode === 'grip' && !lGripNow)) {
+                // 必须一直按住【左抓握键】才保持双手焊枪状态；松开左抓握键或放下枪立即解除
+                if (!lGripNow || !vrInput.holdingGun || state !== 'playing' || vrInput.heldMag || vrInput.heldGrenade || vrInput.heldArmor || vrInput.heldGear) {
                   vrInput.twoHanding = false;
                   vrInput.twoHandMode = null;
                 }
@@ -14338,15 +14319,15 @@
           return tex;
         }
 
-        // 画中画（PiP）高倍狙击镜独立副相机 + 768x768 超清 RenderTarget（高清晰度 + 零跳帧流畅放大，偏角自然黑边/纯黑！）
-        const vrScopeRT = new THREE.WebGLRenderTarget(768, 768, {
+        // 画中画（PiP）高倍狙击镜独立副相机 + 320x320 高帧率流畅 RenderTarget（轻量化优先保 72/90Hz 满帧，抬枪瞬开不黑屏、快甩不卡住！）
+        const vrScopeRT = new THREE.WebGLRenderTarget(320, 320, {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           depthBuffer: true,
           stencilBuffer: false,
           generateMipmaps: false,
         });
-        vrScopeRT.texture.anisotropy = Math.min(8, maxAniso || 4);
+        vrScopeRT.texture.anisotropy = Math.min(2, maxAniso || 2);
         let vrScopeFrameTick = 0;
         let vrScopeWasInEyebox = false;
         const vrScopeCam = new THREE.PerspectiveCamera(18, 1.0, 0.25, 130);
@@ -15740,19 +15721,17 @@
               }
               vrLastScopeEyeDist = opticEyeDist;
 
-              const optMag = parseOpticMag(player.optic);
-              const useSmooth = vrInput.holdingGun && state === 'playing' && (vrInput.twoHanding || opticEyeDist < 0.42);
-              if (useSmooth) {
+              // 物理直觉 1:1 跟手（取消粘滞电子感！仅在双手紧握微幅瞄准时轻度滤除手腕颤抖，快速甩枪 100% 瞬跟不卡滞）
+              if (vrInput.holdingGun && state === 'playing' && vrInput.twoHanding) {
                 if (!vrSmoothedGunInit) { vrSmoothedGunQuat.copy(targetWorldQ); vrSmoothedGunInit = true; }
                 const qDot = Math.min(1, Math.abs(vrSmoothedGunQuat.dot(targetWorldQ)));
                 const angDiff = 2 * Math.acos(qDot);
-                const fastFactor = Math.min(1, Math.max(0, (angDiff - 0.012) / 0.045));
-                const baseSteady = (optMag >= 3 && opticEyeDist < 0.42)
-                  ? (vrInput.twoHanding ? 11.5 : 14.5)
-                  : (vrInput.twoHanding ? 16.0 : 22.0);
-                const smoothRate = baseSteady + fastFactor * 24.0;
-                const alpha = 1 - Math.exp(-holeDt * smoothRate);
-                vrSmoothedGunQuat.slerp(targetWorldQ, Math.min(1, Math.max(0.12, alpha)));
+                if (angDiff > 0.035) {
+                  vrSmoothedGunQuat.copy(targetWorldQ);
+                } else {
+                  const alpha = 1 - Math.exp(-holeDt * 24.0);
+                  vrSmoothedGunQuat.slerp(targetWorldQ, Math.min(1, Math.max(0.28, alpha)));
+                }
               } else {
                 vrSmoothedGunQuat.copy(targetWorldQ);
                 vrSmoothedGunInit = true;
@@ -15768,7 +15747,7 @@
                 fpGunRoot.rotation.set(recoil * 0.16 * thRec, 0, 0);
               }
 
-              // 左手视觉贴合前握把或护木（松开后立即恢复到左手柄原位）
+              // 左手直接硬焊在前握把或护木上（按住左抓握键全程焊死，松开立刻回到左手柄原位！）
               if (vrLeftGlove) {
                 if (vrInput.twoHanding && vrInput.holdingGun && fpGunMesh && fpGunMesh.userData && fpGunMesh.userData.foregripAnchor && vrLeftCtrl) {
                   try {
@@ -15776,7 +15755,7 @@
                     const fgW = new THREE.Vector3();
                     fpGunMesh.userData.foregripAnchor.getWorldPosition(fgW);
                     vrLeftCtrl.worldToLocal(fgW);
-                    vrLeftGlove.position.lerp(fgW, Math.min(1, holeDt * 24));
+                    vrLeftGlove.position.copy(fgW);
                   } catch (lgErr) {}
                 } else {
                   vrLeftGlove.position.set(0, 0, 0);
@@ -16053,22 +16032,24 @@
             // 真实高倍镜眼盒（Eyebox）：只有眼睛正对镜筒特定角度与出瞳距才显现高清放大画面，偏角一律纯黑！
             let inEyebox = false;
             if (vrInput.holdingGun && state !== 'bag' && fpGunMesh.visible && scopeFront && scopeLens) {
+              // 先刷新本帧枪械与瞄具世界矩阵，并用原生 WebXR 头部坐标换算眼盒（彻底杜绝从胸挂拔枪黑屏或快速甩枪卡滞！）
+              fpGunRoot.updateMatrixWorld(true);
               try {
-                const xrCamScope = renderer.xr.getCamera ? renderer.xr.getCamera(camera) : camera;
-                const eyeInScope = xrCamScope.getWorldPosition(new THREE.Vector3());
+                const hlEye = getVrHeadLocal();
+                const eyeInScope = vrRig.localToWorld(hlEye.pos.clone());
                 scopeLens.worldToLocal(eyeInScope);
                 const offAxis = Math.hypot(eyeInScope.x, eyeInScope.y);
-                // 宽容自然的真实 VR 眼盒范围 + 边缘平滑渐暗与防抖滞回（彻底告别闪烁跳变与生硬割裂感！）
-                const baseOffAxis = 0.10 + eyeInScope.z * 0.30;
-                const maxOffAxis = vrScopeWasInEyebox ? (baseOffAxis * 1.12) : baseOffAxis;
-                inEyebox = (eyeInScope.z > 0.02 && eyeInScope.z <= 0.58 && offAxis <= maxOffAxis);
+                // 物理自然眼盒（拔枪即刻响应、快速左右/上下甩枪绝不卡住或黑屏，偏离视线自然纯黑！）
+                const baseOffAxis = 0.14 + eyeInScope.z * 0.36;
+                const maxOffAxis = vrScopeWasInEyebox ? (baseOffAxis * 1.18) : baseOffAxis;
+                inEyebox = (eyeInScope.z > 0.01 && eyeInScope.z <= 0.72 && offAxis <= maxOffAxis);
                 if (inEyebox) {
                   const ratio = offAxis / Math.max(0.01, maxOffAxis);
-                  const eyeBright = ratio > 0.72 ? Math.max(0.28, 1.0 - (ratio - 0.72) * 2.4) : 1.0;
+                  const eyeBright = ratio > 0.78 ? Math.max(0.35, 1.0 - (ratio - 0.78) * 2.5) : 1.0;
                   vrScopePipMat.color.setScalar(eyeBright);
                 }
               } catch (ebErr) {
-                inEyebox = (vrLastScopeEyeDist > 0.04 && vrLastScopeEyeDist <= 0.32);
+                inEyebox = (vrLastScopeEyeDist > 0.02 && vrLastScopeEyeDist <= 0.55);
                 vrScopePipMat.color.setScalar(1.0);
               }
             }
@@ -16078,7 +16059,6 @@
               scopeLens.material = vrScopePipMat;
               if (scopeReticle) scopeReticle.visible = true;
               if (true) {
-              fpGunRoot.updateMatrixWorld(true);
               const mag = parseOpticMag(optInfo);
               const targetFov = Math.max(5.5, Math.min(28, 72 / mag));
               if (Math.abs(vrScopeCam.fov - targetFov) > 0.05) {
@@ -16103,6 +16083,7 @@
               const prevFogDens = scene.fog ? scene.fog.density : 0;
               const prevXrEnabled = renderer.xr.enabled;
               const prevRT = renderer.getRenderTarget ? renderer.getRenderTarget() : null;
+              const prevShadowMap = renderer.shadowMap ? renderer.shadowMap.enabled : false;
 
               try {
                 fpGunRoot.visible = false;
@@ -16139,13 +16120,15 @@
                   }
                 }
 
-                // 必须先恢复 renderer.xr.enabled 再切回原 RenderTarget，绝不破坏 Quest 3 WebXR 帧缓冲！
+                // 关闭副相机阴影渲染大幅提帧（保持 Quest 3 满帧流畅！），并严格恢复 XR 状态与 RenderTarget
+                if (renderer.shadowMap) renderer.shadowMap.enabled = false;
                 renderer.xr.enabled = false;
                 renderer.setRenderTarget(vrScopeRT);
                 renderer.clear();
                 renderer.render(scene, vrScopeCam);
               } catch (pipErr) {
               } finally {
+                if (renderer.shadowMap) renderer.shadowMap.enabled = prevShadowMap;
                 renderer.xr.enabled = prevXrEnabled;
                 renderer.setRenderTarget(prevRT);
                 for (let si = 0; si < swappedMats.length; si++) {
@@ -16253,7 +16236,8 @@
   })();
 
   const _cachedIgVrBtn = document.getElementById('btn-ingame-vr');
-  function loop(ts) {
+  function loop(ts, xrFrame) {
+    if (threeEngine) threeEngine._xrFrame = xrFrame || null;
     const nowT = typeof ts === 'number' ? ts : performance.now();
     const dt = Math.min(0.05, Math.max(0.001, (nowT - lastTime) / 1000 || 0.016));
     lastTime = nowT;
