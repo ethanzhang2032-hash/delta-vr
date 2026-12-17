@@ -720,8 +720,8 @@
     </div>
     <div class="mode-card" id="mode-rainy-unlock">
       <div>
-        <div class="mode-name">🔓 永雨街区 · 仅解锁模式（0 敌人）</div>
-        <div class="mode-meta">4 大高阶锁具全开放（旋转叶片 / 磁吸防拆 / PCB电路旁路 / 动态滚码）· 0 敌人 · 免枪免弹空手可进</div>
+        <div class="mode-name">🔓 永雨街区 · 免敌人开锁专场（0 敌人）</div>
+        <div class="mode-meta">专为开锁打造：9 道加密门 + 12 座加密保险箱（磁吸防拆 / PCB电路旁路 / 动态滚码）· 0 敌人免枪可进</div>
       </div>
       <div class="mode-req" id="rainy-unlock-req-text" style="color:#4ade80;">免费准入 · 0 敌人</div>
     </div>
@@ -3016,12 +3016,12 @@
     "700000070000000000000700000007",
     "700000050000000000000400000007",
     "700000070000000000000700000007",
-    "777700770000000000000770077777",
+    "777730770000000000000770577777",
     "700000000000000000000000000007",
     "700777008000000000008007770007",
     "700700009000000000009000070007",
     "700700009000000000009000070007",
-    "700000009000000000009000000007",
+    "700400009000000000009000030007",
     "700700009999999999999000070007",
     "700700009999999999999000070007",
     "700777009000000000009007770007",
@@ -3031,7 +3031,7 @@
     "700777000000000000000007770007",
     "700700000000000000000000070007",
     "700700000000000000000000070007",
-    "700000000000000000000000000007",
+    "700500000000000000000000040007",
     "700777000000000000000007770007",
     "700000000022222222000000000007",
     "700000000020000002000000000007",
@@ -5215,7 +5215,7 @@
     }
     const ruReqEl = document.getElementById('rainy-unlock-req-text');
     if (ruReqEl) {
-      ruReqEl.innerHTML = `<span style="color:#4ade80;">🔓 0 敌人 · 免武器</span><br><span style="font-size:10px;color:#94a3b8;">4 套高阶开锁器全配齐</span>`;
+      ruReqEl.innerHTML = `<span style="color:#4ade80;">🔓 0 敌人 · 专场开锁</span><br><span style="font-size:10px;color:#94a3b8;">9锁门+12保险箱 · 3大锁具</span>`;
     }
     document.getElementById('secret-req-text').innerHTML = gearVal >= MAP_MODES.secret.minGear
       ? `<span style="color:#4ade80;">✅ 战备达标</span><br><span style="font-size:10px;color:#94a3b8;">¥ ${gearVal.toLocaleString()}</span>`
@@ -5639,31 +5639,38 @@
     activeLootBox = null; activeMorseBox = null;
 
     lootBoxes = isRainy ? [
-      { name: '🔐 金融大厦 3F 交易大厅保险柜 A', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
-      { name: '🔐 金融大厦 3F 交易大厅保险柜 B', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
-      { name: '🔐 玻璃空中连廊特种武器箱 (8×4)', x: 14.5, y: 11.5, tier: 'high', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'weapon', 8, 4) },
-      { name: '🔐 雨夜银行地下金库保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      // 永雨街区：专为开锁打造的 12 座加密保险箱/武器箱（磁吸防拆×4 + PCB电路×4 + 动态滚码×4）
+      { name: '🧲 金融大厦西翼磁吸保险柜 A', x: 4.5,  y: 2.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, true,  'safe', 5, 5) },
+      { name: '📡 金融大厦东翼滚码保险柜 B', x: 25.5, y: 2.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, true,  'safe', 5, 5) },
+      { name: '🔌 玻璃天桥北侧电路武器箱 (8×4)', x: 14.5, y: 10.0, tier: 'high', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'weapon', 8, 4) },
+      { name: '🧲 雨夜银行地下金库主保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, true,  'safe', 5, 5) },
+      { name: '🔌 西侧骑楼二层电路保险柜',   x: 5.5,  y: 9.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '📡 东侧霓虹商铺滚码保险柜',   x: 23.5, y: 9.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '🧲 西南典当行磁吸保险柜',     x: 5.5,  y: 18.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '📡 东南后巷工地滚码武器箱 (8×4)', x: 23.5, y: 18.5, tier: 'high', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, false, 'weapon', 8, 4) },
+      { name: '🔌 雨幕大道北西电路保险柜',   x: 11.5, y: 6.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '🧲 雨幕大道北东磁吸保险柜',   x: 18.5, y: 6.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '📡 银行前广场西侧滚码保险柜', x: 11.5, y: 19.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '🔌 银行前广场东侧电路保险柜', x: 18.5, y: 19.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🛰️ 中央雨幕大道警车航空箱 (6×6)', x: 14.5, y: 16.5, tier: 'high', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, false, 'aviation', 6, 6) },
-      { name: '🌃 西侧骑楼商铺补给箱', x: 4.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
-      { name: '🌃 东侧后巷工地武器箱 (8×4)', x: 25.5, y: 18.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
       { name: '🚇 地铁排水通道战术箱', x: 14.5, y: 4.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) }
     ] : isSpace ? [
-      { name: '🔐 黑室刷卡房保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
-      { name: '🔐 发射塔总控保险柜', x: 14.5, y: 11.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
-      { name: '🔐 浮力室刷卡房保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
-      { name: '🔐 航天发射坪露天保险柜', x: 14.5, y: 16.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
-      { name: '🔐 南翼中控坪露天保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '🧲 黑室刷卡房磁吸保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔌 发射塔总控电路保险柜', x: 14.5, y: 11.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '📡 浮力室刷卡房滚码保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔌 航天发射坪露天电路保险柜', x: 14.5, y: 16.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '🧲 南翼中控坪露天磁吸保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🛰️ 离心机室航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'high', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, false, 'aviation', 6, 6) },
-      { name: '🔐 发射坪特种武器箱 (8×4)', x: 14.5, y: 19.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
+      { name: '📡 发射坪特种滚码武器箱 (8×4)', x: 14.5, y: 19.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
       { name: '⚡ 东翼宿舍机密箱', x: 24.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
       { name: '🔬 组装车间医疗箱', x: 4.5, y: 22.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
       { name: '🛸 中控桥补给箱', x: 12.5, y: 26.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) }
     ] : [
-      { name: '🔐 变电站刷卡房保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
-      { name: '🔐 总裁室刷卡房保险柜', x: 14.5, y: 10.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
-      { name: '🔐 东北金库刷卡房保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🔌 变电站刷卡房电路保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '📡 总裁室刷卡房滚码保险柜', x: 14.5, y: 10.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '🧲 东北金库刷卡房磁吸保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
       { name: '🛰️ 北翼走廊航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'mid', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'aviation', 6, 6) },
-      { name: '🔐 中央大厅武器箱 (8×4)', x: 14.5, y: 18.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'weapon', 8, 4) },
+      { name: '🔌 中央大厅电路武器箱 (8×4)', x: 14.5, y: 18.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'weapon', 8, 4) },
       { name: '东翼机房工具箱', x: 24.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) },
       { name: '西南装卸医疗箱', x: 4.5, y: 22.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) },
       { name: '南侧警卫室补给箱', x: 12.5, y: 26.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) }
@@ -5697,7 +5704,7 @@
     document.getElementById('btn-abort').textContent = '放弃行动（安全箱保留）';
 
     const mt = document.getElementById('hud-mission-title');
-    mt.textContent = isUnlockOnly ? '🔓 永雨街区 · 仅解锁模式（0 敌人 · 4 大高阶锁具全解锁体验）' : (isRainy ? '🌧️ 绝密 · 永雨街区（霓虹高楼狙击巷战 · 蓝起丰厚物资）' : (isSpace ? '🚀 机密 · 航天基地（现代科技风 · 紫起至红顶级爆率）' : (selectedMode === 'night' ? '🌙 黑夜 · 零号大坝（绝密夜战 · 超高爆率）' : (isSecret ? '🔥 机密零号大坝（30×30 复杂设施 · 高爆率）' : '白色零号大坝（30×30 复杂设施 · 普通模式）'))));
+    mt.textContent = isUnlockOnly ? '🔓 永雨街区 · 免敌人开锁专场（0 敌人 · 9 道加密门 + 12 座加密保险箱）' : (isRainy ? '🌧️ 绝密 · 永雨街区（霓虹高楼狙击巷战 · 蓝起丰厚物资）' : (isSpace ? '🚀 机密 · 航天基地（现代科技风 · 紫起至红顶级爆率）' : (selectedMode === 'night' ? '🌙 黑夜 · 零号大坝（绝密夜战 · 超高爆率）' : (isSecret ? '🔥 机密零号大坝（30×30 复杂设施 · 高爆率）' : '白色零号大坝（30×30 复杂设施 · 普通模式）'))));
     mt.style.color = isSpace ? '#38bdf8' : (isSecret ? '#f87171' : '#4ade80');
 
     document.getElementById('lobby-screen').style.display = 'none';
@@ -6520,7 +6527,7 @@
   // ---------- 🔓 独立双开锁器（机械开锁器 ¥80,000 + 普通/电子开锁器 ¥140,000）· 双锁具物理引擎 ----------
   const lockpickTool = {
     name: '战术开锁器',
-    mech:    { name: '机械开锁器（弹子/叶片锁）', owned: false, value: 80000,  durability: 100, maxDurability: 100 },
+    mech:    { name: '机械开锁器（特勤处训练锁）', owned: false, value: 80000,  durability: 100, maxDurability: 100 },
     elec:    { name: '电子/PCB探针器（门禁/电路）', owned: false, value: 140000, durability: 100, maxDurability: 100 },
     mag:     { name: '强磁探头（磁吸防拆锁）',    owned: false, value: 120000, durability: 100, maxDurability: 100 },
     rolling: { name: '动态滚码截码器（滚码锁）',  owned: false, value: 180000, durability: 100, maxDurability: 100 },
@@ -6591,24 +6598,20 @@
     showToast('🔄 军用电子门禁训练门已复位上锁，刷新了 3 层动态加密频段！');
   }
   function getLockTypeForTarget(target) {
-    if (!target) return 'pin';
-    if (target.lockType) return target.lockType;
+    if (!target) return 'pcb';
+    if (target.lockType && target.lockType !== 'disc') return target.lockType;
+    if (target.box && target.box.lockType && target.box.lockType !== 'disc') return target.box.lockType;
     if (target.kind === 'practice_elec') return 'elec';
     if (target.kind === 'practice') return 'pin';
-    const isRainyNow = selectedMode === 'rainy' || selectedMode === 'rainy_unlock';
-    if (isRainyNow) {
-      if (target.kind === 'door' && target.door) {
-        if (target.door.v === 3) return 'pcb';      // 商铺/配电房门 -> 锁具3：实体电路板双探针旁路
-        if (target.door.v === 4) return 'rolling';  // 金融大厦3F/CEO门 -> 锁具4：动态滚码电磁截获
-        if (target.door.v === 5) return 'mag';      // 银行地下金库门 -> 锁具2：磁吸防拆复合锁
-      }
-      return 'disc'; // 永雨街区高价值保险柜/特种武器箱 -> 锁具1：旋转叶片锁
-    }
+    // 全地图统一采用 3 大高阶锁具（已移除旋转叶片锁），确保每张地图至少各有 1 个！
     if (target.kind === 'door' && target.door) {
-      // 总裁室(v=4)、机密金库/黑室/浮力室(v=5) -> 军用加密电子门禁锁；变电站/电力房(v=3) -> 机械弹子锁
-      return (target.door.v === 4 || target.door.v === 5) ? 'elec' : 'pin';
+      if (target.door.v === 3) return 'pcb';      // 电力房/商铺配电门 -> 实体电路板双探针旁路
+      if (target.door.v === 4) return 'rolling';  // 总裁室/金融大厦3F门 -> 动态滚码电磁截获
+      if (target.door.v === 5) return 'mag';      // 金库/黑室/银行地下金库门 -> 磁吸防拆复合锁
     }
-    return 'pin'; // 武器箱、露天保险箱 -> 高安全级机械弹子锁
+    const types3 = ['pcb', 'rolling', 'mag'];
+    const hash = Math.abs(Math.round((target.x || 0) * 7 + (target.y || 0) * 13));
+    return types3[hash % 3];
   }
   function alertAiFromLockpick(tx, ty, radius, msg) {
     if (isHubMode || isRangeMode || !Array.isArray(enemies)) return;
@@ -13614,7 +13617,7 @@
               const list = [];
               if (hui.bmTab === 'lock') {
                 [
-                  { key: 'mech',    icon: '🔧', title: '机械开锁器（弹子/叶片锁 · 左胯上）', bg: '#713f12' },
+                  { key: 'mech',    icon: '🔧', title: '机械开锁器（训练门专用 · 左胯上）', bg: '#713f12' },
                   { key: 'elec',    icon: '⚡', title: '电子/PCB探针器（门禁/电路 · 左胯下）', bg: '#0c4a6e' },
                   { key: 'mag',     icon: '🧲', title: '强磁探头（磁吸防拆锁 · 右胯后上）', bg: '#7f1d1d' },
                   { key: 'rolling', icon: '📡', title: '动态滚码截码器（滚码锁 · 右胯后下）', bg: '#1e3a5f' }
