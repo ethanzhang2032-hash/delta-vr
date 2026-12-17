@@ -1356,6 +1356,7 @@
     twoHanding: false,
     twoHandMode: null,
     magPouchSnapCd: 0,
+    magGrabGrace: 0,
     packTimer: 0,
     lHandPrevPos: null,
     rHandPrevPos: null,
@@ -6023,16 +6024,39 @@
     document.getElementById('morse-modal').style.display = 'none';
     requestSafePointerLock();
   }
-  // ---------- 🔓 ¥220,000 二合一战术破译套件 · 双锁具物理引擎（锁具一：高安全级机械弹子锁 / 锁具二：军用加密电子门禁锁） ----------
+  // ---------- 🔓 独立双开锁器（机械开锁器 ¥80,000 + 普通/电子开锁器 ¥140,000）· 双锁具物理引擎 ----------
   const lockpickTool = {
-    name: '二合一战术破译套件',
-    owned: true,
-    value: 220000,
-    w: 1, h: 2,
-    durability: 100,
+    name: '战术开锁器',
+    mech: { name: '机械开锁器（弹子锁）', owned: false, value: 80000, durability: 100, maxDurability: 100 },
+    elec: { name: '电子/普通开锁器（门禁）', owned: false, value: 140000, durability: 100, maxDurability: 100 },
+    get durability() { return this.mech.durability; },
+    set durability(v) { this.mech.durability = v; },
     maxDurability: 100,
     mountedAt: null // { kind, lockType, name, x, y, door, box, unlocked: bool }
   };
+  function getLockToolSpec(lt) {
+    return lt === 'elec' ? lockpickTool.elec : lockpickTool.mech;
+  }
+  function syncLockToolsFromProfile() {
+    if (!profile.lockTools) {
+      profile.lockTools = {
+        mech: { owned: false, durability: 100 },
+        elec: { owned: false, durability: 100 }
+      };
+    }
+    lockpickTool.mech.owned = !!profile.lockTools.mech.owned;
+    lockpickTool.mech.durability = Number.isFinite(profile.lockTools.mech.durability) ? profile.lockTools.mech.durability : 100;
+    lockpickTool.elec.owned = !!profile.lockTools.elec.owned;
+    lockpickTool.elec.durability = Number.isFinite(profile.lockTools.elec.durability) ? profile.lockTools.elec.durability : 100;
+  }
+  function saveLockToolsToProfile() {
+    profile.lockTools = {
+      mech: { owned: !!lockpickTool.mech.owned, durability: lockpickTool.mech.durability },
+      elec: { owned: !!lockpickTool.elec.owned, durability: lockpickTool.elec.durability }
+    };
+    saveProfile();
+  }
+  syncLockToolsFromProfile();
   const hubPracticeDoor = {
     x: 4.5, z: 5.0,
     locked: true,
@@ -6084,7 +6108,9 @@
   function finishLockUnlock(st, hapticCb) {
     st.unlocked = true;
     if (!isHubMode) {
-      lockpickTool.durability = Math.max(0, lockpickTool.durability - 5);
+      const _tSpec = getLockToolSpec(st.lockType);
+      _tSpec.durability = Math.max(0, _tSpec.durability - 5);
+      saveLockToolsToProfile();
     }
     SFX.lockOpen();
     if (hapticCb) hapticCb('unlock');
@@ -6205,13 +6231,15 @@
         band.holdTime = 0;
         SFX.elecAlarm();
         if (hapticCb) hapticCb('alarm');
+        const _elecSpec = getLockToolSpec('elec');
         if (!isHubMode) {
-          lockpickTool.durability = Math.max(0, lockpickTool.durability - 15);
+          _elecSpec.durability = Math.max(0, _elecSpec.durability - 15);
+          saveLockToolsToProfile();
           if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 15, '🚨 门禁触发防拆警报！刺耳蜂鸣已吸引 15m 内所有敌军与 Boss！');
         } else {
           showToast('🚨 练习触发防拆警报（特勤处训练不扣耐久，稳住旋钮再试！）');
         }
-        return { event: 'alarm', durability: lockpickTool.durability };
+        return { event: 'alarm', durability: _elecSpec.durability };
       };
 
       if (inputs.confirmForce && !st.inGreen) {
@@ -6284,13 +6312,15 @@
         SFX.lockNeedleSnap();
         if (hapticCb) hapticCb('snap');
         resetPinLockOnRelease(st);
+        const _mechSpec = getLockToolSpec('pin');
         if (!isHubMode) {
-          lockpickTool.durability = Math.max(0, lockpickTool.durability - 15);
+          _mechSpec.durability = Math.max(0, _mechSpec.durability - 15);
+          saveLockToolsToProfile();
           if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 15, '💥 啪！顶过头硬拧断针（-15 耐久），响声惊动了附近敌军！');
         } else {
           showToast('💥 啪！练习断针（特勤处训练不扣耐久，松开左手扭力即可重来！）');
         }
-        return { event: 'snap', durability: lockpickTool.durability };
+        return { event: 'snap', durability: _mechSpec.durability };
       }
       return { event: 'overset_locked' };
     }
@@ -6331,8 +6361,9 @@
           SFX.lockNeedleSnap();
           if (hapticCb) hapticCb('snap');
           resetPinLockOnRelease(st);
-          if (!isHubMode) lockpickTool.durability = Math.max(0, lockpickTool.durability - 15);
-          return { event: 'snap', durability: lockpickTool.durability };
+          const _mechSpec2 = getLockToolSpec('pin');
+          if (!isHubMode) { _mechSpec2.durability = Math.max(0, _mechSpec2.durability - 15); saveLockToolsToProfile(); }
+          return { event: 'snap', durability: _mechSpec2.durability };
         }
       } else {
         st.bendAmt = Math.max(0, st.bendAmt - dt * 4.5);
@@ -6390,8 +6421,14 @@
       SFX.cardDeny();
       return;
     }
-    if (!isHubMode && lockpickTool.durability < 5) {
-      showToast('⚠️ 战术破译套件耐久不足（<5/100），请回特勤处黑市花哈夫币维修补充！');
+    const _reqTool = getLockToolSpec(lt);
+    if (!isHubMode && !_reqTool.owned) {
+      showToast(`⚠️ 你尚未购买「${_reqTool.name}」（黑市售价 ¥${_reqTool.value.toLocaleString()}），请先在黑市购买！`);
+      SFX.cardDeny();
+      return;
+    }
+    if (!isHubMode && _reqTool.durability < 5) {
+      showToast(`⚠️ 「${_reqTool.name}」耐久不足（<5/100），请回特勤处黑市维修！`);
       SFX.cardDeny();
       return;
     }
@@ -11428,25 +11465,31 @@
 
     function renderBlackMarket() {
       bmList.innerHTML = '';
-      // 置顶：¥220,000 二合一战术破译套件（1×2 格 · 耐久 100/100 · 单钩弹子组 + 军用电子破译模块）
-      {
-        const missing = Math.max(0, lockpickTool.maxDurability - lockpickTool.durability);
-        const repairCost = missing === 0 ? 0 : (lockpickTool.durability <= 0 ? 220000 : missing * 2200);
-        const lpCard = document.createElement('div');
-        lpCard.style.cssText = 'grid-column:1/-1;padding:10px 12px;border-radius:10px;border:1px solid #38bdf8;background:rgba(14,116,144,0.22);display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;';
-        lpCard.innerHTML = `<div><div style="font-weight:900;color:#38bdf8;font-size:14px;">🔓 二合一战术破译套件（售价 ¥220,000 · 1×2格 · 单钩组 + 军用电子破译仪）</div><div style="font-size:12px;color:#cbd5e1;margin-top:3px;">当前耐久：<b>${lockpickTool.durability} / ${lockpickTool.maxDurability}</b> · 完美开锁 -5 耐久 / 断针或防拆警报额外 -15 耐久</div></div><button class="btn" style="background:${missing>0?'#0284c7':'#334155'};color:#fff;font-weight:800;white-space:nowrap;" ${missing===0?'disabled':''}>${missing===0?'✅ 耐久已满':`🛠️ 补充/维修 ¥${repairCost.toLocaleString()}`}</button>`;
-        lpCard.querySelector('button').onclick = () => {
-          if (missing <= 0) return;
-          if ((profile.money || 0) < repairCost) { showToast(`⚠️ 哈夫币不足，需要 ¥${repairCost.toLocaleString()}`); SFX.cardDeny(); return; }
-          profile.money -= repairCost;
-          lockpickTool.durability = lockpickTool.maxDurability;
-          lockpickTool.mountedAt = null;
-          saveProfile(); updateProfileUI(); renderBlackMarket();
+      // 置顶：两款独立开锁器（机械开锁器 ¥80,000 + 电子/普通开锁器 ¥140,000，均挂载于左胯手枪弹匣后方）
+      [
+        { key: 'mech', icon: '🔧', title: '机械开锁器（弹子锁专用）', desc: '单钩+扭力扳手 · 挂载于左胯电子开锁器上方 · 开启机械弹子锁/武器箱/保险柜', col: '#facc15', bg: 'rgba(161,98,7,0.22)' },
+        { key: 'elec', icon: '⚡', title: '普通/电子开锁器（电子门禁专用）', desc: '数据探针+3D调频旋钮 · 挂载于左胯手枪弹匣后方 · 破解军用加密电子门禁', col: '#38bdf8', bg: 'rgba(14,116,144,0.22)' }
+      ].forEach((cfg) => {
+        const spec = lockpickTool[cfg.key];
+        const missing = Math.max(0, spec.maxDurability - spec.durability);
+        const needBuy = !spec.owned;
+        const cost = needBuy ? spec.value : (missing === 0 ? 0 : Math.max(2000, Math.round(missing * (spec.value / 100))));
+        const card = document.createElement('div');
+        card.style.cssText = `grid-column:1/-1;padding:10px 12px;border-radius:10px;border:1px solid ${cfg.col};background:${cfg.bg};display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;`;
+        card.innerHTML = `<div><div style="font-weight:900;color:${cfg.col};font-size:14px;">${cfg.icon} ${cfg.title}（售价 ¥${spec.value.toLocaleString()}）</div><div style="font-size:12px;color:#cbd5e1;margin-top:3px;">${cfg.desc} · 状态：<b>${needBuy ? '未购买' : `已装备（耐久 ${spec.durability}/${spec.maxDurability}）`}</b></div></div><button class="btn" style="background:${(needBuy||missing>0)?'#0284c7':'#334155'};color:#fff;font-weight:800;white-space:nowrap;" ${(!needBuy&&missing===0)?'disabled':''}>${needBuy ? `🛒 购买 ¥${cost.toLocaleString()}` : (missing===0 ? '✅ 耐久已满' : `🛠️ 维修 ¥${cost.toLocaleString()}`)}</button>`;
+        card.querySelector('button').onclick = () => {
+          if (!needBuy && missing <= 0) return;
+          if ((profile.money || 0) < cost) { showToast(`⚠️ 哈夫币不足，需要 ¥${cost.toLocaleString()}`); SFX.cardDeny(); return; }
+          profile.money -= cost;
+          spec.owned = true;
+          spec.durability = spec.maxDurability;
+          if (lockpickTool.mountedAt && ((cfg.key === 'elec') === (lockpickTool.mountedAt.lockType === 'elec'))) lockpickTool.mountedAt = null;
+          saveLockToolsToProfile(); updateProfileUI(); renderBlackMarket();
           SFX.buy();
-          showToast('🔓 ¥220,000 二合一战术破译套件已维修至满耐久（100/100）！');
+          showToast(`${cfg.icon} ${needBuy ? '已购买并挂载至左胯' : '已维修至满耐久'}：${cfg.title}！`);
         };
-        bmList.appendChild(lpCard);
-      }
+        bmList.appendChild(card);
+      });
       const all = getBlackMarketCatalog().sort((a, b) => (rarOrder[a.rarity] ?? 9) - (rarOrder[b.rarity] ?? 9) || (b.value || 0) - (a.value || 0));
       const filtered = curRar === 'all' ? all : all.filter(x => x.rarity === curRar);
       for (const it of filtered) {
@@ -11817,6 +11860,30 @@
         const vrPistolMagAnchor = vrPistolMagAnchors[0];
         const vrPistolMagVisual = vrPistolMagVisuals[0];
         const pmRim = vrPistolMagRims[0];
+
+        // 左胯手枪弹匣后方：下方挂载【普通/电子开锁器】，正上方挂载【机械开锁器】（小碰撞箱 0.10m，绝不误触弹匣！）
+        const vrHipElecAnchor = new THREE.Group();
+        vrHipElecAnchor.position.set(-0.22, -0.51, 0.015);
+        {
+          const eHolster = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.072, 0.044), pmWallMat);
+          const eBody = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.068, 0.038), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.72, roughness: 0.3 }));
+          eBody.position.y = 0.014;
+          const eScreen = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.028, 0.024), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          eScreen.position.set(-0.002, 0.026, 0);
+          vrHipElecAnchor.add(eHolster, eBody, eScreen);
+          vrBodyRig.add(vrHipElecAnchor);
+        }
+        const vrHipMechAnchor = new THREE.Group();
+        vrHipMechAnchor.position.set(-0.22, -0.39, 0.015);
+        {
+          const mHolster = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.072, 0.038), pmWallMat);
+          const mCase = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.066, 0.030), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.25 }));
+          mCase.position.y = 0.014;
+          const mPick = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.056, 0.008), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.2 }));
+          mPick.position.set(-0.004, 0.032, 0.004);
+          vrHipMechAnchor.add(mHolster, mCase, mPick);
+          vrBodyRig.add(vrHipMechAnchor);
+        }
 
         // 腹部胸挂 4 个独立实体弹匣槽位（位于护甲前方清晰可见，最多带 4 个，拿走即变空槽，绝不自动补货！）
         const vrMagPouchPositions = [
@@ -13238,6 +13305,7 @@
           const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.05), vrLockpickGhostWire);
           gBody.position.set(0, 0.12, 0.02);
           vrLockpickGhost.add(gRing, gBody);
+          vrLockpickGhost.scale.set(0.55, 0.55, 0.55);
           vrLockpickGhost.visible = false;
           scene.add(vrLockpickGhost);
         }
@@ -13324,6 +13392,7 @@
           vrElecMechGrp.visible = false;
 
           vrLockpickMounted.add(topBox, oledMesh, ledMesh, vrPinMechGrp, vrElecMechGrp, vrLockpickLight);
+          vrLockpickMounted.scale.set(0.55, 0.55, 0.55);
           vrLockpickMounted.visible = false;
           scene.add(vrLockpickMounted);
         }
@@ -13369,12 +13438,12 @@
 
           if (st.lockType === 'elec') {
             ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 16px system-ui';
-            ctx.fillText(`⚡ 军用电子门禁破译 · 耐久 ${lockpickTool.durability}/100`, 14, 26);
+            ctx.fillText(`⚡ 电子门禁破译 · 耐久 ${lockpickTool.elec.durability}/100`, 14, 26);
             if (!st.probeInserted) {
-              ctx.fillStyle = '#fde047'; ctx.font = 'bold 20px system-ui'; ctx.textAlign = 'center';
-              ctx.fillText('🔌 第 1 步：物理接入数据探针', W / 2, 86);
-              ctx.fillStyle = '#cbd5e1'; ctx.font = '16px system-ui';
-              ctx.fillText('按【右扳机】插入侧面调试接口', W / 2, 122);
+              ctx.fillStyle = '#fde047'; ctx.font = 'bold 19px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('🔌 第 1 步：右手伸至右侧绿接口', W / 2, 86);
+              ctx.fillStyle = st._nearProbe ? '#4ade80' : '#cbd5e1'; ctx.font = '16px system-ui';
+              ctx.fillText(st._nearProbe ? '✅ 已贴近接口！按【右扳机】插入探针' : '将右手探针凑近右侧绿色接口（不可隔空）', W / 2, 122);
               ctx.fillStyle = '#4ade80'; ctx.font = '14px system-ui';
               ctx.fillText('（左手全程自由，可持手枪戒备走廊！）', W / 2, 158);
               vrLockpickOledTex.needsUpdate = true;
@@ -13411,8 +13480,11 @@
 
           // 锁具一：机械弹子锁 3D 声呐透视剖面 HUD
           ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 15px system-ui';
-          ctx.fillText(`🔓 弹子锁声呐剖面 · ${st.orderIdx}/5 颗 · 耐久 ${lockpickTool.durability}/100`, 14, 24);
-          const msg = st.oversetLocked ? '⚠ 顶过头卡死！松开左手扭力重置' : (st.torque < 0.2 ? '左手按扳机/握把保持绿区扭力' : (st.torque > 0.86 ? '⚠ 左手扭力太重，弹子顶不动！' : (st.inBinding ? `● #${st.selectedPin + 1} 发紧！轻挑至黄线` : `○ #${st.selectedPin + 1} 较松，换针寻找发紧弹子`)));
+          ctx.fillText(`🔓 弹子锁声呐剖面 · ${st.orderIdx}/5 颗 · 耐久 ${lockpickTool.mech.durability}/100`, 14, 24);
+          const handsReady = (st._lInserted !== false) && (st._rInserted !== false);
+          const msg = !handsReady
+            ? (!st._lInserted && !st._rInserted ? '👉 请将双手工具伸入锁孔（不可空转！）' : (!st._lInserted ? '👈 请将左手扭力扳手伸入锁孔！' : '👉 请将右手单钩直插进锁孔！'))
+            : (st.oversetLocked ? '⚠ 顶过头卡死！松开左手扭力重置' : (st.torque < 0.2 ? '左手按扳机/握把保持绿区扭力' : (st.torque > 0.86 ? '⚠ 左手扭力太重，弹子顶不动！' : (st.inBinding ? `● #${st.selectedPin + 1} 发紧！轻挑至黄线` : `○ #${st.selectedPin + 1} 较松，前后直推换弹子`))));
           ctx.fillStyle = st.oversetLocked ? '#f87171' : (st.inBinding ? '#facc15' : '#e2e8f0');
           ctx.font = 'bold 14px system-ui';
           ctx.fillText(msg, 14, 44);
@@ -13460,8 +13532,15 @@
             eng.pulseVrHaptic('left', 0.45, 50);
             return;
           }
-          if (!isHubMode && lockpickTool.durability < 5) {
-            showToast('⚠️ 破译套件耐久不足（<5/100），请回特勤处黑市花哈夫币维修补充！');
+          const _reqVrTool = getLockToolSpec(lt);
+          if (!isHubMode && !_reqVrTool.owned) {
+            showToast(`⚠️ 请先在黑市购买「${_reqVrTool.name}」（¥${_reqVrTool.value.toLocaleString()}）！`);
+            SFX.cardDeny();
+            eng.pulseVrHaptic('left', 0.45, 50);
+            return;
+          }
+          if (!isHubMode && _reqVrTool.durability < 5) {
+            showToast(`⚠️ 「${_reqVrTool.name}」耐久不足（<5/100），请回特勤处黑市维修！`);
             SFX.cardDeny();
             eng.pulseVrHaptic('left', 0.45, 50);
             return;
@@ -13484,6 +13563,8 @@
           vrLockpickCylGrp.rotation.z = 0;
           vrLockpickPickGrp.rotation.z = 0;
           vrLockpickNeedleTip.rotation.x = 0;
+          vrLockpickWrenchGrp.visible = false;
+          vrLockpickPickGrp.visible = false;
           vrHeldWrenchLeft.visible = (lt === 'pin');
           vrHeldPickRight.visible = (lt === 'pin');
           drawVrLockpickOled(vrActiveLockpick, false);
@@ -13518,7 +13599,8 @@
           vrLockpickMounted.visible = false;
           SFX.lockSnapOn();
           eng.pulseVrHaptic(hand || 'left', 0.6, 30);
-          showToast(`🧲 已手动拔下并收回 22 万二合一破译套件（剩余耐久 ${lockpickTool.durability}/100）！`);
+          const _retTool = getLockToolSpec(m.lockType);
+          showToast(`🧲 已手动拔下并收回「${_retTool.name}」（剩余耐久 ${_retTool.durability}/100）！`);
           if ((m.kind === 'safe' || m.kind === 'weapon_crate') && m.box && !m.box.lockedMorse) {
             eng.openVrLootBox(m.box);
           }
@@ -13910,6 +13992,7 @@
           if (vrInput.magWellSnapCd > 0) vrInput.magWellSnapCd = Math.max(0, vrInput.magWellSnapCd - dt);
           if (vrInput.rackCd > 0) vrInput.rackCd = Math.max(0, vrInput.rackCd - dt);
           if (vrInput.magPouchSnapCd > 0) vrInput.magPouchSnapCd = Math.max(0, vrInput.magPouchSnapCd - dt);
+          if (vrInput.magGrabGrace > 0) vrInput.magGrabGrace = Math.max(0, vrInput.magGrabGrace - dt);
           for (let si = vrShells3D.length - 1; si >= 0; si--) {
             const sh = vrShells3D[si];
             sh.life -= dt;
@@ -14118,6 +14201,10 @@
                 vrPistolMagRims[pi].material.opacity = pMag ? 0.28 : 0.78;
               }
             });
+            const _elecMountedNow = !!(lockpickTool.mountedAt && lockpickTool.mountedAt.lockType === 'elec') || !!(vrActiveLockpick && vrActiveLockpick.lockType === 'elec');
+            const _mechMountedNow = !!(lockpickTool.mountedAt && lockpickTool.mountedAt.lockType !== 'elec') || !!(vrActiveLockpick && vrActiveLockpick.lockType !== 'elec');
+            vrHipElecAnchor.visible = !inVrBag && (lockpickTool.elec.owned || isHubMode) && !_elecMountedNow;
+            vrHipMechAnchor.visible = !inVrBag && (lockpickTool.mech.owned || isHubMode) && !_mechMountedNow;
 
             vrRig.updateMatrixWorld(true);
             lLocal.copy(vrLeftCtrl.position);
@@ -14233,30 +14320,31 @@
               const wdHeldNow = WEAPON_CATALOG.find(x => x.id === vrInput.heldMag.weaponId);
               const isHeldPistolMagNow = !!(vrInput.heldMag.isPistolMag || (vrInput.heldMag.slotIdx === 2) || (wdHeldNow && wdHeldNow.cat === '手枪'));
               const isGunPistolNow = !!(aw && (aw.cat === '手枪' || player.activeWepIdx === 2));
-              if (vrInput.magWellSnapCd <= 0 && vrInput.holdingGun && aw && !aw.isShield && !aw.insertedMag && (lLocal.distanceTo(gunMagLocal) < 0.26 || lLocal.distanceTo(rLocal) < 0.26)) {
+              if (vrInput.magWellSnapCd <= 0 && vrInput.holdingGun && aw && !aw.isShield && !aw.insertedMag && magHandL.distanceTo(gunMagLocal) < 0.16) {
                 if (isHeldPistolMagNow !== isGunPistolNow) {
                   vrInput.magWellSnapCd = 0.65;
-                  eng.pulseVrHaptic('left', 0.35, 45);
+                  eng.pulseVrHaptic(magHandIsRight ? 'right' : 'left', 0.35, 45);
                   showToast(isHeldPistolMagNow ? '⚠️ 手枪弹匣只能装入手枪，不能装入步枪！' : '⚠️ 步枪弹匣只能装入步枪，不能装入手枪！');
                 } else {
                   aw.insertedMag = vrInput.heldMag;
                   vrInput.heldMag = null;
                   vrHeldMagMesh.visible = false;
+                  vrHeldMagMeshRight.visible = false;
                   syncActiveWeaponMag();
                   SFX.reloadClick(false);
                   eng.pulseVrHaptic('left', 0.72, 60);
                   eng.pulseVrHaptic('right', 0.72, 60);
-                  showToast(aw.chambered ? `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）！` : `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），左手靠近枪机按【左抓握键】拉栓上膛！`);
+                  showToast(aw.chambered ? `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}）！` : `🧲 弹匣已磁吸卡入（${aw.insertedMag.ammo}/${aw.insertedMag.maxCap}），靠近枪机按【抓握键】拉栓上膛！`);
                   updateHUD();
                 }
               } else if (vrInput.magPouchSnapCd <= 0) {
                 // B) 靠近胸前空弹夹容纳舱（0..3）或左胯双联手枪弹夹套（4、5）自动磁吸收纳！
-                let snapSlot = -1, snapDist = 0.22;
+                let snapSlot = -1, snapDist = 0.14;
                 const checkSlots = isHeldPistolMagNow ? [4, 5] : [0, 1, 2, 3];
                 for (const si of checkSlots) {
                   const occ = (player.rigMags || []).some(m => m.pouchIdx === si);
                   if (!occ && magSlotLocals[si]) {
-                    const dd = lLocal.distanceTo(magSlotLocals[si]);
+                    const dd = magHandL.distanceTo(magSlotLocals[si]);
                     if (dd < snapDist) { snapDist = dd; snapSlot = si; }
                   }
                 }
@@ -14266,9 +14354,10 @@
                   const savedAmmo = vrInput.heldMag.ammo, savedCap = vrInput.heldMag.maxCap;
                   vrInput.heldMag = null;
                   vrHeldMagMesh.visible = false;
+                  vrHeldMagMeshRight.visible = false;
                   vrInput.magPouchSnapCd = 0.45;
                   SFX.reloadClick(false);
-                  eng.pulseVrHaptic('left', 0.55, 45);
+                  eng.pulseVrHaptic(magHandIsRight ? 'right' : 'left', 0.55, 45);
                   showToast(`🧲 弹匣（${savedAmmo}/${savedCap}）已自动吸附进 ${snapSlot + 1} 号弹夹容纳舱！`);
                 }
               }
@@ -14740,9 +14829,10 @@
             if (bestI >= 0) {
               const mesh = vrDroppedMags.splice(bestI, 1)[0];
               dynGroup.remove(mesh);
-              vrInput.heldMag = { ...(mesh.userData.magData || { ammo: 0, maxCap: 30, slotIdx: 0, weaponId: 'm4a1', isT6: false }), pouchIdx: -1 };
+              vrInput.heldMag = { ...(mesh.userData.magData || { ammo: 0, maxCap: 30, slotIdx: 0, weaponId: 'm4a1', isT6: false }), pouchIdx: -1, hand: 'left' };
               vrInput.magWellSnapCd = 0.30;
               vrInput.magPouchSnapCd = 0.30;
+              vrInput.magGrabGrace = 0.22;
               updateHeldMagAmmoDisplay(vrInput.heldMag);
               eng.pulseVrHaptic('left', 0.48, 35);
               showToast(`🧲 已从地上捡起弹匣（余弹 ${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）！`);
@@ -14852,7 +14942,7 @@
                 if (!lGripNow) releaseHeldArmor('left', lLocal, lWorld);
               } else if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'left') {
                 if (!lGripNow) releaseHeldGrenade('left', lWorld, vrInput.lHandVel);
-              } else if (vrInput.heldMag) {
+              } else if (vrInput.heldMag && vrInput.heldMag.hand !== 'right') {
                 if (lTrigNow) {
                   vrInput.packTimer += dt;
                   if (vrInput.packTimer >= 0.22) {
@@ -14860,12 +14950,12 @@
                     if (packOneBulletIntoMag(vrInput.heldMag)) eng.pulseVrHaptic('left', 0.28, 22);
                   }
                 } else { vrInput.packTimer = 0; }
-                if (!lGripNow) {
+                if (!lGripNow && vrInput.magGrabGrace <= 0) {
                   // 手枪弹匣只回左胯双槽(4,5)，步枪弹匣只回胸前4槽(0..3)
                   const slotsLoc = vrInput._magSlotLocals || [];
                   const wdRel = WEAPON_CATALOG.find(x => x.id === vrInput.heldMag.weaponId);
                   const isRelPistol = !!(vrInput.heldMag.isPistolMag || (vrInput.heldMag.slotIdx === 2) || (wdRel && wdRel.cat === '手枪'));
-                  let bestEmptySlot = -1, bestEmptyDist = 0.28;
+                  let bestEmptySlot = -1, bestEmptyDist = 0.38;
                   const relSlots = isRelPistol ? [4, 5] : [0, 1, 2, 3];
                   for (const si of relSlots) {
                     const occupied = (player.rigMags || []).some(m => m.pouchIdx === si);
@@ -14910,8 +15000,8 @@
                     const dGunMag = vrInput.holdingGun ? lLocal.distanceTo(gMagL) : 99;
                     const dGunBolt = vrInput.holdingGun ? lLocal.distanceTo(gBoltL) : 99;
                     const dGunGrip = vrInput.holdingGun ? lLocal.distanceTo(rLocal) : 99;
-                    const nearGunMag = vrInput.holdingGun && (dGunMag < 0.26 || dGunGrip < 0.28);
-                    const nearGunBolt = vrInput.holdingGun && (dGunBolt < 0.28 || dGunGrip < 0.30);
+                    const nearGunMag = vrInput.holdingGun && vrInput.gunHand !== 'left' && (dGunMag < 0.15);
+                    const nearGunBolt = vrInput.holdingGun && vrInput.gunHand !== 'left' && (dGunBolt < 0.20);
                     // 优先：手动拔下留在门锁/保险柜上的 20 万撬锁工具！
                     if (vrNearInteractable && vrNearInteractable.kind === 'retrieve_lockpick') {
                       eng.retrieveVrLockpick('left');
@@ -14941,7 +15031,7 @@
                     } else {
                     // 计算离左手最近的胸挂 4 槽或左胯手枪弹夹套 (slot 4) vs 紧贴手雷本体碰撞箱！
                     const slotsLoc = vrInput._magSlotLocals || [];
-                    let nearMagSlot = -1, nearMagDist = 0.24;
+                    let nearMagSlot = -1, nearMagDist = 0.13;
                     for (let si = 0; si <= 5; si++) {
                       if (slotsLoc[si] && (player.rigMags || []).some(m => m.pouchIdx === si)) {
                         const dd = lLocal.distanceTo(slotsLoc[si]);
@@ -14955,8 +15045,10 @@
                     // ① 枪里有【空弹匣】且非防暴盾牌 -> 100% 干净拔出（加 0.65s 防误吸回冷却！）
                     if (nearGunMag && aw && !aw.isShield && aw.insertedMag && aw.insertedMag.ammo <= 0) {
                       vrInput.heldMag = aw.insertedMag;
+                      vrInput.heldMag.hand = 'left';
                       aw.insertedMag = null;
                       vrInput.magWellSnapCd = 0.65;
+                      vrInput.magGrabGrace = 0.22;
                       updateHeldMagAmmoDisplay(vrInput.heldMag);
                       syncActiveWeaponMag();
                       eng.pulseVrHaptic('left', 0.50, 40);
@@ -14973,8 +15065,10 @@
                     } else if (nearGunMag && aw && !aw.isShield && aw.insertedMag && dGunMag <= dGunBolt + 0.05) {
                       // ③ 枪里有余弹弹匣 + 左手抓到枪上弹匣碰撞箱 -> 拔出查看余弹/更换！
                       vrInput.heldMag = aw.insertedMag;
+                      vrInput.heldMag.hand = 'left';
                       aw.insertedMag = null;
                       vrInput.magWellSnapCd = 0.65;
+                      vrInput.magGrabGrace = 0.22;
                       updateHeldMagAmmoDisplay(vrInput.heldMag);
                       syncActiveWeaponMag();
                       eng.pulseVrHaptic('left', 0.48, 38);
@@ -14997,12 +15091,14 @@
                         aw.chambered = false;
                         showToast('🔫 已拉栓清膛并抛出膛内弹壳！');
                       }
-                    } else if (nearMagSlot >= 0 && nearMagDist <= nadeDist) {
-                      // ⑤ 精确抓起胸前对应容纳舱的实体弹匣（该舱立刻变空，0.55s 防误吸回）
+                    } else if (!(vrInput.holdingGun && vrInput.gunHand === 'left') && nearMagSlot >= 0 && nearMagDist <= nadeDist) {
+                      // ⑤ 精确抓起胸前对应容纳舱的实体弹匣（该舱立刻变空，0.55s 防误吸回 + 0.22s 防误丢）
                       const mIdx = (player.rigMags || []).findIndex(m => m.pouchIdx === nearMagSlot);
                       if (mIdx >= 0) {
                         vrInput.heldMag = player.rigMags.splice(mIdx, 1)[0];
+                        vrInput.heldMag.hand = 'left';
                         vrInput.magPouchSnapCd = 0.55;
+                        vrInput.magGrabGrace = 0.22;
                         updateHeldMagAmmoDisplay(vrInput.heldMag);
                         eng.pulseVrHaptic('left', 0.45, 35);
                         showToast(`🧲 已从 ${nearMagSlot + 1} 号舱抽出弹匣（${vrInput.heldMag.ammo}/${vrInput.heldMag.maxCap}）· 贴枪自动磁吸装弹`);
@@ -15176,11 +15272,20 @@
                 showToast(`🩹 右手开始缠绕绷带治疗（约 ${vrInput.heldGear.healTotal.toFixed(1)} 秒）...`);
               }
               if (vrInput.heldMag && vrInput.heldMag.hand === 'right') {
-                if (!rGripNow) {
-                  // 右手松开弹匣：放回胸挂空槽或掉地
+                if (!rGripNow && vrInput.magGrabGrace <= 0) {
+                  // 右手松开弹匣：靠近空槽(0.38m)自动插回，否则掉地
                   const rm = vrInput.heldMag; vrInput.heldMag = null; vrHeldMagMeshRight.visible = false;
-                  const freeIdx = (rm.isPistolMag ? [4, 5] : [0, 1, 2, 3]).find(si => !(player.rigMags || []).some(m => m.pouchIdx === si));
-                  if (player.rig && freeIdx !== undefined) { rm.pouchIdx = freeIdx; player.rigMags.push(rm); SFX.reloadClick(false); showToast('🧲 右手弹匣已插回弹匣袋！'); }
+                  const rSlotsLocRel = vrInput._magSlotLocals || [];
+                  const wdRelR = WEAPON_CATALOG.find(x => x.id === rm.weaponId);
+                  const isRelPistolR = !!(rm.isPistolMag || (rm.slotIdx === 2) || (wdRelR && wdRelR.cat === '手枪'));
+                  let bestSlotR = -1, bestDistR = 0.38;
+                  for (const si of (isRelPistolR ? [4, 5] : [0, 1, 2, 3])) {
+                    if (!(player.rigMags || []).some(m => m.pouchIdx === si) && rSlotsLocRel[si]) {
+                      const dd = rLocal.distanceTo(rSlotsLocRel[si]);
+                      if (dd < bestDistR) { bestDistR = dd; bestSlotR = si; }
+                    }
+                  }
+                  if (player.rig && bestSlotR >= 0) { rm.pouchIdx = bestSlotR; player.rigMags.push(rm); SFX.reloadClick(false); eng.pulseVrHaptic('right', 0.35, 30); showToast(`🧲 右手弹匣已插回 ${bestSlotR + 1} 号弹匣槽！`); }
                   else { spawnDroppedMag(rWorld.clone(), rm); SFX.drop(); showToast('📦 右手弹匣已掉落在地面'); }
                 }
               } else if (vrInput.heldGear && vrInput.heldGear.hand === 'right') {
@@ -15203,7 +15308,7 @@
                   const rSlotsLoc = vrInput._magSlotLocals || [];
                   if (!vrInput.holdingGun && !vrInput.heldMag && !vrInput.heldGear && !vrInput.heldArmor && !vrInput.heldGrenade) {
                     if (player.rig && rSlotsLoc.length) {
-                      let bestMS = -1, bestMD = 0.22;
+                      let bestMS = -1, bestMD = 0.13;
                       for (let si = 0; si < rSlotsLoc.length; si++) {
                         if (!rSlotsLoc[si]) continue;
                         const dd = rLocal.distanceTo(rSlotsLoc[si]);
@@ -15216,6 +15321,8 @@
                           const pulled = player.rigMags.splice(mIdx, 1)[0];
                           pulled.hand = 'right';
                           vrInput.heldMag = pulled;
+                          vrInput.magPouchSnapCd = 0.55;
+                          vrInput.magGrabGrace = 0.22;
                           eng.pulseVrHaptic('right', 0.45, 35);
                           SFX.reloadClick(false);
                           showToast(`🧲 右手已抽出弹匣（${pulled.ammo}/${pulled.maxCap}发）！`);
@@ -15508,13 +15615,22 @@
               eng.cancelVrLockpick();
               showToast('🔓 已暂停破译并收回套件');
             } else if (vrActiveLockpick.lockType === 'elec') {
-              // 锁具二：右手局部旋转角(roll) + 右摇杆 X 直接映射为 3D 旋钮指针位置，按右扳机插入探针
+              // 锁具二：物理贴近探针接口/旋钮才能操作（杜绝隔空空转！左手全程自由持枪）
+              vrLockpickMounted.updateMatrixWorld(true);
+              const probePortW = vrLockpickMounted.localToWorld(new THREE.Vector3(0.155, -0.01, 0.02));
+              const dialW = vrLockpickMounted.localToWorld(new THREE.Vector3(0, -0.01, 0.044));
+              const nearProbe = rWorld.distanceTo(probePortW) < 0.24;
+              const nearDial = rWorld.distanceTo(dialW) < 0.24;
+              vrActiveLockpick._nearProbe = nearProbe;
+              vrActiveLockpick._nearDial = nearDial;
               const rRoll = -(getEulerRollZ(vrRightCtrl.quaternion) - vrLockpickBaseRightRoll);
-              const dialPos = Math.max(0, Math.min(1, 0.5 + rRoll * 0.45 + _lpRightStickX * 0.48));
+              const dialPos = nearDial
+                ? Math.max(0, Math.min(1, 0.5 + rRoll * 0.45 + _lpRightStickX * 0.48))
+                : vrActiveLockpick.dialPos;
               const res = stepPhysicalLockpick(vrActiveLockpick, dt, {
                 dialPos,
-                probeAction: _lpRightTrigEdge,
-                confirmForce: vrActiveLockpick.probeInserted && _lpRightTrigEdge
+                probeAction: nearProbe && (_lpRightTrigEdge || rWorld.distanceTo(probePortW) < 0.11),
+                confirmForce: vrActiveLockpick.probeInserted && nearDial && _lpRightTrigEdge
               }, (kind) => {
                 if (kind === 'probe') { eng.pulseVrHaptic('right', 0.6, 30); }
                 else if (kind === 'elec_tick') { eng.pulseVrHaptic('right', 0.16, 14); }
@@ -15541,23 +15657,34 @@
                 vrLockpickLastOledMs = nowOled;
                 drawVrLockpickOled(vrActiveLockpick, vrActiveLockpick.unlocked);
               }
-              if (res.event === 'alarm' && !isHubMode && lockpickTool.durability < 5) {
+              if (res.event === 'alarm' && !isHubMode && lockpickTool.elec.durability < 5) {
                 eng.cancelVrLockpick();
-                showToast('💥 破译套件耐久不足，请回特勤处黑市维修！');
+                showToast('💥 电子开锁器耐久不足，请回特勤处黑市维修！');
               } else if (res.event === 'unlock') {
                 const uName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '军用门禁';
                 vrActiveLockpick = null;
                 drawVrLockpickOled(null, true);
-                showToast(`⚡ 「${uName}」3 层防火墙已全部烧断（-5耐久）！请按【握把键】手动拔下 22 万套件！`);
+                showToast(`⚡ 「${uName}」3 层防火墙已全部烧断（-5耐久）！请按【握把键】手动拔下电子开锁器！`);
               }
             } else {
-              // 锁具一：左手扭力扳手（左握把/左扳机/左手腕微旋）+ 右手单钩（前后移动或右摇杆X切1~5号弹子，抬手腕/右摇杆上/右扳机轻挑）
+              // 锁具一：真实物理插孔判定（必须把左手扳手和右手撬针真正伸进锁孔，杜绝空转！）
+              // 右手沿着锁孔局部 Z 轴笔直前后推拉：浅(+Z) -> #1 弹子，深(-Z) -> #5 弹子，任何门朝向皆准确！
+              vrLockpickMounted.updateMatrixWorld(true);
+              const keyholeW = vrLockpickMounted.localToWorld(new THREE.Vector3(0, 0, 0.02));
+              const lInserted = lWorld.distanceTo(keyholeW) < 0.24;
+              const rInserted = rWorld.distanceTo(keyholeW) < 0.26;
+              vrActiveLockpick._lInserted = lInserted;
+              vrActiveLockpick._rInserted = rInserted;
+              vrLockpickWrenchGrp.visible = lInserted;
+              vrLockpickPickGrp.visible = rInserted;
+              const rLocLock = vrLockpickMounted.worldToLocal(rWorld.clone());
               const lRoll = Math.max(0, Math.abs(getEulerRollZ(vrLeftCtrl.quaternion) - vrLockpickBaseLeftRoll) * 1.1);
-              const torque = Math.max(0, Math.min(1, Math.max(_lpLeftTrig * 0.85, _lpLeftGrip * 0.62, lRoll)));
-              const handDepthNorm = Math.max(-1, Math.min(1, (vrLockpickBaseRightZ - vrRightCtrl.position.z) * 5.0));
-              const selFloat = 2.0 + Math.max(-2, Math.min(2, _lpRightStickX * 2.2 + handDepthNorm * 2.0));
-              const handLift = Math.max(0, (vrRightCtrl.position.y - vrLockpickBaseRightY) * 4.5);
-              const lift = Math.max(0, Math.min(1, Math.max(handLift, Math.max(0, -_lpRightStickY), _lpRightTrig)));
+              const torque = lInserted ? Math.max(0, Math.min(1, Math.max(_lpLeftTrig * 0.85, _lpLeftGrip * 0.62, lRoll))) : 0;
+              const depth01 = Math.max(0, Math.min(1, (0.30 - rLocLock.z) / 0.36));
+              const stickOff = Math.abs(_lpRightStickX) > 0.2 ? (_lpRightStickX * 1.6) : 0;
+              const selFloat = rInserted ? Math.max(0, Math.min(4, depth01 * 4.0 + stickOff)) : vrActiveLockpick.selectedPin;
+              const handLift = Math.max(0, (rLocLock.y + 0.05) * 4.0);
+              const lift = rInserted ? Math.max(0, Math.min(1, Math.max(handLift, Math.max(0, -_lpRightStickY), _lpRightTrig))) : 0;
               const res = stepPhysicalLockpick(vrActiveLockpick, dt, { selPin: selFloat, lift, torque }, (kind) => {
                 if (kind === 'binding') { eng.pulseVrHaptic('right', 0.20, 30); }
                 else if (kind === 'pin_set') { eng.pulseVrHaptic('right', 0.65, 25); eng.pulseVrHaptic('left', 0.45, 25); }
@@ -15583,16 +15710,16 @@
                 vrLockpickLastOledMs = nowOled;
                 drawVrLockpickOled(vrActiveLockpick, vrActiveLockpick.unlocked);
               }
-              if (res.event === 'snap' && !isHubMode && lockpickTool.durability < 5) {
+              if (res.event === 'snap' && !isHubMode && lockpickTool.mech.durability < 5) {
                 eng.cancelVrLockpick();
-                showToast('💥 破译套件耐久不足，请回特勤处黑市维修！');
+                showToast('💥 机械开锁器耐久不足，请回特勤处黑市维修！');
               } else if (res.event === 'unlock') {
                 const uName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '机械弹子锁';
                 vrActiveLockpick = null;
                 vrHeldWrenchLeft.visible = false;
                 vrHeldPickRight.visible = false;
                 drawVrLockpickOled(null, true);
-                showToast(`🔓 「${uName}」5 颗弹子全部归位解锁（-5耐久）！请按【握把键】手动拔下 22 万套件！`);
+                showToast(`🔓 「${uName}」5 颗弹子全部归位解锁（-5耐久）！请按【握把键】手动拔下机械开锁器！`);
               }
             }
           }
