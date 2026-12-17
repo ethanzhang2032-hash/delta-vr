@@ -17688,26 +17688,9 @@
         scene.add(dirLight);
         const muzzleLight = new THREE.PointLight(0xffb74d, 0, 9.5, 2);
         scene.add(muzzleLight);
-        // ===== 3. 视觉拟真（离线雨夜霓虹反射环境贴图 + 枪口动态照亮环境） =====
-        try {
-          if (typeof THREE.PMREMGenerator === 'function') {
-            const pmrem = new THREE.PMREMGenerator(renderer);
-            const envScene = new THREE.Scene();
-            envScene.background = new THREE.Color(0x0b1320);
-            const skyLight = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ color: 0x3b5978, side: THREE.DoubleSide }));
-            skyLight.position.set(0, 8, 0); skyLight.rotation.x = Math.PI / 2;
-            const neonBlue = new THREE.Mesh(new THREE.PlaneGeometry(6, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
-            neonBlue.position.set(-8, 3, -5); neonBlue.lookAt(0, 0, 0);
-            const neonAmber = new THREE.Mesh(new THREE.PlaneGeometry(5, 8), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide }));
-            neonAmber.position.set(8, 2, 4); neonAmber.lookAt(0, 0, 0);
-            envScene.add(skyLight, neonBlue, neonAmber);
-            scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-            pmrem.dispose();
-          }
-        } catch (envErr) {}
+        // ===== 3. 枪口开火动态照亮灯（稍后挂到 fpGunRoot，避开初始化前引用崩溃） =====
         const muzzleFlashLight = new THREE.PointLight(0xffaa33, 0, 9, 2);
         muzzleFlashLight.position.set(0, 0.04, -0.65);
-        fpGunRoot.add(muzzleFlashLight);
         eng.muzzleFlashLight = muzzleFlashLight;
         // ===== 4. 枪械物理重量感 + VR 后坐力回弹 =====
         eng.vrRecZ = 0;
@@ -18012,6 +17995,7 @@
 
         // ========== 🔫 Three.js 真 3D 拟真第一人称枪械模型（随69款枪与配件实时构建！） ==========
         const fpGunRoot = new THREE.Group();
+        fpGunRoot.add(muzzleFlashLight);
         camera.add(fpGunRoot);
         // ⚠️ 绝不能调用 scene.add(camera)，否则会把 camera 从 vrRig 强行拆离导致 VR 视角永远卡在地图外 (0,0,0)！
         if (camera.parent !== vrRig) vrRig.add(camera);
@@ -20040,6 +20024,9 @@
               }
               vrLastScopeEyeDist = opticEyeDist;
 
+              const _nowVrGunT = performance.now();
+              const vrGunDt = Math.min(0.05, Math.max(0.004, (_nowVrGunT - (eng._lastVrGunT || _nowVrGunT)) * 0.001));
+              eng._lastVrGunT = _nowVrGunT;
               // 物理直觉 1:1 跟手（取消粘滞电子感！仅在双手紧握微幅瞄准时轻度滤除手腕颤抖，快速甩枪 100% 瞬跟不卡滞）
               if (vrInput.holdingGun && state === 'playing' && vrInput.twoHanding) {
                 if (!vrSmoothedGunInit) { vrSmoothedGunQuat.copy(targetWorldQ); vrSmoothedGunInit = true; }
@@ -20048,7 +20035,7 @@
                 if (angDiff > 0.035) {
                   vrSmoothedGunQuat.copy(targetWorldQ);
                 } else {
-                  const alpha = 1 - Math.exp(-holeDt * 24.0);
+                  const alpha = 1 - Math.exp(-vrGunDt * 24.0);
                   vrSmoothedGunQuat.slerp(targetWorldQ, Math.min(1, Math.max(0.28, alpha)));
                 }
               } else {
@@ -20062,7 +20049,7 @@
                 const localQ = invMountQ.multiply(vrSmoothedGunQuat);
                 const awCat = (aw && aw.cat) ? aw.cat : '步枪';
                 const wSmooth = awCat === '手枪' ? 0.88 : (awCat === '冲锋枪' ? 0.72 : (awCat === '狙击步枪' || awCat === '轻机枪' ? 0.38 : 0.56));
-                const wAlpha = 1 - Math.pow(1 - wSmooth, holeDt * 60);
+                const wAlpha = 1 - Math.pow(1 - wSmooth, vrGunDt * 60);
                 if (vrInput.holdingGun && state === 'playing') {
                   fpGunRoot.quaternion.slerp(localQ, Math.min(1, Math.max(0.22, wAlpha)));
                 } else {
@@ -20076,7 +20063,7 @@
                 }
                 fpGunRoot.position.z = (eng.vrRecZ || 0);
                 if (eng.vrRecZ > 0.0005 || eng.vrRecPitch > 0.0005 || Math.abs(eng.vrRecYaw) > 0.0005) {
-                  const rDecay = Math.exp(-12 * holeDt);
+                  const rDecay = Math.exp(-12 * vrGunDt);
                   eng.vrRecZ *= rDecay;
                   eng.vrRecPitch *= rDecay;
                   eng.vrRecYaw *= rDecay;
