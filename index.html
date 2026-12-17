@@ -800,10 +800,11 @@
         </div>
         <button class="btn btn-warn" id="btn-sell-all">一键卖战利品</button>
       </div>
-      <div style="display:flex;gap:5px;margin-bottom:7px;flex-shrink:0;">
-        <button class="btn btn-primary" id="stash-tab-items" style="flex:1;padding:5px;">📦 物品栏</button>
-        <button class="btn btn-secondary" id="stash-tab-ammo" style="flex:1;padding:5px;">🟡 弹药箱 (0发)</button>
-        <button class="btn btn-secondary" id="stash-tab-armory" style="flex:1;padding:5px;">🔫 武器库</button>
+      <div style="display:flex;gap:4px;margin-bottom:7px;flex-shrink:0;">
+        <button class="btn btn-primary" id="stash-tab-items" style="flex:1;padding:5px;font-size:11px;">📦 杂物</button>
+        <button class="btn btn-secondary" id="stash-tab-gear" style="flex:1;padding:5px;font-size:11px;">🛡️ 装备</button>
+        <button class="btn btn-secondary" id="stash-tab-ammo" style="flex:1;padding:5px;font-size:11px;">🟡 弹药箱 (0发)</button>
+        <button class="btn btn-secondary" id="stash-tab-armory" style="flex:1;padding:5px;font-size:11px;">🔫 武器库</button>
       </div>
       <div class="scroll-area"><div id="stash-container"></div></div>
     </div>
@@ -852,12 +853,22 @@
       </div>
       <div class="rig-preview-box">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
-          <span style="font-weight:800;color:#38bdf8;" id="rig-title">🎖️ 胸挂内部物资</span>
+          <span style="font-weight:800;color:#38bdf8;" id="rig-title">🎖️ 胸挂内部空间</span>
           <span style="color:#94a3b8;" id="rig-cap-txt">0 / 8 格</span>
         </div>
-        <div style="font-size:9.5px;color:#64748b;margin-top:1px;">点击胸挂内任意物品（子弹/药品/房卡）均可取出回物品栏或售卖</div>
-        <div class="scroll-area" style="margin-top:4px;">
+        <div style="font-size:9.5px;color:#64748b;margin-top:1px;">仅胸挂内弹药可用于压弹；点击胸挂物资可手动存回仓库</div>
+        <div class="scroll-area" style="margin-top:4px;max-height:110px;">
           <div class="rig-slot-grid" id="rig-slot-grid"></div>
+        </div>
+      </div>
+      <div class="rig-preview-box" style="margin-top:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+          <span style="font-weight:800;color:#4ade80;" id="lobby-bag-title">🎒 背包内部空间</span>
+          <span style="color:#94a3b8;" id="lobby-bag-cap-txt">0 / 16 格</span>
+        </div>
+        <div style="font-size:9.5px;color:#64748b;margin-top:1px;">撤离带出物资保留在此，需手动点击转移入库</div>
+        <div class="scroll-area" style="margin-top:4px;max-height:120px;">
+          <div class="rig-slot-grid" id="lobby-bag-grid"></div>
         </div>
       </div>
     </div>
@@ -1443,7 +1454,9 @@
       const cap = Math.max(1, w.mag || 30);
       const isPistolW = (slotIdx === 2) || (w.cat === '手枪');
       const isT6 = requiresT6Ammo(w.id) || (canUseT6Ammo(w.id) && pObj.reserveT6 > 0);
-      const firstAmmo = isRange ? cap : Math.min(cap, w.ammo ?? 0);
+      const ldGun = (profile.loadout.weapons || [])[slotIdx];
+      const savedAmmo = (ldGun && typeof ldGun.loadedAmmo === 'number') ? ldGun.loadedAmmo : 0;
+      const firstAmmo = isRange ? cap : Math.max(0, Math.min(cap, savedAmmo));
       w.insertedMag = {
         id: 'mag_' + (magSeq++), slotIdx, isPistolMag: isPistolW,
         weaponId: w.id, weaponName: w.short || w.name,
@@ -1455,15 +1468,8 @@
 
     const fillFromSlotCfg = (slotCfg, idx, forcePistol) => {
       const isT6 = requiresT6Ammo(slotCfg.weaponId) || (canUseT6Ammo(slotCfg.weaponId) && pObj.reserveT6 > 0);
-      let fill = 0;
-      if (isRange) {
-        fill = slotCfg.maxCap;
-      } else {
-        const resKey = isT6 ? 'reserveT6' : 'reserve';
-        const avail = Math.max(0, pObj[resKey] || 0);
-        fill = Math.min(slotCfg.maxCap, avail);
-        pObj[resKey] = Math.max(0, avail - fill);
-      }
+      // 暗区突围拟真规则：进局绝不自动把备弹填进弹匣！严格沿用局外手工压好的弹匣余弹数！
+      let fill = isRange ? slotCfg.maxCap : Math.max(0, Math.min(slotCfg.maxCap, typeof slotCfg.ammo === 'number' ? slotCfg.ammo : 0));
       return {
         id: (forcePistol ? 'mag_pbelt_' : 'mag_belt_') + (magSeq++),
         beltSlot: idx,
@@ -1521,11 +1527,28 @@
     if (!mag || !player) return false;
     if (mag.ammo >= mag.maxCap) return false;
     const resKey = mag.isT6 ? 'reserveT6' : 'reserve';
-    if (!isRangeMode && (player[resKey] || 0) <= 0) {
-      showToast('⚠️ 备弹已耗尽，无法继续压弹！');
-      return false;
+    if (!isRangeMode) {
+      // 严格规则：弹药必须放在【胸挂】里才能压弹！背包里的弹药不能直接压弹！
+      const rigAmmoIdx = (rigBag || []).findIndex(it => {
+        if (!it || !(it.isAmmoPack || it.type === 'ammo')) return false;
+        const cnt = it.ammoCount != null ? it.ammoCount : (it.count || 0);
+        if (cnt <= 0) return false;
+        const high = isHighTierAmmo(it.ammoId);
+        return mag.isT6 ? high : !high;
+      });
+      if (rigAmmoIdx < 0) {
+        const hasInBag = (backpack || []).some(it => it && (it.isAmmoPack || it.type === 'ammo') && (it.ammoCount || it.count || 0) > 0);
+        showToast(hasInBag ? '⚠️ 只有放在【胸挂】里的弹药才能压弹！请先把背包弹药拖到胸挂！' : '⚠️ 胸挂内没有可用弹药，无法压弹！');
+        return false;
+      }
+      const stack = rigBag[rigAmmoIdx];
+      if (stack.ammoCount != null) stack.ammoCount = Math.max(0, stack.ammoCount - 1);
+      if (stack.count != null) stack.count = Math.max(0, stack.count - 1);
+      const remCnt = stack.ammoCount != null ? stack.ammoCount : (stack.count || 0);
+      if (remCnt <= 0) rigBag.splice(rigAmmoIdx, 1);
+      else if (stack.name) stack.name = stack.name.replace(/\d+发/, `${remCnt}发`);
+      player[resKey] = Math.max(0, (player[resKey] || 0) - 1);
     }
-    if (!isRangeMode) player[resKey] = Math.max(0, (player[resKey] || 0) - 1);
     mag.ammo++;
     playTone(1350 + (mag.ammo / mag.maxCap) * 420, 0.035, 'triangle', 0.09, 980);
     syncActiveWeaponMag();
@@ -2477,7 +2500,8 @@
         bagId: 'bag_ga', rigId: 'rig_g01',
         helmetId: 'h_mc201', helmetHp: 52,
         armorId: 'a_std', armorHp: 65,
-        rigItems: [ makeAmmoItem('m3', 60), makeAmmoItem('m3', 60), makeMedItem('med'), makeMedItem('med'), makeMedItem('kit'), makeCardItem('ceo', 20) ]
+        rigItems: [ makeAmmoItem('m3', 60), makeAmmoItem('m3', 60), makeMedItem('med'), makeMedItem('med'), makeMedItem('kit'), makeCardItem('ceo', 20) ],
+        bagItems: []
       }
     };
   }
@@ -2492,7 +2516,7 @@
     let weps = Array.isArray(rawLd.weapons) ? rawLd.weapons : def.loadout.weapons;
     weps = weps.map((w, idx) => {
       if (typeof w === 'string') return makeGunInstance(normalizeWeaponId(w), idx === 0 ? legacyAtts : null);
-      if (w && w.weaponId) return { uid: w.uid || makeUid(), weaponId: normalizeWeaponId(w.weaponId), attachments: { ...defaultAttachments(), ...(w.attachments || {}) } };
+      if (w && w.weaponId) return { uid: w.uid || makeUid(), weaponId: normalizeWeaponId(w.weaponId), loadedAmmo: typeof w.loadedAmmo === 'number' ? w.loadedAmmo : 0, attachments: { ...defaultAttachments(), ...(w.attachments || {}) } };
       return makeGunInstance('m4a1');
     });
     let rigItems = Array.isArray(rawLd.rigItems) ? rawLd.rigItems.map(it => {
@@ -2530,6 +2554,7 @@
     if (mergedLd.armorId) mergedLd.armorId = mapLegacyGearId(mergedLd.armorId, ARMOR_TIERS);
     if (mergedLd.rigId) mergedLd.rigId = mapLegacyGearId(mergedLd.rigId, RIG_TIERS);
     if (mergedLd.bagId) mergedLd.bagId = mapLegacyGearId(mergedLd.bagId, BAG_TIERS);
+    if (!Array.isArray(mergedLd.bagItems)) mergedLd.bagItems = Array.isArray(rawLd.bagItems) ? rawLd.bagItems : [];
     return {
       ...def, ...p, operatorId: p.operatorId || 'fengyi',
       stash: cleanStash, armory,
@@ -4375,10 +4400,21 @@
     document.getElementById('stash-cells').textContent = getStashUsedCells();
     document.getElementById('armory-count').textContent = profile.armory.length;
     document.getElementById('stash-val').textContent = '¥ ' + stashTotal.toLocaleString();
+    const isGearStashItem = (it) => {
+      if (!it || !it.tierId) return false;
+      const gk = it.gearType || it.type;
+      return gk === 'armor' || gk === 'helmet' || gk === 'rig' || gk === 'bag';
+    };
     const ammoStashItems = profile.stash.map((it, idx) => ({ it, idx })).filter(x => x.it.type === 'ammo');
-    const nonAmmoStashItems = profile.stash.map((it, idx) => ({ it, idx })).filter(x => x.it.type !== 'ammo');
+    const gearStashItems = profile.stash.map((it, idx) => ({ it, idx })).filter(x => isGearStashItem(x.it));
+    const nonAmmoStashItems = profile.stash.map((it, idx) => ({ it, idx })).filter(x => x.it.type !== 'ammo' && !isGearStashItem(x.it));
     const totalAmmoInBox = ammoStashItems.reduce((s, x) => s + (x.it.count || 0), 0);
     document.getElementById('stash-tab-items').className = 'btn ' + (activeStashTab === 'items' ? 'btn-primary' : 'btn-secondary');
+    const gearTabBtn = document.getElementById('stash-tab-gear');
+    if (gearTabBtn) {
+      gearTabBtn.className = 'btn ' + (activeStashTab === 'gear' ? 'btn-primary' : 'btn-secondary');
+      gearTabBtn.textContent = `🛡️ 装备 (${gearStashItems.length})`;
+    }
     document.getElementById('stash-tab-ammo').className = 'btn ' + (activeStashTab === 'ammo' ? 'btn-warn' : 'btn-secondary');
     document.getElementById('stash-tab-ammo').textContent = `🟡 弹药箱 (${totalAmmoInBox}发)`;
     document.getElementById('stash-tab-armory').className = 'btn ' + (activeStashTab === 'armory' ? 'btn-primary' : 'btn-secondary');
@@ -4482,11 +4518,14 @@
         stashCont.innerHTML = ''; stashCont.appendChild(grid);
       }
     } else {
-      if (!nonAmmoStashItems.length) {
-        stashCont.innerHTML = '<div style="text-align:center;color:#64748b;padding:42px 10px;font-size:12px;">物品栏空空如也（子弹已单独收纳在【🟡 弹药箱】中）。</div>';
+      const displayStashList = activeStashTab === 'gear' ? gearStashItems : nonAmmoStashItems;
+      if (!displayStashList.length) {
+        stashCont.innerHTML = activeStashTab === 'gear'
+          ? '<div style="text-align:center;color:#64748b;padding:42px 10px;font-size:12px;">🛡️ 装备栏为空（头盔 / 护甲 / 胸挂 / 背包 均归类在此，枪械在【🔫 武器库】）。</div>'
+          : '<div style="text-align:center;color:#64748b;padding:42px 10px;font-size:12px;">📦 杂物栏为空（收集品、医疗、配件与房卡存放于此；装备在【🛡️ 装备】、子弹在【🟡 弹药箱】）。</div>';
       } else {
         const grid = document.createElement('div'); grid.className = 'stash-grid';
-        nonAmmoStashItems.forEach(({ it, idx }) => {
+        displayStashList.forEach(({ it, idx }) => {
           const gKind = it.tierId ? (it.gearType || it.type) : null;
           const isArmor = gKind === 'armor', isHelm = gKind === 'helmet', isRig = gKind === 'rig', isBag = gKind === 'bag';
           const isWearable = isArmor || isHelm || isRig || isBag;
@@ -4625,7 +4664,32 @@
         const slotSub = w.isShield
           ? (slotShP ? `🔫 ${slotShP.short}${slotShMod>0?'(改'+slotShMod+'件)':''} · 可拖入手枪` : '拖入改好的手枪即可挂载')
           : `${mc>0?'已改'+mc+'件':'原厂'} · ${getAttach('opticId', (gun.attachments||{}).opticId).name}`;
-        card.innerHTML = `<span class="ws-idx">${s+1}</span><img class="wep-slot-thumb" src="${getWeaponThumb(w.id, gun.attachments)}" alt="${w.short}" /><div class="ws-main"><div class="ws-name">${w.short}</div><div class="ws-sub">${slotSub}</div></div><div style="display:flex;gap:3px;"><button class="btn btn-primary btn-slot-mod" style="padding:2px 5px;font-size:10px;">改装</button><button class="btn btn-secondary btn-slot-out" style="padding:2px 5px;font-size:10px;">入库</button></div>`;
+        const builtCap = (typeof buildInGameGun === 'function' ? buildInGameGun(gun, s + 1, 0).mag : w.mag) || w.mag || 30;
+        const curLoaded = Math.max(0, Math.min(builtCap, typeof gun.loadedAmmo === 'number' ? gun.loadedAmmo : 0));
+        card.innerHTML = `<span class="ws-idx">${s+1}</span><img class="wep-slot-thumb" src="${getWeaponThumb(w.id, gun.attachments)}" alt="${w.short}" /><div class="ws-main"><div class="ws-name">${w.short} <span style="font-size:10px;color:${curLoaded>0?'#4ade80':'#f87171'};">[弹匣 ${curLoaded}/${builtCap}]</span></div><div class="ws-sub">${slotSub}</div></div><div style="display:flex;gap:3px;"><button class="btn btn-success btn-slot-pack" style="padding:2px 5px;font-size:10px;" title="从胸挂弹药压满此枪弹匣">压弹</button><button class="btn btn-primary btn-slot-mod" style="padding:2px 5px;font-size:10px;">改装</button><button class="btn btn-secondary btn-slot-out" style="padding:2px 5px;font-size:10px;">入库</button></div>`;
+        card.querySelector('.btn-slot-pack').onclick = (ev) => {
+          ev.stopPropagation(); initAudio();
+          const need = builtCap - curLoaded;
+          if (need <= 0) { showToast('✅ 枪膛弹匣已压满！'); return; }
+          const needT6 = requiresT6Ammo(w.id);
+          let loaded = 0;
+          for (let ri = (ld.rigItems || []).length - 1; ri >= 0 && loaded < need; ri--) {
+            const it = ld.rigItems[ri];
+            if (!it || it.type !== 'ammo') continue;
+            if (needT6 && !isHighTierAmmo(it.ammoId)) continue;
+            if (!needT6 && isHighTierAmmo(it.ammoId)) continue;
+            const take = Math.min(need - loaded, it.count || 0);
+            if (take > 0) {
+              it.count -= take; loaded += take;
+              if (it.count <= 0) ld.rigItems.splice(ri, 1);
+              else if (it.name) it.name = it.name.replace(/\d+发/, `${it.count}发`);
+            }
+          }
+          if (loaded <= 0) { showToast('⚠️ 胸挂里没有匹配的弹药！只有放在胸挂里的弹药才能压弹！'); return; }
+          gun.loadedAmmo = curLoaded + loaded;
+          SFX.buy(); saveProfile(); renderLobby();
+          showToast(`🧲 已从胸挂压入 ${loaded} 发子弹至「${w.short}」（当前 ${gun.loadedAmmo}/${builtCap}）`);
+        };
         card.querySelector('.btn-slot-mod').onclick = (ev) => { ev.stopPropagation(); openGunsmithFor(gun.uid); };
         card.querySelector('.btn-slot-out').onclick = (ev) => {
           ev.stopPropagation(); initAudio();
@@ -4791,7 +4855,50 @@
       showToast(`🎒 已卸下「${bag.name}」并存入仓库物品栏`);
     };
 
-    document.getElementById('rig-title').textContent = rig ? `🎖️ ${rig.name} 内部物资` : '🎖️ 未穿戴胸挂';
+    document.getElementById('rig-title').textContent = rig ? `🎖️ ${rig.name} 内部空间` : '🎖️ 未穿戴胸挂';
+    // 渲染局外背包内部空间（撤离带出物资保留在此，玩家手动点击转入仓库！）
+    const lBagTitle = document.getElementById('lobby-bag-title');
+    const lBagCap = document.getElementById('lobby-bag-cap-txt');
+    const lBagGrid = document.getElementById('lobby-bag-grid');
+    if (!Array.isArray(ld.bagItems)) ld.bagItems = [];
+    if (lBagTitle && lBagCap && lBagGrid) {
+      const bagMax = bag ? (bag.cols * bag.rows) : 0;
+      const bagUsed = ld.bagItems.reduce((s, it) => s + (it.w || 1) * (it.h || 1), 0);
+      lBagTitle.textContent = bag ? `🎒 ${bag.name} 内部空间` : '🎒 未装备背包';
+      lBagCap.textContent = `${bagUsed} / ${bagMax} 格（${ld.bagItems.length} 件）`;
+      lBagGrid.innerHTML = '';
+      lBagGrid.style.gridTemplateColumns = `repeat(${bag ? Math.min(6, bag.cols || 4) : 4}, minmax(48px, 1fr))`;
+      if (!bag) {
+        lBagGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;font-size:11px;padding:12px 4px;">未背负背包（0 格）</div>';
+      } else if (!ld.bagItems.length) {
+        lBagGrid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#64748b;font-size:11px;padding:12px 4px;">背包空（${bagMax} 格可用 · 撤离带出物资会留在此处）</div>`;
+      } else {
+        ld.bagItems.forEach((bit, bi) => {
+          const bCell = document.createElement('div');
+          bCell.className = 'rig-cell filled';
+          bCell.style.cssText = 'width:100%;min-height:46px;cursor:pointer;padding:3px;text-align:center;justify-content:center;';
+          bCell.title = '点击手动存入仓库（含武器/装备/杂物/弹药自动分栏）';
+          bCell.innerHTML = `<div style="font-size:9.5px;font-weight:800;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(bit.name || '物资').slice(0, 7)}</div><div style="font-size:8.5px;color:#4ade80;">${bit.w||1}×${bit.h||1} · 点存仓库</div>`;
+          bCell.onclick = () => {
+            initAudio();
+            const [moved] = ld.bagItems.splice(bi, 1);
+            if ((moved.type === 'weapon' || moved.gearType === 'weapon') && moved.weaponId) {
+              profile.armory.push(makeWeaponStashItem(moved.weaponId, moved.attachments, moved.uid));
+              activeStashTab = 'armory';
+            } else if (moved.type === 'ammo' || moved.isAmmoPack) {
+              profile.stash.push(makeAmmoItem(moved.ammoId || 'm3', moved.count || moved.ammoCount || 60));
+              activeStashTab = 'ammo';
+            } else {
+              profile.stash.push(moved);
+              activeStashTab = isGearStashItem(moved) ? 'gear' : 'items';
+            }
+            SFX.buy(); saveProfile(); renderLobby();
+            showToast(`📥 已手动将「${moved.name}」转移至仓库！`);
+          };
+          lBagGrid.appendChild(bCell);
+        });
+      }
+    }
     document.getElementById('rig-cap-txt').textContent = `${getRigUsedSlots()} / ${rig ? rig.slots : 0} 格（弹药 ${getTotalRigAmmo()} 发）`;
     const rigGrid = document.getElementById('rig-slot-grid'); rigGrid.innerHTML = '';
     rigGrid.style.gridTemplateColumns = `repeat(${rig ? (rig.cols || 4) : 4}, 46px)`;
@@ -4858,12 +4965,36 @@
           const mag = arr[i];
           const cell = document.createElement('div');
           if (mag) {
+            const curMagAmmo = Math.max(0, Math.min(mag.maxCap, typeof mag.ammo === 'number' ? mag.ammo : 0));
             cell.className = 'rig-cell filled is-ammo';
-            cell.style.cssText = 'width:100%;height:44px;cursor:pointer;text-align:center;justify-content:center;';
-            cell.title = '点击卸回仓库物品栏';
-            cell.innerHTML = `<div style="font-weight:800;font-size:10px;color:${isPistolRow ? '#facc15' : '#fde047'};">🧲 ${mag.weaponName}</div><div style="font-size:9px;color:#cbd5e1;">${mag.maxCap}发 · 卸回仓库</div>`;
-            cell.onclick = () => {
-              initAudio();
+            cell.style.cssText = 'width:100%;height:54px;cursor:pointer;text-align:center;justify-content:center;padding:2px;';
+            cell.title = '左键从胸挂压满弹药 · 右键卸回仓库';
+            cell.innerHTML = `<div style="font-weight:800;font-size:9.5px;color:${isPistolRow ? '#facc15' : '#fde047'};">🧲 ${mag.weaponName}</div><div style="font-size:9.5px;font-weight:800;color:${curMagAmmo>0?'#4ade80':'#f87171'};">${curMagAmmo}/${mag.maxCap} 发</div><div style="display:flex;gap:3px;justify-content:center;margin-top:2px;"><button class="btn btn-success btn-belt-pack" style="padding:1px 4px;font-size:8.5px;">压弹</button><button class="btn btn-secondary btn-belt-unequip" style="padding:1px 4px;font-size:8.5px;">卸下</button></div>`;
+            cell.querySelector('.btn-belt-pack').onclick = (ev) => {
+              ev.stopPropagation(); initAudio();
+              const need = mag.maxCap - curMagAmmo;
+              if (need <= 0) { showToast('✅ 该弹匣已压满！'); return; }
+              const needT6 = requiresT6Ammo(mag.weaponId);
+              let loaded = 0;
+              for (let ri = (ld.rigItems || []).length - 1; ri >= 0 && loaded < need; ri--) {
+                const it = ld.rigItems[ri];
+                if (!it || it.type !== 'ammo') continue;
+                if (needT6 && !isHighTierAmmo(it.ammoId)) continue;
+                if (!needT6 && isHighTierAmmo(it.ammoId)) continue;
+                const take = Math.min(need - loaded, it.count || 0);
+                if (take > 0) {
+                  it.count -= take; loaded += take;
+                  if (it.count <= 0) ld.rigItems.splice(ri, 1);
+                  else if (it.name) it.name = it.name.replace(/\d+发/, `${it.count}发`);
+                }
+              }
+              if (loaded <= 0) { showToast('⚠️ 胸挂内没有可用弹药！弹药必须放在胸挂里才能压弹！'); return; }
+              mag.ammo = curMagAmmo + loaded;
+              SFX.buy(); saveProfile(); renderLobby();
+              showToast(`🧲 已从胸挂压入 ${loaded} 发至弹匣（${mag.ammo}/${mag.maxCap}）`);
+            };
+            cell.querySelector('.btn-belt-unequip').onclick = (ev) => {
+              ev.stopPropagation(); initAudio();
               const removed = arr[i];
               arr[i] = null;
               profile.stash.push(makeMagStashItem(removed.weaponId, removed.weaponName, removed.maxCap, isPistolRow, removed.price));
@@ -4967,6 +5098,8 @@
   }
 
   document.getElementById('stash-tab-items').onclick = () => { activeStashTab = 'items'; renderLobby(); };
+  const _stGearBtn = document.getElementById('stash-tab-gear');
+  if (_stGearBtn) _stGearBtn.onclick = () => { activeStashTab = 'gear'; renderLobby(); };
   document.getElementById('stash-tab-ammo').onclick = () => { activeStashTab = 'ammo'; renderLobby(); };
   document.getElementById('stash-tab-armory').onclick = () => { activeStashTab = 'armory'; renderLobby(); };
   (() => {
@@ -5353,7 +5486,7 @@
       for (const [wy, wx] of [[13, 11], [13, 17], [17, 12], [17, 18], [9, 14], [21, 14], [11, 8], [19, 21]]) { if (MAP[wy] && MAP[wy][wx] === 0) MAP[wy][wx] = 6; }
     }
     player = buildPlayerObject(false); initRaidMagazines(player, false);
-    backpack = []; safebox = []; keycase = (profile.loadout.keycase || []).map(c => ({ ...c })); populateInitialRigBag();
+    backpack = (profile.loadout.bagItems || []).map(it => ({ ...it })); if (typeof ensureBackpackGridLayout === 'function') ensureBackpackGridLayout(); safebox = []; keycase = (profile.loadout.keycase || []).map(c => ({ ...c })); populateInitialRigBag();
     arrows = []; scanWaves = []; smokes = [];
     switchPos.pulled = false;
     extractState = 'locked'; extractCountdown = mode.countdown; extractHold = 0;
@@ -6038,7 +6171,7 @@
       const nx = px + dx, ny = py + dy;
       if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE) {
         const v = MAP[ny][nx];
-        if ((v === 3 || v === 4 || v === 5) && Math.hypot(player.x - (nx + 0.5), player.y - (ny + 0.5)) < 1.85) {
+        if ((v === 3 || v === 4 || v === 5) && Math.hypot(player.x - (nx + 0.5), player.y - (ny + 0.5)) < 2.35) {
           const type = v === 3 ? 'ceo' : (v === 4 ? 'vault' : 'power');
           const name = v === 3 ? '大坝总裁室房卡' : (v === 4 ? '机密金库房卡' : '变电站控制房卡');
           return { x: nx, y: ny, type, name };
@@ -6827,6 +6960,64 @@
       SFX.drop(); showToast(`🎒 已卸下背包放入「${dest}」`); refreshOpenInventoryUI();
     }
   }
+  function moveItemToGridCell(fromKind, idx, toKind, tx, ty) {
+    const src = getContainerMeta(fromKind), dst = getContainerMeta(toKind);
+    const it = src && src.arr[idx];
+    if (!it || !dst || !dst.cols || !dst.rows) return false;
+    const iw = Math.max(1, it.w || 1), ih = Math.max(1, it.h || 1);
+    if (tx < 0 || ty < 0 || tx + iw > dst.cols || ty + ih > dst.rows) {
+      showToast('⚠️ 目标格子越界，可按 R 旋转 90° 后再放！');
+      return false;
+    }
+    const others = dst.arr.filter((o, oi) => !(fromKind === toKind && oi === idx));
+    for (const o of others) {
+      const ow = Math.max(1, o.w || 1), oh = Math.max(1, o.h || 1);
+      if (tx < o.gx + ow && tx + iw > o.gx && ty < o.gy + oh && ty + ih > o.gy) {
+        showToast('⚠️ 目标格已有其他物品阻挡！');
+        return false;
+      }
+    }
+    if (fromKind === toKind) {
+      it.gx = tx; it.gy = ty;
+    } else {
+      if (!fitsContainerCompartment(dst, it)) { showToast(`⚠️ ${dst.label} 放不下「${it.name}」！`); return false; }
+      src.arr.splice(idx, 1);
+      dst.arr.push({ ...it, gx: tx, gy: ty });
+    }
+    SFX.buy(); refreshOpenInventoryUI();
+    return true;
+  }
+
+  function equipGunFromContainer(fromKind, idx) {
+    const src = getContainerMeta(fromKind);
+    const item = src && src.arr[idx];
+    if (!item || !item.weaponId) return false;
+    const wd = WEAPON_CATALOG.find(x => x.id === item.weaponId);
+    const isPistolW = !!(wd && wd.cat === '手枪');
+    let targetSlot = isPistolW ? 2 : (player.weapons.length < 2 ? player.weapons.length : 0);
+    if (isPistolW && player.weapons.length < 2) {
+      // 如果主/副槽还没满，也允许直接装到当前可用槽，避免手枪装不上
+      targetSlot = player.weapons.length;
+    }
+    const newW = makeInGameWeaponObj(item.weaponId, targetSlot + 1, item.attachments, item.uid);
+    if (targetSlot < player.weapons.length && player.weapons[targetSlot]) {
+      const oldW = player.weapons[targetSlot];
+      player.weapons[targetSlot] = newW;
+      const oldItem = makeWeaponStashItem(oldW.id, oldW.attachments, oldW.uid);
+      src.arr.splice(idx, 1, { ...oldItem, gx: item.gx, gy: item.gy });
+    } else {
+      player.weapons.push(newW);
+      src.arr.splice(idx, 1);
+    }
+    player.activeWepIdx = Math.min(targetSlot, player.weapons.length - 1);
+    syncActiveWeaponAfterSlotChange();
+    if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.rebuildFpGun) threeEngine.rebuildFpGun();
+    SFX.buy();
+    showToast(`🔫 已将「${newW.short}」装备到 ${player.activeWepIdx + 1} 号武器槽！`);
+    refreshOpenInventoryUI();
+    return true;
+  }
+
   function dropItemToGround(fromKind, idx) {
     const src = getContainerMeta(fromKind);
     const it = src.arr[idx];
@@ -6847,7 +7038,8 @@
     }
     const spot = findGridSpot(groundBox.items, 4, 6, it.w || 1, it.h || 1);
     if (spot) groundBox.items.push({ ...it, gx: spot.gx, gy: spot.gy, unlocked: true, taken: false, progress: 1 });
-    SFX.drop(); showToast(`🗑️ 已丢弃「${it.name}」到当前地面`);
+    if (typeof window._spawnVrDroppedItem === 'function') window._spawnVrDroppedItem(it);
+    SFX.drop(); showToast(`🗑️ 已丢弃「${it.name}」到脚下地面（可随时捡回）`);
     refreshOpenInventoryUI();
   }
   function moveBetweenContainers(fromKind, idx, toKind) {
@@ -7652,8 +7844,24 @@
     el.style.gridTemplateRows = `repeat(${rows}, ${cellPx}px)`;
     const occ = Array.from({ length: rows }, () => Array(cols).fill(false));
     for (const it of items) for (let dy = 0; dy < it.h; dy++) for (let dx = 0; dx < it.w; dx++) if (it.gy+dy<rows && it.gx+dx<cols) occ[it.gy+dy][it.gx+dx] = true;
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (!occ[y][x]) {
-      const cell = document.createElement('div'); cell.className = 'grid-cell-bg'; cell.style.gridColumn = x+1; cell.style.gridRow = y+1; el.appendChild(cell);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const cell = document.createElement('div'); cell.className = 'grid-cell-bg'; cell.style.gridColumn = x+1; cell.style.gridRow = y+1;
+      cell.dataset.gx = x; cell.dataset.gy = y;
+      cell.ondragover = (ev) => { ev.preventDefault(); ev.stopPropagation(); cell.style.outline = '1.5px solid #4ade80'; };
+      cell.ondragleave = () => { cell.style.outline = ''; };
+      cell.ondrop = (ev) => {
+        ev.preventDefault(); ev.stopPropagation(); cell.style.outline = '';
+        if (!dragPayload) return;
+        if (['bag','rig','safe'].includes(dragPayload.source)) {
+          if (typeof moveItemToGridCell === 'function') moveItemToGridCell(dragPayload.source, dragPayload.idx, kind, x, y);
+        } else if (dragPayload.source === 'loot' && activeLootBox) {
+          takeItemTo(activeLootBox.items[dragPayload.idx], kind, false);
+        } else if (dragPayload.source === 'weaponSlot') {
+          dragWeaponOutTo(dragPayload.slotIdx, kind);
+        }
+        dragPayload = null;
+      };
+      el.appendChild(cell);
     }
     items.forEach((it, idx) => {
       const div = document.createElement('div');
@@ -7709,6 +7917,14 @@
       }
       const igInsp = div.querySelector('.btn-ig-inspect-gun');
       if (igInsp) igInsp.onclick = (ev) => { ev.stopPropagation(); openInspectGunModal(kind, idx); };
+      if (it.weaponId) {
+        const eqBtn = document.createElement('button');
+        eqBtn.className = 'safe-mini-btn';
+        eqBtn.style.cssText = 'position:absolute;left:2px;bottom:2px;padding:1px 4px;font-size:9px;background:#059669;color:#fff;z-index:5;';
+        eqBtn.textContent = '🔫装备';
+        eqBtn.onclick = (ev) => { ev.stopPropagation(); equipGunFromContainer(kind, idx); };
+        div.appendChild(eqBtn);
+      }
       const igWear = div.querySelector('.btn-ig-wear-gear');
       if (igWear) igWear.onclick = (ev) => {
         ev.stopPropagation();
@@ -8101,46 +8317,47 @@
     };
     if (won) {
       profile.extracts++;
-      routeExtracted([...safebox, ...backpack, ...lootRigItems]);
+      // 安全箱保底物资存入仓库；背包与胸挂内的全部战利品完整保留在玩家背包/胸挂中，回到局外后由玩家手动转移！
+      routeExtracted([...safebox]);
       ld.armorId = player.armorId; ld.armorHp = Math.ceil(player.armor);
       ld.helmetId = player.helmId; ld.helmetHp = Math.ceil(player.helm);
       ld.bagId = player.bag ? player.bag.id : null; ld.rigId = player.rig ? player.rig.id : null;
-      ld.weapons = player.weapons.map(w => ({ uid: w.uid || makeUid(), weaponId: w.id, attachments: { ...defaultAttachments(), ...(w.attachments || {}) } }));
       if (player.weapons[player.activeWepIdx]) player.weapons[player.activeWepIdx].ammo = player.ammo;
-      // 扣除已在安全箱/背包单独入库的弹药，避免重复计算或把 6级/5级/4级弹误降成 3级弹！
-      const bagSafeAmmo = [...safebox, ...backpack].filter(i => i.type === 'ammo' || i.isAmmoPack);
-      const bagSafeT6 = bagSafeAmmo.filter(i => isHighTierAmmo(inferAmmoId(i))).reduce((s, i) => s + (i.count || i.ammoCount || 60), 0);
-      const bagSafeNorm = bagSafeAmmo.filter(i => !isHighTierAmmo(inferAmmoId(i))).reduce((s, i) => s + (i.count || i.ammoCount || 60), 0);
-      const leftT6 = Math.max(0, player.weapons.filter(w => w.usesT6).reduce((s, w) => s + w.ammo, 0) + (player.reserveT6 || 0) - bagSafeT6);
-      const leftNorm = Math.max(0, player.weapons.filter(w => !w.usesT6).reduce((s, w) => s + w.ammo, 0) + (player.reserve || 0) - bagSafeNorm);
-      ld.rigItems = [];
-      let remT6 = leftT6;
-      const highId = (player.t6AmmoInfo && player.t6AmmoInfo.id) || 'm6';
-      while (remT6 > 0) { const c = Math.min(60, remT6); ld.rigItems.push(makeAmmoItem(highId, c)); remT6 -= c; }
-      // 胸挂中的非 6 级弹药严格按实际捡到的弹药等级（5级→4级→3级→2级→1级）原样保留，绝不强行改写成 3 级弹！
-      const rigNormPacks = rigBag.filter(i => (i.type === 'ammo' || i.isAmmoPack) && !isHighTierAmmo(inferAmmoId(i)))
-        .map(i => ({ aid: inferAmmoId(i), cnt: i.count || i.ammoCount || 60 }))
-        .sort((a, b) => (parseInt(b.aid.slice(1), 10) || 0) - (parseInt(a.aid.slice(1), 10) || 0));
-      let rem = leftNorm;
-      for (const pk of rigNormPacks) {
-        if (rem <= 0) break;
-        const take = Math.min(rem, pk.cnt);
-        let t = take;
-        while (t > 0) { const c = Math.min(60, t); ld.rigItems.push(makeAmmoItem(pk.aid, c)); t -= c; }
-        rem -= take;
+      ld.weapons = player.weapons.map(w => ({
+        uid: w.uid || makeUid(),
+        weaponId: w.id,
+        loadedAmmo: w.insertedMag ? w.insertedMag.ammo : (w.ammo || 0),
+        attachments: { ...defaultAttachments(), ...(w.attachments || {}) }
+      }));
+      // 同步回写腰带弹匣余弹数
+      if (Array.isArray(ld.tacticalBelt) && Array.isArray(player.beltMags)) {
+        for (let bi = 0; bi < 4; bi++) {
+          if (ld.tacticalBelt[bi] && player.beltMags[bi]) ld.tacticalBelt[bi].ammo = player.beltMags[bi].ammo;
+        }
       }
-      while (rem > 0) { const c = Math.min(60, rem); ld.rigItems.push(makeAmmoItem(player.ammoId || 'm3', c)); rem -= c; }
-      for (const it of rigBag) {
-        if (it.isMed || it.isKit || it.isSurg || it.isFrag || it.isImpact || it.isSmoke || it.isDmgShot || it.cardType) ld.rigItems.push({ ...it });
+      if (Array.isArray(ld.pistolBelt) && Array.isArray(player.pistolBeltMags)) {
+        for (let pi = 0; pi < 2; pi++) {
+          if (ld.pistolBelt[pi] && player.pistolBeltMags[pi]) ld.pistolBelt[pi].ammo = player.pistolBeltMags[pi].ammo;
+        }
       }
+      // 完整保留背包与胸挂所有物品，不自动清空转移！
+      ld.bagItems = backpack.map(it => ({ ...it }));
+      ld.rigItems = rigBag.map(it => {
+        if (it.isAmmoPack || it.type === 'ammo') {
+          const aid = inferAmmoId(it);
+          const cnt = Math.max(1, it.ammoCount != null ? it.ammoCount : (it.count || 60));
+          return { ...makeAmmoItem(aid, cnt), gx: it.gx, gy: it.gy };
+        }
+        return { ...it };
+      });
     } else {
       routeExtracted(safebox);
-      ld.weapons = [ makeGunInstance('m4a1') ]; ld.armorId = null; ld.armorHp = 0; ld.helmetId = null; ld.helmetHp = 0; ld.rigItems = []; ld.tacticalBelt = [null, null, null, null]; ld.pistolBelt = [null, null];
+      ld.weapons = [ makeGunInstance('m4a1') ]; ld.armorId = null; ld.armorHp = 0; ld.helmetId = null; ld.helmetHp = 0; ld.rigItems = []; ld.bagItems = []; ld.tacticalBelt = [null, null, null, null]; ld.pistolBelt = [null, null];
     }
     saveProfile();
 
     const t = document.getElementById('end-title'), sub = document.getElementById('end-sub'), list = document.getElementById('result-list');
-    t.textContent = won ? '✅ 撤离成功！战利品已入库' : (safebox.length ? '💀 行动失败（安全箱保住了大货！）' : '💀 行动失败（携带装备已遗失）');
+    t.textContent = won ? '✅ 撤离成功！战利品保留在背包与胸挂（需手动入库）' : (safebox.length ? '💀 行动失败（安全箱保住了大货！）' : '💀 行动失败（携带装备已遗失）');
     t.style.color = won ? '#4ade80' : (safebox.length ? '#facc15' : '#f87171');
     sub.textContent = won
       ? `带出 ${safebox.length + backpack.length + lootRigItems.length} 件物资，总估值 ¥ ${(bagTotal + safeTotal).toLocaleString()}`
@@ -12330,9 +12547,36 @@
             mesh = buildBag3D(tier, 0.96);
             mesh.position.set(worldPos.x, 0.20, worldPos.z);
             mesh.rotation.set(0, Math.random() * Math.PI * 2, 0);
+          } else if (gearData.kind === 'bandage') {
+            mesh = new THREE.Group();
+            const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 }));
+            roll.rotation.z = Math.PI / 2;
+            const cross = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.015, 0.05), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 }));
+            cross.position.y = 0.046;
+            mesh.add(roll, cross);
+            mesh.position.set(worldPos.x, 0.09, worldPos.z);
+          } else {
+            // 任意丢弃的物资 / 武器 / 弹药 / 曼德尔超算等：生成醒目的 3D 地面战利品盒（稳稳停在地板上方，绝不穿模被吞！）
+            mesh = new THREE.Group();
+            const rarHex = { red: 0xef4444, gold: 0xfacc15, purple: 0xa855f7, blue: 0x38bdf8, green: 0x4ade80, gray: 0x94a3b8 };
+            const col = rarHex[(gearData.item && gearData.item.rarity) || 'gold'] || 0xfacc15;
+            const isWepDrop = !!(gearData.item && gearData.item.weaponId);
+            const bx = new THREE.Mesh(
+              new THREE.BoxGeometry(isWepDrop ? 0.42 : 0.22, isWepDrop ? 0.11 : 0.14, isWepDrop ? 0.14 : 0.18),
+              new THREE.MeshStandardMaterial({ color: isWepDrop ? 0x1e293b : 0x0f172a, roughness: 0.45, metalness: 0.5 })
+            );
+            const trim = new THREE.Mesh(
+              new THREE.BoxGeometry(isWepDrop ? 0.43 : 0.23, 0.025, isWepDrop ? 0.15 : 0.19),
+              new THREE.MeshBasicMaterial({ color: col })
+            );
+            trim.position.y = isWepDrop ? 0.045 : 0.055;
+            mesh.add(bx, trim);
+            mesh.position.set(worldPos.x, 0.14, worldPos.z);
+            mesh.rotation.y = Math.random() * Math.PI * 2;
           }
           if (!mesh) return;
-          const ringColor = gearData.kind === 'bag' ? 0x4ade80 : (gearData.kind === 'rig' ? 0x38bdf8 : 0xfacc15);
+          const rarRingMap = { red: 0xef4444, gold: 0xfacc15, purple: 0xc084fc, blue: 0x38bdf8, green: 0x4ade80, gray: 0x94a3b8 };
+          const ringColor = gearData.kind === 'bag' ? 0x4ade80 : (gearData.kind === 'rig' ? 0x38bdf8 : (gearData.item && rarRingMap[gearData.item.rarity]) || 0xfacc15);
           const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.17, 20), new THREE.MeshBasicMaterial({ color: ringColor, side: THREE.DoubleSide, transparent: true, opacity: 0.72 }));
           ring.rotation.x = -Math.PI / 2;
           ring.position.set(0, -mesh.position.y + 0.025, 0);
@@ -12340,7 +12584,14 @@
           mesh.userData.gearData = { ...gearData };
           dynGroup.add(mesh);
           vrDroppedGear.push(mesh);
-          if (vrDroppedGear.length > 16) { dynGroup.remove(vrDroppedGear.shift()); }
+          if (vrDroppedGear.length > 32) { dynGroup.remove(vrDroppedGear.shift()); }
+        };
+        window._spawnVrDroppedItem = (it) => {
+          if (!it || !player) return;
+          const fwdX = Math.cos(player.angle || 0), fwdZ = Math.sin(player.angle || 0);
+          const jitter = (Math.random() - 0.5) * 0.28;
+          const pos = new THREE.Vector3(player.x + fwdX * 0.65 - fwdZ * jitter, 0.14, player.y + fwdZ * 0.65 + fwdX * jitter);
+          spawnDroppedGear(pos, { kind: it.weaponId ? 'weapon_drop' : 'loot_drop', name: it.name || '地面物资', tier: 4, item: { ...it } });
         };
 
         // ========== 🎒 VR 3D 悬浮全息背包面板（按 X/Y 呼出并自动暂停 + 双手变普通手柄带激光点选） ==========
@@ -12367,6 +12618,9 @@
 
         const vrUiRaycaster = new THREE.Raycaster();
         let vrBagButtons = [];
+        let vrBagGridMeta = null;
+        let vrBagDrag = null;
+        let vrBagHoverCx = -1, vrBagHoverCy = -1, vrBagOnPanel = false;
         let vrBagHoverIdx = -1;
         let vrBagLastDraw = 0;
         let vrActiveHubStation = null;
@@ -13463,38 +13717,64 @@
             showToast('🩹 已将绷带放到身前！用左/右手按抓握键拿起，再按该手扳机键等待4~5秒打药！');
           });
 
-          // 右列：真实背包容量格子可视化（按 BAG_TIERS 真实 cols×rows 绘制每个背包的全部格子！）
+          // 右列：双容器实时格子可视化（🎒 背包 + 🎖️ 胸挂，支持扳机拖拽移动、同手抓握90°旋转、拖出面板丢地、装备枪械！）
           c.fillStyle = '#0f172a'; c.fillRect(686, 74, 318, 544);
-          const curBag = player.bag;
-          const bagCols = (curBag && curBag.cols) ? curBag.cols : 0;
-          const bagRows = (curBag && curBag.rows) ? curBag.rows : 0;
-          const totalCells = bagCols * bagRows;
+          if (!vrInput._vrContainerTab) vrInput._vrContainerTab = 'bag';
+          const activeKind = vrInput._vrContainerTab;
           if (typeof ensureBackpackGridLayout === 'function') ensureBackpackGridLayout();
-          const bagList = backpack || [];
-          const usedCells = (typeof countUsedCells === 'function') ? countUsedCells(bagList) : bagList.length;
-          c.fillStyle = '#38bdf8'; c.font = 'bold 19px sans-serif';
-          const bagTitle = curBag ? `🎒 ${curBag.name.slice(0, 8)}` : '🎒 未装备背包';
-          c.fillText(`${bagTitle} (${usedCells}/${totalCells}格)`, 698, 102);
-          c.fillStyle = '#94a3b8'; c.font = '14px sans-serif';
-          c.fillText(curBag ? `真实容量：${bagCols}列 × ${bagRows}行 = ${totalCells}格 · 点击格子选中物品` : '装备背包后将显示真实格子容量', 698, 122);
+          const bagDef = player.bag;
+          const rigDef = player.rig;
+          const bagTotal = bagDef ? (bagDef.cols * bagDef.rows) : 0;
+          const rigCols = rigDef ? (rigDef.cols || 4) : 0;
+          const rigRows = rigDef ? (rigDef.rows || Math.max(1, Math.ceil((rigDef.slots || 0) / Math.max(1, rigCols)))) : 0;
+          const rigTotal = rigDef ? (rigDef.slots || rigCols * rigRows) : 0;
+          const bagUsed = (typeof countUsedCells === 'function') ? countUsedCells(backpack || []) : (backpack || []).length;
+          const rigUsed = (typeof countUsedCells === 'function') ? countUsedCells(rigBag || []) : (rigBag || []).length;
 
-          if (!curBag || totalCells <= 0) {
-            c.fillStyle = '#64748b'; c.font = '20px sans-serif';
-            c.fillText('当前未背负背包 (0格)', 748, 280);
+          // 顶部切换栏：🎒 背包 vs 🎖️ 胸挂（局内/局外随时双开可见！）
+          addBtn(694, 80, 148, 34, `🎒背包 ${bagUsed}/${bagTotal}`, activeKind === 'bag' ? '#0284c7' : '#1e293b', '#ffffff', () => {
+            vrInput._vrContainerTab = 'bag'; vrInput._vrBagSelIdx = 0; vrBagDrag = null; drawVrBagPanel(true);
+          });
+          addBtn(848, 80, 148, 34, `🎖️胸挂 ${rigUsed}/${rigTotal}`, activeKind === 'rig' ? '#d97706' : '#1e293b', '#ffffff', () => {
+            vrInput._vrContainerTab = 'rig'; vrInput._vrBagSelIdx = 0; vrBagDrag = null; drawVrBagPanel(true);
+          });
+
+          const curCols = activeKind === 'bag' ? (bagDef ? bagDef.cols : 0) : rigCols;
+          const curRows = activeKind === 'bag' ? (bagDef ? bagDef.rows : 0) : rigRows;
+          const totalCells = curCols * curRows;
+          const curList = activeKind === 'bag' ? (backpack || []) : (rigBag || []);
+          const usedCells = activeKind === 'bag' ? bagUsed : rigUsed;
+          // 确保胸挂物品也有合法 gx/gy
+          if (activeKind === 'rig' && curCols > 0 && curRows > 0) {
+            curList.forEach(it => {
+              if (it && (typeof it.gx !== 'number' || typeof it.gy !== 'number')) {
+                const sp = findGridSpot(curList.filter(o => o !== it && typeof o.gx === 'number'), curCols, curRows, it.w || 1, it.h || 1);
+                it.gx = sp ? sp.gx : 0; it.gy = sp ? sp.gy : 0;
+              }
+            });
+          }
+
+          c.fillStyle = '#94a3b8'; c.font = '12.5px sans-serif';
+          c.fillText(vrBagDrag ? '🔄 按住扳机拖动 · 同手按【抓握键】转90° · 拖出面板丢地' : '按住扳机拖拽任意格 · 同手按抓握键旋转90°', 694, 130);
+
+          vrBagGridMeta = null;
+          if (!curCols || !curRows || totalCells <= 0) {
+            c.fillStyle = '#64748b'; c.font = '19px sans-serif';
+            c.fillText(activeKind === 'bag' ? '当前未背负背包 (0格)' : '当前未穿戴胸挂 (0格)', 740, 280);
           } else {
-            const areaX = 696, areaY = 132, areaW = 298, areaH = 316;
-            const cellSize = Math.max(22, Math.min(Math.floor(areaW / bagCols), Math.floor(areaH / bagRows)));
-            const gridW = cellSize * bagCols;
-            const gridH = cellSize * bagRows;
+            const areaX = 694, areaY = 138, areaW = 302, areaH = 308;
+            const cellSize = Math.max(22, Math.min(Math.floor(areaW / curCols), Math.floor(areaH / curRows)));
+            const gridW = cellSize * curCols;
+            const gridH = cellSize * curRows;
             const gx0 = areaX + Math.floor((areaW - gridW) / 2);
             const gy0 = areaY + Math.floor((areaH - gridH) / 2);
+            vrBagGridMeta = { kind: activeKind, gx0, gy0, cellSize, cols: curCols, rows: curRows, arr: curList };
 
-            // 1) 绘制所有空格底格
             c.fillStyle = '#020617';
             c.fillRect(gx0 - 2, gy0 - 2, gridW + 4, gridH + 4);
             c.strokeStyle = '#334155'; c.lineWidth = 1.5;
-            for (let r = 0; r < bagRows; r++) {
-              for (let col = 0; col < bagCols; col++) {
+            for (let r = 0; r < curRows; r++) {
+              for (let col = 0; col < curCols; col++) {
                 const cx = gx0 + col * cellSize;
                 const cy = gy0 + r * cellSize;
                 c.fillStyle = ((r + col) % 2 === 0) ? '#0f172a' : '#131d33';
@@ -13503,15 +13783,15 @@
               }
             }
 
-            // 2) 绘制背包内的每一件物品（按真实 gx, gy, w, h 占格）
-            if (typeof vrInput._vrBagSelIdx !== 'number' || vrInput._vrBagSelIdx >= bagList.length) {
-              vrInput._vrBagSelIdx = bagList.length > 0 ? 0 : -1;
+            if (typeof vrInput._vrBagSelIdx !== 'number' || vrInput._vrBagSelIdx >= curList.length) {
+              vrInput._vrBagSelIdx = curList.length > 0 ? 0 : -1;
             }
             const rarityFill = { red: '#7f1d1d', gold: '#713f12', purple: '#4c1d95', blue: '#1e3a8a', green: '#14532d', gray: '#334155' };
             const rarityStroke = { red: '#f87171', gold: '#facc15', purple: '#c084fc', blue: '#60a5fa', green: '#4ade80', gray: '#94a3b8' };
-            for (let bi = 0; bi < bagList.length; bi++) {
-              const it = bagList[bi];
+            for (let bi = 0; bi < curList.length; bi++) {
+              const it = curList[bi];
               if (!it || typeof it.gx !== 'number' || typeof it.gy !== 'number') continue;
+              const isDraggingThis = !!(vrBagDrag && vrBagDrag.kind === activeKind && vrBagDrag.idx === bi);
               const iw = Math.max(1, it.w || 1), ih = Math.max(1, it.h || 1);
               const ix = gx0 + it.gx * cellSize + 2;
               const iy = gy0 + it.gy * cellSize + 2;
@@ -13519,52 +13799,144 @@
               const rh = ih * cellSize - 4;
               const rar = it.rarity || 'gray';
               const isSel = (vrInput._vrBagSelIdx === bi);
+              c.save();
+              if (isDraggingThis) c.globalAlpha = 0.35;
               c.fillStyle = rarityFill[rar] || '#1e293b';
               c.fillRect(ix, iy, rw, rh);
               c.strokeStyle = isSel ? '#ffffff' : (rarityStroke[rar] || '#94a3b8');
               c.lineWidth = isSel ? 3 : 1.5;
               c.strokeRect(ix, iy, rw, rh);
-
-              // 物品简称与占格
               c.fillStyle = '#f8fafc';
               c.font = `bold ${cellSize >= 38 ? 13 : 11}px sans-serif`;
               const shortNm = (it.name || '物资').replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, Math.max(2, iw * 3));
               c.fillText(shortNm, ix + 3, iy + Math.min(rh - 4, 15), Math.max(10, rw - 6));
               if (rh >= 28) {
                 c.fillStyle = '#cbd5e1'; c.font = '10px sans-serif';
-                c.fillText(`${iw}×${ih}`, ix + 3, iy + rh - 4);
+                c.fillText(`${iw}×${ih}${it.rotated ? '↻' : ''}`, ix + 3, iy + rh - 4);
               }
+              c.restore();
               const capIdx = bi;
-              vrBagButtons.push({ x: ix, y: iy, w: rw, h: rh, action: () => { vrInput._vrBagSelIdx = capIdx; drawVrBagPanel(true); } });
+              vrBagButtons.push({ x: ix, y: iy, w: rw, h: rh, isGridItem: true, gridKind: activeKind, gridIdx: capIdx, action: () => { vrInput._vrBagSelIdx = capIdx; drawVrBagPanel(true); } });
             }
 
-            // 3) 底部选中物品详情与丢弃按钮
+            // 正在拖拽中的物品高亮吸附预览（支持任意格子 + 90° 旋转！）
+            if (vrBagDrag && vrBagDrag.kind === activeKind) {
+              const dw = vrBagDrag.w, dh = vrBagDrag.h;
+              if (vrBagOnPanel && vrBagHoverCx >= gx0 && vrBagHoverCx <= gx0 + gridW && vrBagHoverCy >= gy0 && vrBagHoverCy <= gy0 + gridH) {
+                const tx = Math.max(0, Math.min(curCols - dw, Math.floor((vrBagHoverCx - gx0) / cellSize)));
+                const ty = Math.max(0, Math.min(curRows - dh, Math.floor((vrBagHoverCy - gy0) / cellSize)));
+                let valid = (tx >= 0 && ty >= 0 && tx + dw <= curCols && ty + dh <= curRows);
+                if (valid) {
+                  for (let oi = 0; oi < curList.length; oi++) {
+                    if (oi === vrBagDrag.idx) continue;
+                    const o = curList[oi];
+                    if (!o) continue;
+                    const ow = Math.max(1, o.w || 1), oh = Math.max(1, o.h || 1);
+                    if (tx < o.gx + ow && tx + dw > o.gx && ty < o.gy + oh && ty + dh > o.gy) { valid = false; break; }
+                  }
+                }
+                c.fillStyle = valid ? 'rgba(74,222,128,0.42)' : 'rgba(248,113,113,0.45)';
+                c.fillRect(gx0 + tx * cellSize + 2, gy0 + ty * cellSize + 2, dw * cellSize - 4, dh * cellSize - 4);
+                c.strokeStyle = valid ? '#4ade80' : '#f87171'; c.lineWidth = 3;
+                c.strokeRect(gx0 + tx * cellSize + 2, gy0 + ty * cellSize + 2, dw * cellSize - 4, dh * cellSize - 4);
+              } else if (!vrBagOnPanel) {
+                c.fillStyle = 'rgba(220,38,38,0.85)';
+                c.fillRect(696, 412, 298, 34);
+                c.fillStyle = '#ffffff'; c.font = 'bold 16px sans-serif';
+                c.fillText('🗑️ 松开扳机 → 丢弃到地面（可捡回）', 710, 434);
+              } else if (vrBagHoverCx < 360 && vrBagDrag.item && vrBagDrag.item.weaponId) {
+                c.fillStyle = 'rgba(5,150,105,0.88)';
+                c.fillRect(696, 412, 298, 34);
+                c.fillStyle = '#ffffff'; c.font = 'bold 16px sans-serif';
+                c.fillText('🔫 松开扳机 → 直接装备到武器槽！', 712, 434);
+              }
+            }
+
+            // 3) 底部选中物品详情与多功能按钮（装备枪械 / 旋转90° / 移至胸挂或背包 / 基地入库 / 真实丢地！）
             c.fillStyle = '#1e293b';
-            c.fillRect(696, 462, 298, 146);
+            c.fillRect(694, 456, 302, 154);
             c.strokeStyle = '#334155'; c.lineWidth = 2;
-            c.strokeRect(696, 462, 298, 146);
-            const selIt = (vrInput._vrBagSelIdx >= 0 && bagList[vrInput._vrBagSelIdx]) ? bagList[vrInput._vrBagSelIdx] : null;
+            c.strokeRect(694, 456, 302, 154);
+            const selIt = (vrInput._vrBagSelIdx >= 0 && curList[vrInput._vrBagSelIdx]) ? curList[vrInput._vrBagSelIdx] : null;
             if (selIt) {
               c.fillStyle = rarityStroke[selIt.rarity] || '#f8fafc';
-              c.font = 'bold 18px sans-serif';
-              c.fillText((selIt.name || '物资').slice(0, 14), 708, 490);
-              c.fillStyle = '#4ade80'; c.font = 'bold 16px sans-serif';
-              c.fillText(`估值 ¥${Math.round(selIt.value || 0).toLocaleString()}   占格 ${(selIt.w||1)}×${(selIt.h||1)}`, 708, 516);
-              c.fillStyle = '#94a3b8'; c.font = '14px sans-serif';
-              c.fillText(`剩余空间：${Math.max(0, totalCells - usedCells)} 格`, 708, 540);
-              const delIdx = vrInput._vrBagSelIdx;
-              addBtn(708, 554, 274, 42, '🗑️ 丢弃选中物品', '#991b1b', '#ffffff', () => {
-                const rem = backpack.splice(delIdx, 1)[0];
-                vrInput._vrBagSelIdx = Math.min(delIdx, backpack.length - 1);
-                updateHUD();
-                showToast(`🗑️ 已丢弃：${rem ? rem.name : '物品'}`);
+              c.font = 'bold 17px sans-serif';
+              c.fillText((selIt.name || '物资').slice(0, 15), 704, 480);
+              c.fillStyle = '#4ade80'; c.font = 'bold 14px sans-serif';
+              c.fillText(`¥${Math.round(selIt.value || 0).toLocaleString()} · 占格 ${(selIt.w||1)}×${(selIt.h||1)}`, 704, 502);
+              const selIdx = vrInput._vrBagSelIdx;
+              const otherKind = activeKind === 'bag' ? 'rig' : 'bag';
+              // 第一行按钮：武器显示【🔫装备到主/副】，否则显示【⇄移至胸挂/背包】；右侧始终带【↻转90°】
+              if (selIt.weaponId) {
+                addBtn(704, 514, 186, 40, '🔫 装备到主/副武器', '#059669', '#ffffff', () => {
+                  equipGunFromContainer(activeKind, selIdx);
+                  vrInput._vrBagSelIdx = Math.min(selIdx, curList.length - 1);
+                  drawVrBagPanel(true);
+                });
+              } else {
+                addBtn(704, 514, 186, 40, otherKind === 'rig' ? '⇄ 移至胸挂' : '⇄ 移至背包', '#0369a1', '#ffffff', () => {
+                  moveBetweenContainers(activeKind, selIdx, otherKind);
+                  vrInput._vrBagSelIdx = Math.min(selIdx, curList.length - 1);
+                  drawVrBagPanel(true);
+                });
+              }
+              addBtn(896, 514, 92, 40, '↻转90°', '#4f46e5', '#ffffff', () => {
+                const it = curList[selIdx];
+                if (!it) return;
+                const nw = it.h || 1, nh = it.w || 1;
+                const others = curList.filter((_, oi) => oi !== selIdx);
+                let ok = (it.gx + nw <= curCols && it.gy + nh <= curRows);
+                if (ok) {
+                  for (const o of others) {
+                    if (it.gx < o.gx + (o.w||1) && it.gx + nw > o.gx && it.gy < o.gy + (o.h||1) && it.gy + nh > o.gy) { ok = false; break; }
+                  }
+                }
+                if (ok) {
+                  it.w = nw; it.h = nh; it.rotated = !it.rotated;
+                  SFX.buy(); showToast(`↻ 已将「${it.name}」旋转 90°（${nw}×${nh}）`);
+                } else {
+                  const sp = findGridSpot(others, curCols, curRows, nw, nh);
+                  if (sp) {
+                    it.w = nw; it.h = nh; it.gx = sp.gx; it.gy = sp.gy; it.rotated = !it.rotated;
+                    SFX.buy(); showToast(`↻ 已旋转 90° 并自动挪位！`);
+                  } else {
+                    showToast('⚠️ 周围空间不足，请先拖到空位再旋转！');
+                  }
+                }
                 drawVrBagPanel(true);
               });
+              // 第二行按钮：基地内支持【📥手动存仓库】+【🗑️丢到地面】
+              if (isHubMode) {
+                addBtn(704, 560, 140, 40, '📥 手动存仓库', '#ca8a04', '#ffffff', () => {
+                  const [moved] = curList.splice(selIdx, 1);
+                  if (moved) {
+                    if ((moved.type === 'weapon' || moved.gearType === 'weapon') && moved.weaponId) profile.armory.push(makeWeaponStashItem(moved.weaponId, moved.attachments, moved.uid));
+                    else profile.stash.push(moved);
+                    profile.loadout.bagItems = backpack.map(x => ({ ...x }));
+                    profile.loadout.rigItems = rigBag.map(x => ({ ...x }));
+                    SFX.buy(); saveProfile();
+                    showToast(`📥 已手动将「${moved.name}」存入仓库！`);
+                  }
+                  vrInput._vrBagSelIdx = Math.min(selIdx, curList.length - 1);
+                  drawVrBagPanel(true);
+                });
+                addBtn(850, 560, 138, 40, '🗑️ 丢到地面', '#991b1b', '#ffffff', () => {
+                  dropItemToGround(activeKind, selIdx);
+                  vrInput._vrBagSelIdx = Math.min(selIdx, curList.length - 1);
+                  drawVrBagPanel(true);
+                });
+              } else {
+                addBtn(704, 560, 284, 40, '🗑️ 丢弃到地面（保留掉落物可捡回）', '#991b1b', '#ffffff', () => {
+                  dropItemToGround(activeKind, selIdx);
+                  vrInput._vrBagSelIdx = Math.min(selIdx, curList.length - 1);
+                  drawVrBagPanel(true);
+                });
+              }
             } else {
-              c.fillStyle = '#94a3b8'; c.font = '17px sans-serif';
-              c.fillText(bagList.length === 0 ? '背包目前空空如也' : '点击上方格子查看物品', 748, 522);
-              c.fillStyle = '#38bdf8'; c.font = '15px sans-serif';
-              c.fillText(`可用空间：${totalCells - usedCells} / ${totalCells} 格`, 754, 552);
+              c.fillStyle = '#94a3b8'; c.font = '16px sans-serif';
+              c.fillText(curList.length === 0 ? (activeKind === 'bag' ? '背包目前空空如也' : '胸挂目前空空如也') : '点击或按住扳机拖拽物品', 724, 520);
+              c.fillStyle = '#38bdf8'; c.font = '14px sans-serif';
+              c.fillText(`可用空间：${Math.max(0, totalCells - usedCells)} / ${totalCells} 格`, 754, 550);
             }
           }
           vrBagTex.needsUpdate = true;
@@ -13871,7 +14243,8 @@
           const px = player.x, pz = player.y;
           const dx = px - tx, dz = pz - tz;
           const d = Math.hypot(dx, dz) || 1;
-          const off = 0.24;
+          // 门砖半径 0.50m，将电磁门刷卡器与锁具碰撞箱外移至 0.62m 门外表面前方，手部轻松触及绝不陷进门里！
+          const off = 0.62;
           meshGrp.position.set(tx + (dx / d) * off, ty || 1.24, tz + (dz / d) * off);
           meshGrp.lookAt(px, ty || 1.24, pz);
         }
@@ -14692,10 +15065,15 @@
                 }
               } else {
                 const nearDoor = (typeof findNearbyDoor === 'function') ? findNearbyDoor() : null;
-                if (nearDoor && Math.hypot(hW.x - (nearDoor.x + 0.5), hW.z - (nearDoor.y + 0.5)) < 1.25) {
+                if (nearDoor) {
+                  const dtx = nearDoor.x + 0.5, dtz = nearDoor.y + 0.5;
+                  const ddx = player.x - dtx, ddz = player.y - dtz, ddLen = Math.hypot(ddx, ddz) || 1;
+                  const outX = dtx + (ddx / ddLen) * 0.62, outZ = dtz + (ddz / ddLen) * 0.62;
+                  if (Math.hypot(hW.x - outX, hW.z - outZ) < 1.55 || Math.hypot(hW.x - dtx, hW.z - dtz) < 1.75) {
                   const dLt = getLockTypeForTarget({ kind: 'door', door: nearDoor });
                   if ((ltHeld === 'elec') === (dLt === 'elec')) {
                     snapTarget = { kind: 'door', lockType: dLt, name: nearDoor.name, x: nearDoor.x + 0.5, y: nearDoor.y + 0.5, door: nearDoor };
+                  }
                   }
                 }
                 if (!snapTarget && lootBoxes && lootBoxes.length) {
@@ -14818,6 +15196,7 @@
                   laserMesh.scale.set(1, 1, hits[0].distance);
                   const cx = hits[0].uv.x * 1024;
                   const cy = (1 - hits[0].uv.y) * 640;
+                  vrBagHoverCx = cx; vrBagHoverCy = cy; vrBagOnPanel = true;
                   vrUiCursor.position.copy(hits[0].point);
                   vrUiCursor.visible = true;
                   for (let bi = 0; bi < vrBagButtons.length; bi++) {
@@ -14833,7 +15212,15 @@
                   return false;
                 }
               };
-              if (!testCtrl(vrRightCtrl, vrUiLaserRight)) testCtrl(vrLeftCtrl, vrUiLaserLeft);
+              vrBagOnPanel = false;
+              if (vrBagDrag) {
+                const dragCtrl = vrBagDrag.hand === 'left' ? vrLeftCtrl : vrRightCtrl;
+                const dragLaser = vrBagDrag.hand === 'left' ? vrUiLaserLeft : vrUiLaserRight;
+                testCtrl(dragCtrl, dragLaser);
+                drawVrBagPanel(true);
+              } else {
+                if (!testCtrl(vrRightCtrl, vrUiLaserRight)) testCtrl(vrLeftCtrl, vrUiLaserLeft);
+              }
               // 保险柜 5 转轮实时动画 + 虚拟手直接戳破译按钮！
               if (vrSafeTouchCd > 0) vrSafeTouchCd = Math.max(0, vrSafeTouchCd - dt);
               if (vrActiveSafeBox && vrActiveSafeState) {
@@ -15229,8 +15616,38 @@
             }
             if (bestI >= 0) {
               const mesh = vrDroppedGear.splice(bestI, 1)[0];
+              const gd = mesh.userData.gearData || {};
+              if ((gd.kind === 'loot_drop' || gd.kind === 'weapon_drop') && gd.item) {
+                const it = { ...gd.item };
+                let placed = false;
+                if (player.bag && typeof findGridFit === 'function') {
+                  const fit = findGridFit(backpack, player.bag.cols, player.bag.rows, it.w || 1, it.h || 1);
+                  if (fit) {
+                    it.gx = fit.gx; it.gy = fit.gy;
+                    if (fit.rotated) { const tw = it.w; it.w = it.h; it.h = tw; }
+                    backpack.push(it); placed = true;
+                  }
+                }
+                if (!placed && player.rig && typeof findGridFit === 'function') {
+                  const fitR = findGridFit(rigBag, player.rig.cols || 4, player.rig.rows || 2, it.w || 1, it.h || 1);
+                  if (fitR) {
+                    it.gx = fitR.gx; it.gy = fitR.gy;
+                    if (fitR.rotated) { const tw = it.w; it.w = it.h; it.h = tw; }
+                    rigBag.push(it); placed = true;
+                  }
+                }
+                if (!placed) {
+                  vrDroppedGear.splice(bestI, 0, mesh);
+                  showToast(`⚠️ 背包和胸挂空间不足，无法捡回「${it.name}」！`);
+                  return true;
+                }
+                dynGroup.remove(mesh);
+                SFX.buy(); updateHUD(); eng.pulseVrHaptic(hand, 0.5, 40);
+                showToast(`📦 已从地面捡回「${it.name}」！`);
+                return true;
+              }
               dynGroup.remove(mesh);
-              vrInput.heldGear = { hand, ...mesh.userData.gearData };
+              vrInput.heldGear = { hand, ...gd };
               vrInput.gearSnapCd = 0.35;
               eng.pulseVrHaptic(hand, 0.5, 40);
               const tip = vrInput.heldGear.kind === 'bandage' ? '按住抓握拿稳，再按该手【扳机键】等待4~5秒缓慢包扎治疗！' : (vrInput.heldGear.kind === 'helmet' ? '贴近头顶自动戴上' : (vrInput.heldGear.kind === 'rig' ? '贴近胸口自动穿上' : '移到背后自动背上 / 松手丢地'));
@@ -15332,11 +15749,42 @@
                 vrInput.fire = lTrigNow && !vrInput.semiLock;
               }
 
-              // 背包界面下：左手扳机直接点击激光瞄准的 3D 背包按钮！
+              // 背包界面下：左手扳机支持点击按钮 & 按住拖拽物品；拖拽中左手按【抓握键】旋转 90°！
               if (state === 'bag') {
                 if (lTrigNow && !vrInput.prevBtn.lTrig && vrBagHoverIdx >= 0 && vrBagButtons[vrBagHoverIdx]) {
-                  vrBagButtons[vrBagHoverIdx].action();
+                  const btn = vrBagButtons[vrBagHoverIdx];
+                  btn.action();
+                  if (btn.isGridItem && vrBagGridMeta && vrBagGridMeta.arr[btn.gridIdx]) {
+                    const git = vrBagGridMeta.arr[btn.gridIdx];
+                    vrBagDrag = { hand: 'left', kind: btn.gridKind, idx: btn.gridIdx, item: git, w: Math.max(1, git.w || 1), h: Math.max(1, git.h || 1), rotated: !!git.rotated };
+                  }
                   eng.pulseVrHaptic('left', 0.45, 35);
+                }
+                // 左手按住扳机拖拽时，左手按一下抓握键 -> 旋转 90°（长宽互换）！
+                if (vrBagDrag && vrBagDrag.hand === 'left' && lGripNow && !vrInput.prevBtn.lGrip) {
+                  const tmp = vrBagDrag.w; vrBagDrag.w = vrBagDrag.h; vrBagDrag.h = tmp;
+                  vrBagDrag.rotated = !vrBagDrag.rotated;
+                  playTone(920, 0.04, 'triangle', 0.12, 1320);
+                  eng.pulseVrHaptic('left', 0.38, 25);
+                  drawVrBagPanel(true);
+                }
+                // 松开左扳机 -> 放置到目标格子 / 装备枪械 / 拖出面板丢到地面！
+                if (!lTrigNow && vrInput.prevBtn.lTrig && vrBagDrag && vrBagDrag.hand === 'left') {
+                  const d = vrBagDrag; vrBagDrag = null;
+                  if (!vrBagOnPanel) {
+                    dropItemToGround(d.kind, d.idx);
+                  } else if (vrBagHoverCx < 360 && d.item && d.item.weaponId) {
+                    equipGunFromContainer(d.kind, d.idx);
+                  } else if (vrBagGridMeta && vrBagGridMeta.kind === d.kind && vrBagHoverCx >= vrBagGridMeta.gx0 && vrBagHoverCx <= vrBagGridMeta.gx0 + vrBagGridMeta.cellSize * vrBagGridMeta.cols && vrBagHoverCy >= vrBagGridMeta.gy0 && vrBagHoverCy <= vrBagGridMeta.gy0 + vrBagGridMeta.cellSize * vrBagGridMeta.rows) {
+                    const tx = Math.max(0, Math.min(vrBagGridMeta.cols - d.w, Math.floor((vrBagHoverCx - vrBagGridMeta.gx0) / vrBagGridMeta.cellSize)));
+                    const ty = Math.max(0, Math.min(vrBagGridMeta.rows - d.h, Math.floor((vrBagHoverCy - vrBagGridMeta.gy0) / vrBagGridMeta.cellSize)));
+                    const oldW = d.item.w, oldH = d.item.h, oldR = d.item.rotated;
+                    d.item.w = d.w; d.item.h = d.h; d.item.rotated = d.rotated;
+                    if (!moveItemToGridCell(d.kind, d.idx, d.kind, tx, ty)) {
+                      d.item.w = oldW; d.item.h = oldH; d.item.rotated = oldR;
+                    }
+                  }
+                  drawVrBagPanel(true);
                 }
                 vrInput.prevBtn.lGrip = lGripNow;
                 vrInput.prevBtn.lTrig = lTrigNow;
@@ -15672,11 +16120,42 @@
                 vrInput.prevBtn.b = btn2;
                 continue;
               }
-              // 背包界面下：右手扳机直接点击激光瞄准的 3D 背包按钮！
+              // 背包界面下：右手扳机支持点击按钮 & 按住拖拽物品；拖拽中右手按【抓握键】旋转 90°！
               if (state === 'bag') {
                 if (rTrigNow && !vrInput.prevBtn.rTrig && vrBagHoverIdx >= 0 && vrBagButtons[vrBagHoverIdx]) {
-                  vrBagButtons[vrBagHoverIdx].action();
+                  const btn = vrBagButtons[vrBagHoverIdx];
+                  btn.action();
+                  if (btn.isGridItem && vrBagGridMeta && vrBagGridMeta.arr[btn.gridIdx]) {
+                    const git = vrBagGridMeta.arr[btn.gridIdx];
+                    vrBagDrag = { hand: 'right', kind: btn.gridKind, idx: btn.gridIdx, item: git, w: Math.max(1, git.w || 1), h: Math.max(1, git.h || 1), rotated: !!git.rotated };
+                  }
                   eng.pulseVrHaptic('right', 0.45, 35);
+                }
+                // 右手按住扳机拖拽时，右手按一下抓握键 -> 旋转 90°（长宽互换）！
+                if (vrBagDrag && vrBagDrag.hand === 'right' && rGripNow && !vrInput.prevBtn.rGrip) {
+                  const tmp = vrBagDrag.w; vrBagDrag.w = vrBagDrag.h; vrBagDrag.h = tmp;
+                  vrBagDrag.rotated = !vrBagDrag.rotated;
+                  playTone(920, 0.04, 'triangle', 0.12, 1320);
+                  eng.pulseVrHaptic('right', 0.38, 25);
+                  drawVrBagPanel(true);
+                }
+                // 松开右扳机 -> 放置到目标格子 / 装备枪械 / 拖出面板丢到地面！
+                if (!rTrigNow && vrInput.prevBtn.rTrig && vrBagDrag && vrBagDrag.hand === 'right') {
+                  const d = vrBagDrag; vrBagDrag = null;
+                  if (!vrBagOnPanel) {
+                    dropItemToGround(d.kind, d.idx);
+                  } else if (vrBagHoverCx < 360 && d.item && d.item.weaponId) {
+                    equipGunFromContainer(d.kind, d.idx);
+                  } else if (vrBagGridMeta && vrBagGridMeta.kind === d.kind && vrBagHoverCx >= vrBagGridMeta.gx0 && vrBagHoverCx <= vrBagGridMeta.gx0 + vrBagGridMeta.cellSize * vrBagGridMeta.cols && vrBagHoverCy >= vrBagGridMeta.gy0 && vrBagHoverCy <= vrBagGridMeta.gy0 + vrBagGridMeta.cellSize * vrBagGridMeta.rows) {
+                    const tx = Math.max(0, Math.min(vrBagGridMeta.cols - d.w, Math.floor((vrBagHoverCx - vrBagGridMeta.gx0) / vrBagGridMeta.cellSize)));
+                    const ty = Math.max(0, Math.min(vrBagGridMeta.rows - d.h, Math.floor((vrBagHoverCy - vrBagGridMeta.gy0) / vrBagGridMeta.cellSize)));
+                    const oldW = d.item.w, oldH = d.item.h, oldR = d.item.rotated;
+                    d.item.w = d.w; d.item.h = d.h; d.item.rotated = d.rotated;
+                    if (!moveItemToGridCell(d.kind, d.idx, d.kind, tx, ty)) {
+                      d.item.w = oldW; d.item.h = oldH; d.item.rotated = oldR;
+                    }
+                  }
+                  drawVrBagPanel(true);
                 }
                 if (btn2 && !vrInput.prevBtn.b) {
                   closeBagModal();
