@@ -721,7 +721,7 @@
     <div class="mode-card" id="mode-rainy-unlock">
       <div>
         <div class="mode-name">🔓 永雨街区 · 免敌人开锁专场（0 敌人）</div>
-        <div class="mode-meta">专为开锁打造：9 道加密门 + 12 座加密保险箱（磁吸防拆 / PCB电路旁路 / 动态滚码）· 0 敌人免枪可进</div>
+        <div class="mode-meta">专为开锁打造：9 道加密门 + 12 座加密保险箱（磁吸防拆 / PCB电路旁路 / 经典电子插针锁）· 0 敌人免枪可进</div>
       </div>
       <div class="mode-req" id="rainy-unlock-req-text" style="color:#4ade80;">免费准入 · 0 敌人</div>
     </div>
@@ -5641,33 +5641,33 @@
     lootBoxes = isRainy ? [
       // 永雨街区：专为开锁打造的 12 座加密保险箱/武器箱（磁吸防拆×4 + PCB电路×4 + 动态滚码×4）
       { name: '🧲 金融大厦西翼磁吸保险柜 A', x: 4.5,  y: 2.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, true,  'safe', 5, 5) },
-      { name: '📡 金融大厦东翼滚码保险柜 B', x: 25.5, y: 2.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, true,  'safe', 5, 5) },
+      { name: '⚡ 金融大厦东翼电子保险柜 B', x: 25.5, y: 2.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'elec',    highlightTimer: 0, items: buildBoxItems('high', true, true,  'safe', 5, 5) },
       { name: '🔌 玻璃天桥北侧电路武器箱 (8×4)', x: 14.5, y: 10.0, tier: 'high', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'weapon', 8, 4) },
       { name: '🧲 雨夜银行地下金库主保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, true,  'safe', 5, 5) },
       { name: '🔌 西侧骑楼二层电路保险柜',   x: 5.5,  y: 9.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
-      { name: '📡 东侧霓虹商铺滚码保险柜',   x: 23.5, y: 9.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '⚡ 东侧霓虹商铺电子保险柜',   x: 23.5, y: 9.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'elec',    highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🧲 西南典当行磁吸保险柜',     x: 5.5,  y: 18.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
-      { name: '📡 东南后巷工地滚码武器箱 (8×4)', x: 23.5, y: 18.5, tier: 'high', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, false, 'weapon', 8, 4) },
+      { name: '⚡ 东南后巷工地电子武器箱 (8×4)', x: 23.5, y: 18.5, tier: 'high', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'elec',    highlightTimer: 0, items: buildBoxItems('high', true, false, 'weapon', 8, 4) },
       { name: '🔌 雨幕大道北西电路保险柜',   x: 11.5, y: 6.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🧲 雨幕大道北东磁吸保险柜',   x: 18.5, y: 6.5,  tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
-      { name: '📡 银行前广场西侧滚码保险柜', x: 11.5, y: 19.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
+      { name: '⚡ 银行前广场西侧电子保险柜', x: 11.5, y: 19.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'elec',    highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🔌 银行前广场东侧电路保险柜', x: 18.5, y: 19.5, tier: 'high', boxType: 'safe',   gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb',     highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🛰️ 中央雨幕大道警车航空箱 (6×6)', x: 14.5, y: 16.5, tier: 'high', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, false, 'aviation', 6, 6) },
       { name: '🚇 地铁排水通道战术箱', x: 14.5, y: 4.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) }
     ] : isSpace ? [
       { name: '🧲 黑室刷卡房磁吸保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
       { name: '🔌 发射塔总控电路保险柜', x: 14.5, y: 11.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
-      { name: '📡 浮力室刷卡房滚码保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '⚡ 浮力室刷卡房电子保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'elec', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
       { name: '🔌 航天发射坪露天电路保险柜', x: 14.5, y: 16.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🧲 南翼中控坪露天磁吸保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag', highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🛰️ 离心机室航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'high', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, false, 'aviation', 6, 6) },
-      { name: '📡 发射坪特种滚码武器箱 (8×4)', x: 14.5, y: 19.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
+      { name: '⚡ 发射坪特种电子武器箱 (8×4)', x: 14.5, y: 19.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'elec', highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
       { name: '⚡ 东翼宿舍机密箱', x: 24.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
       { name: '🔬 组装车间医疗箱', x: 4.5, y: 22.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
       { name: '🛸 中控桥补给箱', x: 12.5, y: 26.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) }
     ] : [
       { name: '🔌 变电站刷卡房电路保险柜', x: 4.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
-      { name: '📡 总裁室刷卡房滚码保险柜', x: 14.5, y: 10.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'rolling', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
+      { name: '⚡ 总裁室刷卡房电子保险柜', x: 14.5, y: 10.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'elec', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
       { name: '🧲 东北金库刷卡房磁吸保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, lockType: 'mag', highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
       { name: '🛰️ 北翼走廊航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'mid', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'aviation', 6, 6) },
       { name: '🔌 中央大厅电路武器箱 (8×4)', x: 14.5, y: 18.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, lockType: 'pcb', highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'weapon', 8, 4) },
@@ -6344,10 +6344,10 @@
       const nx = px + dx, ny = py + dy;
       if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE) {
         const v = MAP[ny][nx];
-        if ((v === 3 || v === 4 || v === 5) && Math.hypot(player.x - (nx + 0.5), player.y - (ny + 0.5)) < 2.35) {
-          const type = v === 3 ? 'ceo' : (v === 4 ? 'vault' : 'power');
-          const name = v === 3 ? '大坝总裁室房卡' : (v === 4 ? '机密金库房卡' : '变电站控制房卡');
-          return { x: nx, y: ny, type, name };
+        if ((v === 3 || v === 4 || v === 5) && Math.hypot(player.x - (nx + 0.5), player.y - (ny + 0.5)) < 2.55) {
+          const type = v === 3 ? 'power' : (v === 4 ? 'ceo' : 'vault');
+          const name = v === 3 ? '电路加密门(PCB)' : (v === 4 ? '电子门禁门(插针)' : '金库防拆门(磁吸)');
+          return { x: nx, y: ny, v, type, name };
         }
       }
     }
@@ -6598,18 +6598,20 @@
     showToast('🔄 军用电子门禁训练门已复位上锁，刷新了 3 层动态加密频段！');
   }
   function getLockTypeForTarget(target) {
-    if (!target) return 'pcb';
-    if (target.lockType && target.lockType !== 'disc') return target.lockType;
-    if (target.box && target.box.lockType && target.box.lockType !== 'disc') return target.box.lockType;
+    if (!target) return 'elec';
+    const rawT = (target.lockType && target.lockType !== 'disc' && target.lockType !== 'rolling')
+      ? target.lockType
+      : ((target.box && target.box.lockType && target.box.lockType !== 'disc' && target.box.lockType !== 'rolling') ? target.box.lockType : null);
+    if (rawT) return rawT;
     if (target.kind === 'practice_elec') return 'elec';
     if (target.kind === 'practice') return 'pin';
-    // 全地图统一采用 3 大高阶锁具（已移除旋转叶片锁），确保每张地图至少各有 1 个！
+    // 全地图统一采用 3 大锁具（已删除旋转叶片锁与动态滚码，改回经典插针电子锁）：
     if (target.kind === 'door' && target.door) {
-      if (target.door.v === 3) return 'pcb';      // 电力房/商铺配电门 -> 实体电路板双探针旁路
-      if (target.door.v === 4) return 'rolling';  // 总裁室/金融大厦3F门 -> 动态滚码电磁截获
-      if (target.door.v === 5) return 'mag';      // 金库/黑室/银行地下金库门 -> 磁吸防拆复合锁
+      if (target.door.v === 3) return 'pcb';   // 电力房/商铺配电门 -> 实体电路板双探针旁路
+      if (target.door.v === 4) return 'elec';  // 总裁室/金融大厦3F门 -> 经典插探针电子门禁锁
+      if (target.door.v === 5) return 'mag';   // 金库/黑室/银行地下金库门 -> 磁吸防拆复合锁
     }
-    const types3 = ['pcb', 'rolling', 'mag'];
+    const types3 = ['pcb', 'elec', 'mag'];
     const hash = Math.abs(Math.round((target.x || 0) * 7 + (target.y || 0) * 13));
     return types3[hash % 3];
   }
@@ -6646,7 +6648,11 @@
       } else if (st.target.kind === 'practice_elec') {
         hubElecPracticeDoor.locked = false;
       }
-      lockpickTool.mountedAt = { ...st.target, lockType: st.lockType, unlocked: true };
+      // 解锁完成后立即自动回收套件并放行，防止门不开或人物卡死！
+      lockpickTool.mountedAt = null;
+      if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive) {
+        if (typeof vrInput !== 'undefined') vrInput.heldLockTool = null;
+      }
     }
   }
   function createPhysicalLockpickState(target) {
@@ -6862,7 +6868,7 @@
         if (allTrue) {
           st.verifyHold = Math.min(1, st.verifyHold + dt * 2.2);
           if (st.verifyHold >= 1) {
-            completePhysicalLockpick(st);
+            finishLockUnlock(st, hapticCb);
             if (hapticCb) hapticCb('unlock');
             return { event: 'unlock' };
           }
@@ -6911,7 +6917,7 @@
             if (hapticCb) hapticCb('mag_tick');
           }
           if (st.coreProgress >= 1) {
-            completePhysicalLockpick(st);
+            finishLockUnlock(st, hapticCb);
             if (hapticCb) hapticCb('unlock');
             return { event: 'unlock' };
           }
@@ -6977,7 +6983,7 @@
           st.layerIdx++;
           SFX.lockPinSet();
           if (st.layerIdx >= st.layers.length) {
-            completePhysicalLockpick(st);
+            finishLockUnlock(st, hapticCb);
             if (hapticCb) hapticCb('unlock');
             return { event: 'unlock' };
           }
@@ -7008,7 +7014,7 @@
           if (hapticCb) hapticCb('roll_lock');
         }
         if (st.lockProgress >= 1) {
-          completePhysicalLockpick(st);
+          finishLockUnlock(st, hapticCb);
           if (hapticCb) hapticCb('unlock');
           return { event: 'unlock' };
         }
@@ -13619,8 +13625,7 @@
                 [
                   { key: 'mech',    icon: '🔧', title: '机械开锁器（训练门专用 · 左胯上）', bg: '#713f12' },
                   { key: 'elec',    icon: '⚡', title: '电子/PCB探针器（门禁/电路 · 左胯下）', bg: '#0c4a6e' },
-                  { key: 'mag',     icon: '🧲', title: '强磁探头（磁吸防拆锁 · 右胯后上）', bg: '#7f1d1d' },
-                  { key: 'rolling', icon: '📡', title: '动态滚码截码器（滚码锁 · 右胯后下）', bg: '#1e3a5f' }
+                  { key: 'mag',     icon: '🧲', title: '强磁探头（磁吸防拆锁 · 右胯后上）', bg: '#7f1d1d' }
                 ].forEach((cfg) => {
                   const spec = lockpickTool[cfg.key];
                   const missing = Math.max(0, spec.maxDurability - spec.durability);
@@ -14407,10 +14412,99 @@
               c.fillText(`¥${Math.round(selIt.value || 0).toLocaleString()} · 占格 ${(selIt.w||1)}×${(selIt.h||1)}`, 704, 502);
               const selIdx = vrInput._vrBagSelIdx;
               const otherKind = activeKind === 'bag' ? 'rig' : 'bag';
-              // 第一行按钮：武器显示【🔫装备到主/副】，否则显示【⇄移至胸挂/背包】；右侧始终带【↻转90°】
+              // 第一行按钮：武器显示【🔫装备到主/副】，护甲/头盔/胸挂/背包等穿戴品显示【🛡️穿戴】，否则显示【⇄移至胸挂/背包】；右侧始终带【↻转90°】
+              const isWearableItem = !!(selIt.armorId || selIt.helmetId || selIt.helmId || selIt.rigId || selIt.bagId || selIt.type === 'armor' || selIt.type === 'helmet' || selIt.type === 'rig' || selIt.type === 'bag' || selIt.gearType === 'armor' || selIt.gearType === 'helmet' || selIt.gearType === 'rig' || selIt.gearType === 'bag');
               if (selIt.weaponId) {
                 addBtn(704, 514, 186, 40, '🔫 装备到主/副武器', '#059669', '#ffffff', () => {
                   equipGunFromContainer(activeKind, selIdx);
+                  vrInput._vrBagSelIdx = Math.min(selIdx, curList.length - 1);
+                  drawVrBagPanel(true);
+                });
+              } else if (isWearableItem) {
+                addBtn(704, 514, 186, 40, '🛡️ 穿戴此装备', '#059669', '#ffffff', () => {
+                  const it = curList[selIdx];
+                  if (!it || !player) return;
+                  if (it.armorId || it.type === 'armor' || it.gearType === 'armor') {
+                    const aId = it.armorId || it.id;
+                    const aDef = ARMOR_TIERS.find(x => x.id === aId) || ARMOR_TIERS[0];
+                    if (aDef) {
+                      const prevId = player.armorId, prevHp = player.armor;
+                      curList.splice(selIdx, 1);
+                      player.armorId = aDef.id;
+                      player.maxArmor = aDef.maxArmor;
+                      player.armor = Number.isFinite(it.hp) ? Math.min(aDef.maxArmor, it.hp) : aDef.maxArmor;
+                      player.armorReduce = aDef.reduce;
+                      player.armorTier = aDef.tier;
+                      if (isHubMode && profile && profile.loadout) { profile.loadout.armorId = aDef.id; profile.loadout.armorHp = player.armor; }
+                      if (prevId) {
+                        const oldIt = makeArmorStashItem(prevId, prevHp);
+                        const sp = findGridSpot(curList, curCols, curRows, oldIt.w || 2, oldIt.h || 2);
+                        if (sp) curList.push({ ...oldIt, gx: sp.gx, gy: sp.gy });
+                        else if (typeof window._spawnVrDroppedItem === 'function') window._spawnVrDroppedItem(oldIt, player.x, player.y);
+                      }
+                      if (isHubMode) { profile.loadout.bagItems = backpack.map(x => ({ ...x })); profile.loadout.rigItems = rigBag.map(x => ({ ...x })); saveProfile(); }
+                      SFX.buy(); updateHUD();
+                      eng.pulseVrHaptic('right', 0.45, 30);
+                      showToast(`🛡️ 已从背包穿上「${aDef.name}」！`);
+                    }
+                  } else if (it.helmetId || it.helmId || it.type === 'helmet' || it.gearType === 'helmet') {
+                    const hId = it.helmetId || it.helmId || it.id;
+                    const hDef = HELMET_TIERS.find(x => x.id === hId) || HELMET_TIERS[0];
+                    if (hDef) {
+                      const prevId = player.helmId, prevHp = player.helm;
+                      curList.splice(selIdx, 1);
+                      player.helmId = hDef.id;
+                      player.maxHelm = hDef.maxHp;
+                      player.helm = Number.isFinite(it.hp) ? Math.min(hDef.maxHp, it.hp) : hDef.maxHp;
+                      player.helmReduce = hDef.reduce;
+                      player.helmTier = hDef.tier;
+                      if (isHubMode && profile && profile.loadout) { profile.loadout.helmetId = hDef.id; profile.loadout.helmetHp = player.helm; }
+                      if (prevId) {
+                        const oldIt = makeHelmetStashItem(prevId, prevHp);
+                        const sp = findGridSpot(curList, curCols, curRows, oldIt.w || 2, oldIt.h || 2);
+                        if (sp) curList.push({ ...oldIt, gx: sp.gx, gy: sp.gy });
+                        else if (typeof window._spawnVrDroppedItem === 'function') window._spawnVrDroppedItem(oldIt, player.x, player.y);
+                      }
+                      if (isHubMode) { profile.loadout.bagItems = backpack.map(x => ({ ...x })); profile.loadout.rigItems = rigBag.map(x => ({ ...x })); saveProfile(); }
+                      SFX.buy(); updateHUD();
+                      eng.pulseVrHaptic('right', 0.45, 30);
+                      showToast(`🪖 已从背包戴上「${hDef.name}」！`);
+                    }
+                  } else if (it.rigId || it.type === 'rig' || it.gearType === 'rig') {
+                    const rId = it.rigId || it.id;
+                    const rDef = RIG_TIERS.find(x => x.id === rId);
+                    if (rDef) {
+                      const prevRig = player.rig;
+                      curList.splice(selIdx, 1);
+                      player.rig = { ...rDef };
+                      if (isHubMode && profile && profile.loadout) profile.loadout.rigId = rDef.id;
+                      if (prevRig && typeof makeRigStashItem === 'function') {
+                        const oldIt = makeRigStashItem(prevRig.id);
+                        const sp = findGridSpot(curList, curCols, curRows, oldIt.w || 2, oldIt.h || 2);
+                        if (sp) curList.push({ ...oldIt, gx: sp.gx, gy: sp.gy });
+                      }
+                      if (isHubMode) { profile.loadout.bagItems = backpack.map(x => ({ ...x })); profile.loadout.rigItems = rigBag.map(x => ({ ...x })); saveProfile(); }
+                      SFX.buy(); updateHUD();
+                      showToast(`🦺 已穿上胸挂「${rDef.name}」！`);
+                    }
+                  } else if (it.bagId || it.type === 'bag' || it.gearType === 'bag') {
+                    const bId = it.bagId || it.id;
+                    const bDef = BAG_TIERS.find(x => x.id === bId);
+                    if (bDef) {
+                      const prevBag = player.bag;
+                      curList.splice(selIdx, 1);
+                      player.bag = { ...bDef };
+                      if (isHubMode && profile && profile.loadout) profile.loadout.bagId = bDef.id;
+                      if (prevBag && typeof makeBagStashItem === 'function') {
+                        const oldIt = makeBagStashItem(prevBag.id);
+                        const sp = findGridSpot(curList, curCols, curRows, oldIt.w || 2, oldIt.h || 2);
+                        if (sp) curList.push({ ...oldIt, gx: sp.gx, gy: sp.gy });
+                      }
+                      if (isHubMode) { profile.loadout.bagItems = backpack.map(x => ({ ...x })); profile.loadout.rigItems = rigBag.map(x => ({ ...x })); saveProfile(); }
+                      SFX.buy(); updateHUD();
+                      showToast(`🎒 已背上背包「${bDef.name}」！`);
+                    }
+                  }
                   vrInput._vrBagSelIdx = Math.min(selIdx, curList.length - 1);
                   drawVrBagPanel(true);
                 });
@@ -15655,7 +15749,7 @@
             vrHipElecAnchor.visible = !inVrBag && (lockpickTool.elec.owned || _allToolsFree) && !_elecHeldNow && !_isMountedKey('elec');
             vrHipMechAnchor.visible = !inVrBag && (lockpickTool.mech.owned || _allToolsFree) && !_mechHeldNow && !_isMountedKey('mech');
             vrHipMagAnchor.visible  = !inVrBag && (lockpickTool.mag.owned || _allToolsFree) && !_magHeldNow && !_isMountedKey('mag');
-            vrHipRollAnchor.visible = !inVrBag && (lockpickTool.rolling.owned || _allToolsFree) && !_rollHeldNow && !_isMountedKey('rolling');
+            vrHipRollAnchor.visible = false;
             vrHeldMechLeft.visible  = _mechHeldNow && vrInput.heldLockTool.hand === 'left';
             vrHeldMechRight.visible = _mechHeldNow && vrInput.heldLockTool.hand === 'right';
             vrHeldElecLeft.visible  = _elecHeldNow && vrInput.heldLockTool.hand === 'left';
@@ -15776,38 +15870,68 @@
               }
             }
 
-            // 手持开锁器靠近门锁/保险柜 -> 自动磁吸挂载开始破译！
+            // 手持开锁器靠近任意加密门锁/保险柜 -> 自动高灵敏磁吸挂载开始破译（兼容左右手 + 物理/电子/强磁全识别！）
             if (vrInput.heldLockTool && state === 'playing' && !vrActiveLockpick) {
               const ltHeld = vrInput.heldLockTool.type;
               const hW = vrInput.heldLockTool.hand === 'right' ? rWorld : lWorld;
               let snapTarget = null;
+              let wrongToolHint = '';
+              const canToolSnap = (heldK, targetLt) => {
+                if (isToolMatchForLock(heldK, targetLt)) return true;
+                // 物理/机械开锁器也可直接吸附电子/PCB/磁吸锁（防止玩家拿错手里的实体开锁器完全吸不上！）
+                if (heldK === 'mech' && (targetLt === 'pcb' || targetLt === 'elec')) return true;
+                return false;
+              };
               if (isHubMode) {
-                if (ltHeld === 'mech' && hubPracticeDoor.locked && Math.hypot(hW.x - hubPracticeDoor.x, hW.z - hubPracticeDoor.z) < 1.15) {
-                  snapTarget = { kind: 'practice', lockType: 'pin', name: '机械弹子锁训练门', x: hubPracticeDoor.x, y: hubPracticeDoor.z };
-                } else if (ltHeld === 'elec' && hubElecPracticeDoor.locked && Math.hypot(hW.x - hubElecPracticeDoor.x, hW.z - hubElecPracticeDoor.z) < 1.15) {
-                  snapTarget = { kind: 'practice_elec', lockType: 'elec', name: '军用电子门禁训练门', x: hubElecPracticeDoor.x, y: hubElecPracticeDoor.z };
+                if (hubPracticeDoor.locked && (Math.hypot(hW.x - hubPracticeDoor.x, hW.z - hubPracticeDoor.z) < 1.85 || Math.hypot(player.x - hubPracticeDoor.x, player.y - hubPracticeDoor.z) < 1.85)) {
+                  if (ltHeld === 'mech') snapTarget = { kind: 'practice', lockType: 'pin', name: '机械弹子锁训练门', x: hubPracticeDoor.x, y: hubPracticeDoor.z };
+                  else wrongToolHint = '🔧 此训练门需要【机械开锁器】（左胯上方）';
+                } else if (hubElecPracticeDoor.locked && (Math.hypot(hW.x - hubElecPracticeDoor.x, hW.z - hubElecPracticeDoor.z) < 1.85 || Math.hypot(player.x - hubElecPracticeDoor.x, player.y - hubElecPracticeDoor.z) < 1.85)) {
+                  if (ltHeld === 'elec' || ltHeld === 'mech') snapTarget = { kind: 'practice_elec', lockType: 'elec', name: '军用电子门禁训练门', x: hubElecPracticeDoor.x, y: hubElecPracticeDoor.z };
+                  else wrongToolHint = '⚡ 此训练门需要【电子开锁器】（左胯下方）';
                 }
               } else {
-                const nearDoor = (typeof findNearbyDoor === 'function') ? findNearbyDoor() : null;
-                if (nearDoor) {
-                  const dtx = nearDoor.x + 0.5, dtz = nearDoor.y + 0.5;
-                  const ddx = player.x - dtx, ddz = player.y - dtz, ddLen = Math.hypot(ddx, ddz) || 1;
-                  const outX = dtx + (ddx / ddLen) * 0.62, outZ = dtz + (ddz / ddLen) * 0.62;
-                  if (Math.hypot(hW.x - outX, hW.z - outZ) < 1.55 || Math.hypot(hW.x - dtx, hW.z - dtz) < 1.75) {
-                  const dLt = getLockTypeForTarget({ kind: 'door', door: nearDoor });
-                  if (isToolMatchForLock(ltHeld, dLt)) {
-                    snapTarget = { kind: 'door', lockType: dLt, name: nearDoor.name, x: nearDoor.x + 0.5, y: nearDoor.y + 0.5, door: nearDoor };
+                // 直接扫描周围 3×3 网格内所有锁定门 (v===3/4/5)，不再受限于单格偏差！
+                const pxC = Math.floor(player.x), pyC = Math.floor(player.y);
+                let bestDoorD = 2.45, bestDoorObj = null;
+                for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+                  const nx = pxC + dx, ny = pyC + dy;
+                  if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE && MAP[ny]) {
+                    const dv = MAP[ny][nx];
+                    if (dv === 3 || dv === 4 || dv === 5) {
+                      const dtx = nx + 0.5, dtz = ny + 0.5;
+                      const dHand = Math.hypot(hW.x - dtx, hW.z - dtz);
+                      const dPly  = Math.hypot(player.x - dtx, player.y - dtz);
+                      const dMin  = Math.min(dHand, dPly);
+                      if (dMin < bestDoorD) {
+                        bestDoorD = dMin;
+                        const dName = dv === 3 ? '电路加密门(PCB)' : (dv === 4 ? '电子门禁门(插针)' : '金库防拆门(磁吸)');
+                        bestDoorObj = { x: nx, y: ny, v: dv, name: dName };
+                      }
+                    }
                   }
+                }
+                if (bestDoorObj) {
+                  const dLt = getLockTypeForTarget({ kind: 'door', door: bestDoorObj });
+                  if (canToolSnap(ltHeld, dLt)) {
+                    snapTarget = { kind: 'door', lockType: dLt, name: bestDoorObj.name, x: bestDoorObj.x + 0.5, y: bestDoorObj.y + 0.5, door: bestDoorObj };
+                  } else {
+                    wrongToolHint = dLt === 'mag' ? '🧲 此门为【磁吸防拆锁】，请抓右胯后上方的强磁探头吸附！' : '⚡ 此门需要【电子/PCB开锁器】（左胯下方）吸附！';
                   }
                 }
                 if (!snapTarget && lootBoxes && lootBoxes.length) {
+                  let bestBoxD = 2.25, bestBox = null;
                   for (const bx of lootBoxes) {
-                    if (bx && bx.lockedMorse && Math.hypot(hW.x - bx.x, hW.z - bx.y) < 1.15) {
-                      const bLt = getLockTypeForTarget({ kind: 'safe', box: bx });
-                      if (isToolMatchForLock(ltHeld, bLt)) {
-                        snapTarget = { kind: 'safe', lockType: bLt, name: bx.name || '保险柜', x: bx.x, y: bx.y, box: bx };
-                        break;
-                      }
+                    if (!bx || !bx.lockedMorse) continue;
+                    const dMin = Math.min(Math.hypot(hW.x - bx.x, hW.z - bx.y), Math.hypot(player.x - bx.x, player.y - bx.y));
+                    if (dMin < bestBoxD) { bestBoxD = dMin; bestBox = bx; }
+                  }
+                  if (bestBox) {
+                    const bLt = getLockTypeForTarget({ kind: 'safe', box: bestBox });
+                    if (canToolSnap(ltHeld, bLt)) {
+                      snapTarget = { kind: 'safe', lockType: bLt, name: bestBox.name || '保险柜', x: bestBox.x, y: bestBox.y, box: bestBox };
+                    } else {
+                      wrongToolHint = bLt === 'mag' ? '🧲 此保险柜为【磁吸防拆锁】，请抓右胯后上方的强磁探头！' : '⚡ 此保险柜需要【电子/PCB开锁器】（左胯下方）！';
                     }
                   }
                 }
@@ -15815,6 +15939,9 @@
               if (snapTarget) {
                 vrInput.heldLockTool = null;
                 eng.startVrLockpick(snapTarget);
+              } else if (wrongToolHint && (!vrInput._wrongToolToastAt || performance.now() - vrInput._wrongToolToastAt > 1800)) {
+                vrInput._wrongToolToastAt = performance.now();
+                showToast(wrongToolHint);
               }
             }
             magPouchL = toRigLocal(vrMagSlotAnchors[1]);
@@ -17346,9 +17473,9 @@
               }
               if (res.event === 'unlock') {
                 const uName = vrActiveLockpick.target.name || '金库门';
-                showToast(`🔓 磁吸防拆锁「${uName}」已安全解除！按握把键拔下强磁探头`);
+                showToast(`🔓 磁吸防拆锁「${uName}」已安全解除！门/箱已彻底打开`);
                 vrActiveLockpick = null; vrHeldWrenchLeft.visible = false; vrHeldPickRight.visible = false;
-                drawVrLockpickOled(null, true);
+                vrLockpickMounted.visible = false;
               }
             } else if (vrActiveLockpick.lockType === 'pcb') {
               vrLockpickMounted.updateMatrixWorld(true);
@@ -17374,9 +17501,9 @@
               }
               if (res.event === 'unlock') {
                 const uName = vrActiveLockpick.target.name || '电路门';
-                showToast(`🔓 PCB 电路旁路「${uName}」3 层全部烧毁解锁！按握把键收回探针`);
+                showToast(`🔓 PCB 电路旁路「${uName}」3 层全部烧毁解锁！门/箱已彻底打开`);
                 vrActiveLockpick = null; vrHeldWrenchLeft.visible = false; vrHeldPickRight.visible = false;
-                drawVrLockpickOled(null, true);
+                vrLockpickMounted.visible = false;
               }
             } else if (vrActiveLockpick.lockType === 'rolling') {
               const lRoll = -(getEulerRollZ(vrLeftCtrl.quaternion) - vrLockpickBaseLeftRoll);
@@ -17448,8 +17575,12 @@
               } else if (res.event === 'unlock') {
                 const uName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '军用门禁';
                 vrActiveLockpick = null;
+                lockpickTool.mountedAt = null;
+                vrLockpickMounted.visible = false;
+                vrHeldWrenchLeft.visible = false;
+                vrHeldPickRight.visible = false;
                 drawVrLockpickOled(null, true);
-                showToast(`⚡ 「${uName}」3 层防火墙已全部烧断（-5耐久）！请按【握把键】手动拔下电子开锁器！`);
+                showToast(`⚡ 「${uName}」3 层防火墙已烧断并彻底打开！可直接进入搜刮`);
               }
             } else {
               // 锁具一：真实物理插孔判定（必须把左手扳手和右手撬针真正伸进锁孔，杜绝空转！）
@@ -17522,10 +17653,12 @@
               } else if (res.event === 'unlock') {
                 const uName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '机械弹子锁';
                 vrActiveLockpick = null;
+                lockpickTool.mountedAt = null;
+                vrLockpickMounted.visible = false;
                 vrHeldWrenchLeft.visible = false;
                 vrHeldPickRight.visible = false;
                 drawVrLockpickOled(null, true);
-                showToast(`🔓 「${uName}」5 颗弹子全部归位解锁（-5耐久）！请按【握把键】手动拔下机械开锁器！`);
+                showToast(`🔓 「${uName}」5 颗弹子已全部归位并彻底打开！可直接进入搜刮`);
               }
             }
           }
