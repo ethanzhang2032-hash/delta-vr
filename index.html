@@ -2682,7 +2682,14 @@
     lockSweetClick: () => { playTone(1480, 0.028, 'triangle', 0.10, 1920); },
     lockScrape: () => { playNoise(0.06, 0.08); playTone(260 + Math.random()*140, 0.055, 'sawtooth', 0.05, 190); },
     lockNeedleSnap: () => { playNoise(0.09, 0.24); playTone(1650, 0.04, 'sawtooth', 0.18, 320); setTimeout(() => playTone(210, 0.09, 'square', 0.12, 95), 35); },
-    lockOpen: () => { playTone(420, 0.07, 'triangle', 0.13, 620); setTimeout(() => playTone(880, 0.12, 'sine', 0.15, 1280), 80); }
+    lockOpen: () => { playTone(420, 0.07, 'triangle', 0.13, 620); setTimeout(() => playTone(880, 0.12, 'sine', 0.15, 1280), 80); },
+    lockPinClick: () => { playTone(1850, 0.025, 'triangle', 0.15, 2400); setTimeout(() => playTone(920, 0.03, 'square', 0.08, 640), 22); },
+    lockOverset: () => { playTone(160, 0.11, 'sawtooth', 0.16, 85); playNoise(0.08, 0.14); },
+    elecProbePlug: () => { playTone(680, 0.04, 'square', 0.11, 1180); setTimeout(() => playTone(1320, 0.06, 'sine', 0.12, 1680), 45); },
+    elecTick: (closeness = 0.5) => { const f = 520 + closeness * 980; playTone(f, 0.028, 'sine', 0.07, f * 1.06); },
+    elecHoldHum: () => { playTone(1180, 0.09, 'sine', 0.06, 1200); },
+    elecLayerClear: () => { playTone(980, 0.06, 'triangle', 0.14, 1480); setTimeout(() => playTone(1580, 0.09, 'sine', 0.14, 1960), 65); },
+    elecAlarm: () => { playTone(1420, 0.12, 'sawtooth', 0.22, 860); setTimeout(() => playTone(1480, 0.14, 'sawtooth', 0.22, 820), 130); playNoise(0.14, 0.18); }
   };
 
   // ---------- 2D 格子背包装箱算法（支持横竖自动旋转摆放） ----------
@@ -5173,7 +5180,7 @@
       { name: '🔐 航天发射坪露天保险柜', x: 14.5, y: 16.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🔐 南翼中控坪露天保险柜', x: 14.5, y: 24.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, false, 'safe', 5, 5) },
       { name: '🛰️ 离心机室航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'high', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('high', true, false, 'aviation', 6, 6) },
-      { name: '🚀 发射坪特种武器箱 (8×4)', x: 14.5, y: 19.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
+      { name: '🔐 发射坪特种武器箱 (8×4)', x: 14.5, y: 19.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'weapon', 8, 4) },
       { name: '⚡ 东翼宿舍机密箱', x: 24.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
       { name: '🔬 组装车间医疗箱', x: 4.5, y: 22.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) },
       { name: '🛸 中控桥补给箱', x: 12.5, y: 26.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', true, false, 'normal', 4, 4) }
@@ -5182,7 +5189,7 @@
       { name: '🔐 总裁室刷卡房保险柜', x: 14.5, y: 10.0, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
       { name: '🔐 东北金库刷卡房保险柜', x: 25.5, y: 2.5, tier: 'high', boxType: 'safe', gridCols: 5, gridRows: 5, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('high', true, true, 'safe', 5, 5) },
       { name: '🛰️ 北翼走廊航空箱 (6×6)', x: 14.5, y: 3.5, tier: 'mid', boxType: 'aviation', gridCols: 6, gridRows: 6, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'aviation', 6, 6) },
-      { name: '🔫 中央大厅武器箱 (8×4)', x: 14.5, y: 18.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'weapon', 8, 4) },
+      { name: '🔐 中央大厅武器箱 (8×4)', x: 14.5, y: 18.5, tier: 'mid', boxType: 'weapon', gridCols: 8, gridRows: 4, lockedMorse: true, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'weapon', 8, 4) },
       { name: '东翼机房工具箱', x: 24.5, y: 18.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) },
       { name: '西南装卸医疗箱', x: 4.5, y: 22.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) },
       { name: '南侧警卫室补给箱', x: 12.5, y: 26.5, tier: 'mid', boxType: 'normal', gridCols: 4, gridRows: 4, lockedMorse: false, highlightTimer: 0, items: buildBoxItems('mid', isSecret, false, 'normal', 4, 4) }
@@ -6016,52 +6023,50 @@
     document.getElementById('morse-modal').style.display = 'none';
     requestSafePointerLock();
   }
-  // ---------- 🔓 20万战术撬锁工具组 · 双手物理撬锁核心状态机（VR + 桌面共享） ----------
+  // ---------- 🔓 ¥220,000 二合一战术破译套件 · 双锁具物理引擎（锁具一：高安全级机械弹子锁 / 锁具二：军用加密电子门禁锁） ----------
   const lockpickTool = {
+    name: '二合一战术破译套件',
     owned: true,
-    value: 200000,
-    durability: 10,
-    maxDurability: 10,
-    mountedAt: null // { kind, name, x, y, door, box, unlocked: bool } — 解锁后不拔走就会留在门/保险柜上！
+    value: 220000,
+    w: 1, h: 2,
+    durability: 100,
+    maxDurability: 100,
+    mountedAt: null // { kind, lockType, name, x, y, door, box, unlocked: bool }
   };
   const hubPracticeDoor = {
-    x: 5.0, z: 5.0,
+    x: 4.5, z: 5.0,
     locked: true,
-    openAmt: 0,
-    sweetAngle: (Math.random() * 110 - 55)
+    openAmt: 0
+  };
+  const hubElecPracticeDoor = {
+    x: 15.0, z: 5.0,
+    locked: true,
+    openAmt: 0
   };
   function resetHubPracticeDoor() {
     hubPracticeDoor.locked = true;
     hubPracticeDoor.openAmt = 0;
-    hubPracticeDoor.sweetAngle = Math.round(Math.random() * 110 - 55);
-    if (lockpickTool.mountedAt && lockpickTool.mountedAt.kind === 'practice') {
-      lockpickTool.mountedAt = null;
-    }
+    if (lockpickTool.mountedAt && lockpickTool.mountedAt.kind === 'practice') lockpickTool.mountedAt = null;
     SFX.lockSnapOn();
-    showToast('🔄 撬锁训练门已复位上锁，生成了全新甜蜜点角度！');
+    showToast('🔄 机械弹子锁训练门已复位上锁，随机生成了全新 5 弹子开启顺序！');
   }
-  function createPhysicalLockpickState(target) {
-    const sweet = (target && target.kind === 'practice')
-      ? hubPracticeDoor.sweetAngle
-      : Math.round(Math.random() * 116 - 58); // -58° ~ +58°
-    return {
-      target,
-      sweetAngle: sweet,
-      sweetWidth: (target && target.kind === 'safe') ? 13 : 15, // 甜蜜点宽容角度
-      pickAngle: 0,       // 右手撬锁针角度 (-75 ~ +75)
-      torque: 0,          // 左手施加旋转力矩 (0 ~ 1)
-      cylinderDeg: 0,     // 锁芯当前旋转角 (0 ~ 90)
-      bendAmt: 0,         // 撬锁针弯曲形变 (0 ~ 1)
-      stress: 0,          // 断针应力 (0 ~ 1，>=1 断针)
-      inSweet: false,
-      wasInSweet: false,
-      unlocked: false,
-      retrieved: false,
-      aiAlertCd: 0,
-      scrapeCd: 0,
-      hapticCd: 0,
-      lastTs: performance.now()
-    };
+  function resetHubElecPracticeDoor() {
+    hubElecPracticeDoor.locked = true;
+    hubElecPracticeDoor.openAmt = 0;
+    if (lockpickTool.mountedAt && lockpickTool.mountedAt.kind === 'practice_elec') lockpickTool.mountedAt = null;
+    SFX.elecProbePlug();
+    showToast('🔄 军用电子门禁训练门已复位上锁，刷新了 3 层动态加密频段！');
+  }
+  function getLockTypeForTarget(target) {
+    if (!target) return 'pin';
+    if (target.lockType) return target.lockType;
+    if (target.kind === 'practice_elec') return 'elec';
+    if (target.kind === 'practice') return 'pin';
+    if (target.kind === 'door' && target.door) {
+      // 总裁室(v=4)、机密金库/黑室/浮力室(v=5) -> 锁具二：军用加密电子门禁锁；变电站/电力房(v=3) -> 锁具一：机械弹子锁
+      return (target.door.v === 4 || target.door.v === 5) ? 'elec' : 'pin';
+    }
+    return 'pin'; // 武器箱、露天保险箱 -> 锁具一：高安全级机械弹子锁
   }
   function alertAiFromLockpick(tx, ty, radius, msg) {
     if (isHubMode || isRangeMode || !Array.isArray(enemies)) return;
@@ -6069,198 +6074,424 @@
     for (const e of enemies) {
       if (!e || e.hp <= 0) continue;
       if (Math.hypot(e.x - tx, e.y - ty) <= radius) {
-        e.alertTimer = Math.max(e.alertTimer || 0, 14);
+        e.alertTimer = Math.max(e.alertTimer || 0, 16);
         e.tx = tx; e.ty = ty;
         alerted++;
       }
     }
     if (alerted > 0 && msg) showToast(msg);
   }
-  function stepPhysicalLockpick(st, dt, targetPickDeg, torqueInput, hapticCb) {
+  function finishLockUnlock(st, hapticCb) {
+    st.unlocked = true;
+    if (!isHubMode) {
+      lockpickTool.durability = Math.max(0, lockpickTool.durability - 5);
+    }
+    SFX.lockOpen();
+    if (hapticCb) hapticCb('unlock');
+    if (st.target) {
+      if (st.target.kind === 'door' && st.target.door) {
+        MAP[st.target.door.y][st.target.door.x] = 0;
+        if (coopConnected) coopSend({ type: 'door_open', x: st.target.door.x, y: st.target.door.y, name: st.target.door.name });
+      } else if ((st.target.kind === 'safe' || st.target.kind === 'weapon_crate') && st.target.box) {
+        st.target.box.lockedMorse = false;
+      } else if (st.target.kind === 'practice') {
+        hubPracticeDoor.locked = false;
+      } else if (st.target.kind === 'practice_elec') {
+        hubElecPracticeDoor.locked = false;
+      }
+      lockpickTool.mountedAt = { ...st.target, lockType: st.lockType, unlocked: true };
+    }
+  }
+  function createPhysicalLockpickState(target) {
+    const lt = getLockTypeForTarget(target);
+    if (lt === 'elec') {
+      const bands = [0, 1, 2].map((i) => ({
+        greenCenter: 0.28 + Math.random() * 0.44,
+        greenHalfW: 0.11 - i * 0.014,
+        driftSpeed: 0.17 + i * 0.055,
+        driftPhase: Math.random() * Math.PI * 2,
+        holdTime: 0,
+        needHold: 1.5,
+        cleared: false
+      }));
+      return {
+        lockType: 'elec',
+        target: { ...target, lockType: 'elec' },
+        probeInserted: false, // 第 1 步：插上 3D 数据探针
+        layerIdx: 0,
+        bands,
+        dialPos: 0.5,
+        inGreen: false,
+        wasInGreen: false,
+        alarmHeat: 0,       // 0~1，偏出太久或误按确认 -> 爆电火花 + 防盗警报 + 扣 15 耐久！
+        sparkFlash: 0,
+        tickCd: 0,
+        humCd: 0,
+        hapticCd: 0,
+        unlocked: false,
+        lastTs: performance.now()
+      };
+    }
+    // 锁具一：高安全级机械弹子锁（5 根弹子，随机隐藏卡紧顺序）
+    const order = [0, 1, 2, 3, 4];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const pins = [0, 1, 2, 3, 4].map(() => ({
+      y: 0,
+      targetY: 0.58 + Math.random() * 0.24,
+      set: false,
+      overset: false
+    }));
+    return {
+      lockType: 'pin',
+      target: { ...target, lockType: 'pin' },
+      order,
+      orderIdx: 0,
+      pins,
+      selectedPin: 0,
+      pickLift: 0,
+      torque: 0,
+      cylinderDeg: 0,
+      oversetLocked: false,
+      bendAmt: 0,
+      stress: 0,
+      inBinding: false,
+      hapticCd: 0,
+      scrapeCd: 0,
+      aiAlertCd: 0,
+      unlocked: false,
+      lastTs: performance.now()
+    };
+  }
+  function resetPinLockOnRelease(st) {
+    if (!st || st.lockType !== 'pin') return;
+    st.oversetLocked = false;
+    st.orderIdx = 0;
+    st.cylinderDeg = 0;
+    st.stress = 0;
+    st.bendAmt = 0;
+    for (const pin of st.pins) {
+      pin.y = 0; pin.set = false; pin.overset = false;
+    }
+  }
+  // 统一每帧步进（锁具一 inputs: { selPin, lift, torque }；锁具二 inputs: { dialPos, probeAction, confirmForce }）
+  function stepPhysicalLockpick(st, dt, inputs, hapticCb) {
     if (!st || st.unlocked) return { event: 'none' };
-    st.pickAngle = Math.max(-75, Math.min(75, targetPickDeg));
-    st.torque = Math.max(0, Math.min(1, torqueInput));
-    const dist = Math.abs(st.pickAngle - st.sweetAngle);
-    st.inSweet = (dist <= st.sweetWidth);
-    let ev = 'none';
-
-    // 1) 刚进入甜蜜点瞬间：咔哒微震 pulse(0.25, 20ms) + 指示灯变黄！
-    if (st.inSweet && !st.wasInSweet) {
-      SFX.lockSweetClick();
-      if (hapticCb) hapticCb('sweet');
-      ev = 'sweet';
-    }
-    st.wasInSweet = st.inSweet;
-
-    // 2) 计算当前角度下锁芯允许的最大转动角
-    const maxTurnDeg = st.inSweet ? 90 : Math.max(10, 82 - (dist - st.sweetWidth) * 1.45);
-    const desiredDeg = st.torque * 92;
-
-    if (st.torque > 0.08) {
-      // 声光与 AI 联动：撬锁机械声吸引 14m 内敌军巡逻过来！
-      st.aiAlertCd -= dt;
-      if (st.aiAlertCd <= 0) {
-        st.aiAlertCd = 2.2;
-        if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 14, '⚠️ 撬锁声光已引起附近敌军注意，正在靠近！');
+    if (st.lockType === 'elec') {
+      st.sparkFlash = Math.max(0, st.sparkFlash - dt * 3.5);
+      if (!st.probeInserted) {
+        if (inputs && inputs.probeAction) {
+          st.probeInserted = true;
+          SFX.elecProbePlug();
+          if (hapticCb) hapticCb('probe');
+          return { event: 'probe' };
+        }
+        return { event: 'wait_probe' };
       }
+      st.dialPos = Math.max(0, Math.min(1, inputs.dialPos));
+      const band = st.bands[st.layerIdx];
+      if (!band) return { event: 'none' };
+      // 绿色安全区间缓慢左右漂移
+      band.driftPhase += dt * band.driftSpeed * 2.2;
+      band.greenCenter = 0.5 + Math.sin(band.driftPhase) * 0.34;
+      const dist = Math.abs(st.dialPos - band.greenCenter);
+      st.inGreen = dist <= band.greenHalfW;
+
+      const triggerAlarm = () => {
+        st.alarmHeat = 0;
+        st.sparkFlash = 1.0;
+        band.holdTime = 0;
+        SFX.elecAlarm();
+        if (hapticCb) hapticCb('alarm');
+        if (!isHubMode) {
+          lockpickTool.durability = Math.max(0, lockpickTool.durability - 15);
+          if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 15, '🚨 门禁触发防拆警报！刺耳蜂鸣已吸引 15m 内所有敌军与 Boss！');
+        } else {
+          showToast('🚨 练习触发防拆警报（特勤处训练不扣耐久，稳住旋钮再试！）');
+        }
+        return { event: 'alarm', durability: lockpickTool.durability };
+      };
+
+      if (inputs.confirmForce && !st.inGreen) {
+        return triggerAlarm();
+      }
+
+      if (st.inGreen) {
+        if (!st.wasInGreen) {
+          if (hapticCb) hapticCb('sweet');
+        }
+        band.holdTime = Math.min(band.needHold, band.holdTime + dt);
+        st.alarmHeat = Math.max(0, st.alarmHeat - dt * 0.45);
+        st.humCd -= dt;
+        if (st.humCd <= 0) { st.humCd = 0.14; SFX.elecHoldHum(); }
+        if (band.holdTime >= band.needHold) {
+          band.cleared = true;
+          st.layerIdx++;
+          SFX.elecLayerClear();
+          if (hapticCb) hapticCb('layer_clear');
+          if (st.layerIdx >= st.bands.length) {
+            finishLockUnlock(st, hapticCb);
+            return { event: 'unlock' };
+          }
+          return { event: 'layer_clear', layer: st.layerIdx };
+        }
+      } else {
+        band.holdTime = Math.max(0, band.holdTime - dt * 0.85);
+        // 偏出绿区越远，警报值蓄积越快（约 4.5~6.5 秒满）
+        st.alarmHeat += dt * (0.14 + Math.min(0.45, dist) * 0.22);
+        const closeness = Math.max(0, 1 - dist * 1.9);
+        st.tickCd -= dt;
+        if (st.tickCd <= 0) {
+          st.tickCd = Math.max(0.08, 0.36 - closeness * 0.26);
+          SFX.elecTick(closeness);
+          if (hapticCb) hapticCb('elec_tick');
+        }
+        if (st.alarmHeat >= 1.0) {
+          return triggerAlarm();
+        }
+      }
+      st.wasInGreen = st.inGreen;
+      return { event: 'none' };
     }
 
-    if (desiredDeg <= maxTurnDeg) {
-      st.cylinderDeg += (desiredDeg - st.cylinderDeg) * Math.min(1, dt * 14);
-      st.bendAmt = Math.max(0, st.bendAmt - dt * 5.5);
-      st.stress = Math.max(0, st.stress - dt * 0.65);
-    } else {
-      // 角度不对仍强行硬拧：卡在 maxTurnDeg，撬锁针弯曲抖动 + 金属摩擦声 + 高频震动 pulse(0.8, 120ms)！
-      st.cylinderDeg += (maxTurnDeg - st.cylinderDeg) * Math.min(1, dt * 16);
-      const excess = Math.min(1, (desiredDeg - maxTurnDeg) / 42);
-      st.bendAmt = Math.min(1, st.bendAmt + dt * (3.2 + excess * 4.0));
-      st.stress += dt * (0.42 + excess * 0.72);
-      st.scrapeCd -= dt;
-      if (st.scrapeCd <= 0) {
-        st.scrapeCd = 0.18;
+    // ---------- 锁具一：高安全级机械弹子锁（单钩逐颗点挑） ----------
+    st.selectedPin = Math.max(0, Math.min(4, Math.round(inputs.selPin)));
+    st.torque = Math.max(0, Math.min(1, inputs.torque));
+    const liftIn = Math.max(0, Math.min(1, inputs.lift));
+    st.pickLift = liftIn;
+
+    // 1) 松开左手扭力 (< 0.12) -> 所有弹子掉落重置（解决顶过头卡死！）
+    if (st.torque < 0.12) {
+      if (st.oversetLocked || st.orderIdx > 0) {
+        resetPinLockOnRelease(st);
         SFX.lockScrape();
+        return { event: 'reset_pins' };
       }
+      for (const pin of st.pins) pin.y = Math.max(0, pin.y - dt * 4.5);
+      st.bendAmt = 0; st.inBinding = false;
+      return { event: 'no_torque' };
+    }
+
+    // 2) 若已顶过头卡死，强拧会增加断针应力
+    if (st.oversetLocked) {
+      st.bendAmt = Math.min(1, st.bendAmt + dt * 2.6);
+      st.stress += dt * (0.35 + st.torque * 0.55);
       st.hapticCd -= dt;
-      if (st.hapticCd <= 0) {
-        st.hapticCd = 0.14;
-        if (hapticCb) hapticCb('jam');
-      }
-      // 强行硬拧超时 -> “啪”一声断针！
+      if (st.hapticCd <= 0) { st.hapticCd = 0.15; if (hapticCb) hapticCb('overset'); }
       if (st.stress >= 1.0) {
         SFX.lockNeedleSnap();
         if (hapticCb) hapticCb('snap');
-        st.stress = 0; st.bendAmt = 0; st.cylinderDeg = 0; st.torque = 0;
+        resetPinLockOnRelease(st);
         if (!isHubMode) {
-          lockpickTool.durability = Math.max(0, lockpickTool.durability - 1);
-          if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 20, '💥 啪！撬锁针折断，巨响惊动了 20m 内敌军！');
+          lockpickTool.durability = Math.max(0, lockpickTool.durability - 15);
+          if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 15, '💥 啪！顶过头硬拧断针（-15 耐久），响声惊动了附近敌军！');
         } else {
-          showToast('💥 啪！练习断针（特勤处训练不消耗耐久，继续尝试！）');
+          showToast('💥 啪！练习断针（特勤处训练不扣耐久，松开左手扭力即可重来！）');
         }
         return { event: 'snap', durability: lockpickTool.durability };
       }
+      return { event: 'overset_locked' };
     }
 
-    // 3) 锁芯转满 86° -> 开锁成功！工具保持吸附在门/保险柜上等待手动拔下回收！
-    if (st.cylinderDeg >= 86) {
-      st.cylinderDeg = 90;
-      st.unlocked = true;
-      SFX.lockOpen();
-      if (hapticCb) hapticCb('unlock');
-      if (st.target) {
-        if (st.target.kind === 'door' && st.target.door) {
-          MAP[st.target.door.y][st.target.door.x] = 0;
-          if (coopConnected) coopSend({ type: 'door_open', x: st.target.door.x, y: st.target.door.y, name: st.target.door.name });
-        } else if (st.target.kind === 'safe' && st.target.box) {
-          st.target.box.lockedMorse = false;
-        } else if (st.target.kind === 'practice') {
-          hubPracticeDoor.locked = false;
-        }
-        // 工具留在锁上等待玩家手动拔下带走！
-        lockpickTool.mountedAt = { ...st.target, unlocked: true };
+    // 3) 检查当前扭力是否过轻 (<0.20) 或过重 (>0.86)
+    const torqueGood = (st.torque >= 0.20 && st.torque <= 0.86);
+    const torqueTooHeavy = (st.torque > 0.86);
+    const bindingIdx = st.order[st.orderIdx];
+    const curPin = st.pins[st.selectedPin];
+    st.inBinding = (torqueGood && st.selectedPin === bindingIdx && !curPin.set);
+
+    // 声光吸引附近 AI（轻微机械声 10m）
+    if (st.torque > 0.20 && liftIn > 0.15) {
+      st.aiAlertCd -= dt;
+      if (st.aiAlertCd <= 0) {
+        st.aiAlertCd = 3.0;
+        if (st.target) alertAiFromLockpick(st.target.x, st.target.y, 10, '⚠️ 机械撬锁声已引起附近敌军警觉！');
       }
-      return { event: 'unlock' };
     }
-    return { event: ev };
+
+    // 未选中的未锁定弹子自然回落
+    for (let i = 0; i < 5; i++) {
+      if (i !== st.selectedPin && !st.pins[i].set) {
+        st.pins[i].y = Math.max(0, st.pins[i].y - dt * 3.8);
+      }
+    }
+
+    if (!curPin.set) {
+      if (torqueTooHeavy && liftIn > 0.12) {
+        // 扭力太重：弹子卡死顶不动 + 断针应力上升
+        st.bendAmt = Math.min(1, st.bendAmt + dt * 2.2);
+        st.stress += dt * 0.42;
+        st.scrapeCd -= dt;
+        if (st.scrapeCd <= 0) { st.scrapeCd = 0.22; SFX.lockScrape(); }
+        st.hapticCd -= dt;
+        if (st.hapticCd <= 0) { st.hapticCd = 0.15; if (hapticCb) hapticCb('jam'); }
+        if (st.stress >= 1.0) {
+          SFX.lockNeedleSnap();
+          if (hapticCb) hapticCb('snap');
+          resetPinLockOnRelease(st);
+          if (!isHubMode) lockpickTool.durability = Math.max(0, lockpickTool.durability - 15);
+          return { event: 'snap', durability: lockpickTool.durability };
+        }
+      } else {
+        st.bendAmt = Math.max(0, st.bendAmt - dt * 4.5);
+        st.stress = Math.max(0, st.stress - dt * 0.5);
+        // 碰到当前发紧的弹子：阻尼手感 + 微弱震动 pulse(0.2, 30ms)
+        const rate = st.inBinding ? 4.2 : 11.0;
+        curPin.y += (liftIn - curPin.y) * Math.min(1, dt * rate);
+        if (st.inBinding && liftIn > 0.08) {
+          st.hapticCd -= dt;
+          if (st.hapticCd <= 0) {
+            st.hapticCd = 0.09;
+            if (hapticCb) hapticCb('binding');
+          }
+        }
+        // 顶过头检测 (Overset)：超过结合线 + 0.13 -> 闷响 + 高频震动 + 锁芯卡死！
+        if (torqueGood && curPin.y > curPin.targetY + 0.13) {
+          curPin.overset = true;
+          st.oversetLocked = true;
+          SFX.lockOverset();
+          if (hapticCb) hapticCb('overset');
+          return { event: 'overset' };
+        }
+        // 精准顶到结合线 (Shear Line)：仅对当前发紧弹子生效！
+        if (st.inBinding && Math.abs(curPin.y - curPin.targetY) <= 0.055 && liftIn >= curPin.targetY - 0.05) {
+          curPin.y = curPin.targetY;
+          curPin.set = true;
+          st.orderIdx++;
+          st.cylinderDeg = Math.min(30, st.orderIdx * 6);
+          SFX.lockPinClick();
+          if (hapticCb) hapticCb('pin_set');
+          if (st.orderIdx >= 5) {
+            st.cylinderDeg = 90;
+            finishLockUnlock(st, hapticCb);
+            return { event: 'unlock' };
+          }
+          return { event: 'pin_set', count: st.orderIdx };
+        }
+      }
+    }
+    return { event: 'none' };
   }
 
   let desktopLockpickState = null;
   let desktopLockpickRaf = 0;
   let desktopTorqueHeld = false;
+  let desktopLiftVal = 0;
+  let desktopDialPos = 0.5;
+  let desktopSelPin = 0;
   function openLockpickSession(target) {
+    const lt = getLockTypeForTarget(target);
+    const fullTarget = { ...target, lockType: lt };
     if (!isHubMode && lockpickTool.mountedAt && (Math.hypot(lockpickTool.mountedAt.x - target.x, lockpickTool.mountedAt.y - target.y) > 1.2)) {
       const dLost = Math.hypot(player.x - lockpickTool.mountedAt.x, player.y - lockpickTool.mountedAt.y);
-      showToast(`⚠️ 你的 20 万撬锁工具还忘在「${lockpickTool.mountedAt.name}」上（距你 ${dLost.toFixed(1)}m），快回去拔下来！`);
+      showToast(`⚠️ 你的 22 万战术破译套件还忘在「${lockpickTool.mountedAt.name}」上（距你 ${dLost.toFixed(1)}m），快回去拔下来！`);
       SFX.cardDeny();
       return;
     }
-    if (!isHubMode && lockpickTool.durability <= 0) {
-      showToast('⚠️ 撬锁工具耐久已耗尽（0/10），请回特勤处黑市花 ¥200,000 补充！');
+    if (!isHubMode && lockpickTool.durability < 5) {
+      showToast('⚠️ 战术破译套件耐久不足（<5/100），请回特勤处黑市花哈夫币维修补充！');
       SFX.cardDeny();
       return;
     }
     if (typeof threeEngine !== 'undefined' && threeEngine && threeEngine.vrActive && threeEngine.startVrLockpick) {
-      threeEngine.startVrLockpick(target);
+      threeEngine.startVrLockpick(fullTarget);
       return;
     }
-    // 桌面端物理撬锁界面
     activeMorseBox = target.box || null;
-    desktopLockpickState = createPhysicalLockpickState(target);
-    desktopTorqueHeld = false;
+    desktopLockpickState = createPhysicalLockpickState(fullTarget);
+    desktopTorqueHeld = false; desktopLiftVal = 0; desktopDialPos = 0.5; desktopSelPin = 0;
     state = 'morse'; mouseLeft = false; mouseRight = false;
     if (document.pointerLockElement) document.exitPointerLock();
-    const titleEl = document.getElementById('lockpick-modal-title');
-    if (titleEl) titleEl.textContent = `🔓 物理撬锁 · ${target.name}（剩余针数 ${lockpickTool.durability}/${lockpickTool.maxDurability}）`;
+    const titleEl = document.getElementById('morse-title');
+    if (titleEl) titleEl.textContent = lt === 'elec'
+      ? `⚡ 军用加密电子门禁：${target.name || '绝密门禁'}`
+      : `🔓 高安全级机械弹子锁：${target.name || '精密机械锁'}`;
+    document.getElementById('morse-hint').textContent = lt === 'elec'
+      ? `鼠标左右移动旋转调频旋钮，将指针压进漂移绿区保持 1.5 秒（共 3 层）；偏出太久将触发 15m 防拆警报！（套件耐久 ${lockpickTool.durability}/100）`
+      : `按住【空格 / 施加扭力】维持扭力，鼠标左右选第 1~5 根弹子、上下轻挑顶到黄色结合线（顶过头松开空格重来 · 耐久 ${lockpickTool.durability}/100）`;
     document.getElementById('btn-submit-morse').style.display = 'inline-block';
+    document.getElementById('btn-submit-morse').textContent = lt === 'elec' ? '🔌 插入探针 / 确认' : '🔧 按住施加左手扭力 (Space)';
     document.getElementById('btn-retrieve-lockpick').style.display = 'none';
     document.getElementById('morse-modal').style.display = 'flex';
     SFX.lockSnapOn();
 
-    const cv = document.getElementById('rotary-safe-canvas');
+    const cv = document.getElementById('lockpick-canvas');
     const ctx2 = cv ? cv.getContext('2d') : null;
     if (cv) {
       cv.onmousemove = (ev) => {
         if (!desktopLockpickState || desktopLockpickState.unlocked) return;
-        const rect = cv.getBoundingClientRect();
-        const nx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        desktopLockpickState.pickAngle = Math.max(-75, Math.min(75, nx * 75));
+        const r = cv.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+        const ny = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+        if (desktopLockpickState.lockType === 'elec') desktopDialPos = nx;
+        else { desktopSelPin = Math.min(4, Math.floor(nx * 5)); desktopLiftVal = ny; }
       };
     }
-    const tick = (ts) => {
+    const tick = () => {
       if (state !== 'morse' || !desktopLockpickState) return;
-      const now = ts || performance.now();
+      const now = performance.now();
       const dt = Math.min(0.05, Math.max(0.001, (now - desktopLockpickState.lastTs) / 1000));
       desktopLockpickState.lastTs = now;
-      const tIn = (desktopTorqueHeld || keys['Space'] || keys['KeyD']) ? 1.0 : 0.0;
-      const res = stepPhysicalLockpick(desktopLockpickState, dt, desktopLockpickState.pickAngle, tIn, null);
+      const st = desktopLockpickState;
+      const res = (st.lockType === 'elec')
+        ? stepPhysicalLockpick(st, dt, { dialPos: desktopDialPos, probeAction: desktopTorqueHeld || keys['Space'], confirmForce: false }, null)
+        : stepPhysicalLockpick(st, dt, { selPin: desktopSelPin, lift: desktopLiftVal, torque: (desktopTorqueHeld || keys['Space']) ? 0.55 : 0.0 }, null);
+
       const lamp = document.getElementById('morse-lamp');
       if (res.event === 'unlock') {
-        if (lamp) lamp.textContent = '🟢 开锁成功！请务必点击「🧲 手动拔下 20万工具带走」，否则会忘在门上！';
+        if (lamp) lamp.textContent = '🟢 解锁成功（-5耐久）！请点击「🧲 手动拔下 22万套件带走」，否则会留在门上！';
         document.getElementById('btn-submit-morse').style.display = 'none';
         document.getElementById('btn-retrieve-lockpick').style.display = 'inline-block';
-      } else if (res.event === 'snap') {
-        if (lamp) lamp.textContent = `💥 啪！角度不对强拧断针！剩余针数：${lockpickTool.durability}/${lockpickTool.maxDurability}`;
-      } else if (!desktopLockpickState.unlocked && lamp) {
-        lamp.textContent = desktopLockpickState.inSweet
-          ? '🟡 咔哒！已找到甜蜜点！按住「施加扭力 / 空格」缓缓拧开锁芯！'
-          : (desktopLockpickState.bendAmt > 0.2 ? '🔴 卡住了！撬锁针正在弯曲，松开扭力重新调角度！' : '🔴 移动鼠标旋转撬锁针寻找甜蜜点…');
+      } else if (lamp && !st.unlocked) {
+        if (st.lockType === 'elec') {
+          lamp.textContent = !st.probeInserted
+            ? '🔌 第 1 步：点击「插入探针」或按空格将 3D 数据探针接入调试口！'
+            : (st.inGreen ? `🟢 第 ${st.layerIdx + 1}/3 层对齐！稳住旋钮 ${(st.bands[st.layerIdx].holdTime).toFixed(1)}/1.5s...` : `⚡ 第 ${st.layerIdx + 1}/3 层：移动鼠标追随漂移绿区！（警报 ${Math.round(st.alarmHeat * 100)}%）`);
+        } else {
+          lamp.textContent = st.oversetLocked
+            ? '🔴 顶过头卡死（Overset）！请立刻松开空格让弹子落下重来！'
+            : (st.torque < 0.2 ? '⚪ 请按住【空格 / 施加扭力】再挑弹子' : (st.inBinding ? `🟡 第 ${st.selectedPin + 1} 号弹子发紧！轻轻顶到黄线！（已挑 ${st.orderIdx}/5）` : `⚪ 第 ${st.selectedPin + 1} 号弹子较松，左右寻找发紧弹子（已挑 ${st.orderIdx}/5）`));
+        }
       }
       if (ctx2) {
-        const st = desktopLockpickState;
         ctx2.fillStyle = '#020617'; ctx2.fillRect(0, 0, cv.width, cv.height);
-        // 顶部状态指示灯（红 -> 黄 -> 绿）
-        const ledColor = st.unlocked ? '#22c55e' : (st.inSweet ? '#facc15' : '#ef4444');
-        ctx2.fillStyle = ledColor; ctx2.beginPath(); ctx2.arc(260, 26, 10, 0, Math.PI * 2); ctx2.fill();
-        ctx2.fillStyle = '#cbd5e1'; ctx2.font = 'bold 13px sans-serif'; ctx2.textAlign = 'center';
-        ctx2.fillText(`指示灯: ${st.unlocked ? '已解锁(绿)' : (st.inSweet ? '甜蜜点(黄)' : '未对齐(红)')}  |  应力: ${Math.round(st.stress * 100)}%  |  耐久: ${lockpickTool.durability}/${lockpickTool.maxDurability}`, 260, 52);
-
-        // 绘制锁芯圆盘
-        const cx = 260, cy = 165, R = 82;
-        ctx2.fillStyle = '#1e293b'; ctx2.beginPath(); ctx2.arc(cx, cy, R, 0, Math.PI * 2); ctx2.fill();
-        ctx2.strokeStyle = ledColor; ctx2.lineWidth = 4; ctx2.stroke();
-
-        // 旋转锁芯与钥匙孔 + 左手扭力扳手
-        ctx2.save();
-        ctx2.translate(cx, cy);
-        ctx2.rotate((st.cylinderDeg * Math.PI) / 180);
-        ctx2.fillStyle = '#0f172a'; ctx2.fillRect(-8, -42, 16, 84);
-        // 左手扭力扳手（L形金属杆）
-        ctx2.strokeStyle = '#38bdf8'; ctx2.lineWidth = 7;
-        ctx2.beginPath(); ctx2.moveTo(0, 26); ctx2.lineTo(0, 58); ctx2.lineTo(-78, 58); ctx2.stroke();
-        ctx2.restore();
-
-        // 右手撬锁针（弯曲+抖动动画）
-        ctx2.save();
-        ctx2.translate(cx, cy);
-        const jitter = st.bendAmt > 0.1 ? (Math.sin(now * 0.08) * st.bendAmt * 4) : 0;
-        ctx2.rotate(((st.pickAngle + jitter) * Math.PI) / 180);
-        ctx2.strokeStyle = st.bendAmt > 0.35 ? '#f87171' : '#facc15';
-        ctx2.lineWidth = 4;
-        ctx2.beginPath();
-        ctx2.moveTo(0, -6);
-        ctx2.quadraticCurveTo(st.bendAmt * 18, -58, 0, -112);
-        ctx2.stroke();
-        ctx2.restore();
-        ctx2.textAlign = 'left';
+        if (st.lockType === 'elec') {
+          ctx2.fillStyle = '#38bdf8'; ctx2.font = 'bold 14px sans-serif';
+          ctx2.fillText(`军用电子门禁破译 · 耐久 ${lockpickTool.durability}/100 · 警报 ${Math.round(st.alarmHeat * 100)}%`, 16, 26);
+          for (let i = 0; i < 3; i++) {
+            const b = st.bands[i], y0 = 56 + i * 62;
+            ctx2.fillStyle = '#1e293b'; ctx2.fillRect(24, y0, 472, 34);
+            const gx = 24 + (b.greenCenter - b.greenHalfW) * 472, gw = b.greenHalfW * 2 * 472;
+            ctx2.fillStyle = b.cleared ? 'rgba(34,197,94,0.55)' : 'rgba(34,197,94,0.35)';
+            ctx2.fillRect(gx, y0, gw, 34);
+            ctx2.strokeStyle = '#4ade80'; ctx2.lineWidth = 2; ctx2.strokeRect(gx, y0, gw, 34);
+            if (i === st.layerIdx && st.probeInserted) {
+              const px = 24 + st.dialPos * 472;
+              ctx2.fillStyle = st.inGreen ? '#fde047' : '#f87171';
+              ctx2.fillRect(px - 3, y0 - 4, 6, 42);
+              ctx2.fillStyle = '#22c55e';
+              ctx2.fillRect(24, y0 + 36, 472 * (b.holdTime / b.needHold), 5);
+            }
+          }
+        } else {
+          ctx2.fillStyle = '#38bdf8'; ctx2.font = 'bold 14px sans-serif';
+          ctx2.fillText(`机械弹子锁声呐剖面 · 已挑 ${st.orderIdx}/5 · 锁芯 ${Math.round(st.cylinderDeg)}° · 耐久 ${lockpickTool.durability}/100`, 16, 26);
+          for (let i = 0; i < 5; i++) {
+            const pin = st.pins[i], x0 = 60 + i * 86;
+            ctx2.fillStyle = i === st.selectedPin ? 'rgba(56,189,248,0.18)' : 'rgba(30,41,59,0.5)';
+            ctx2.fillRect(x0 - 20, 48, 40, 175);
+            const shearY = 215 - pin.targetY * 145;
+            ctx2.strokeStyle = '#facc15'; ctx2.setLineDash([4, 3]);
+            ctx2.beginPath(); ctx2.moveTo(x0 - 22, shearY); ctx2.lineTo(x0 + 22, shearY); ctx2.stroke();
+            ctx2.setLineDash([]);
+            const topY = 215 - pin.y * 145;
+            ctx2.fillStyle = pin.overset ? '#ef4444' : (pin.set ? '#22c55e' : (i === st.selectedPin && st.inBinding ? '#facc15' : '#94a3b8'));
+            ctx2.fillRect(x0 - 12, topY, 24, 42);
+            ctx2.fillStyle = '#cbd5e1'; ctx2.font = '12px sans-serif'; ctx2.fillText(`#${i + 1}`, x0 - 7, 242);
+          }
+        }
       }
       desktopLockpickRaf = requestAnimationFrame(tick);
     };
@@ -6277,8 +6508,8 @@
     if (desktopLockpickRaf) { cancelAnimationFrame(desktopLockpickRaf); desktopLockpickRaf = 0; }
     desktopLockpickState = null; state = 'playing';
     document.getElementById('morse-modal').style.display = 'none';
-    showToast('🧲 已手动拔下 20 万撬锁工具并安全回收！');
-    if (tgt && tgt.kind === 'safe' && tgt.box) openLootModal(tgt.box);
+    showToast('🧲 已手动拔下 22 万战术破译套件并安全回收！');
+    if (tgt && (tgt.kind === 'safe' || tgt.kind === 'weapon_crate') && tgt.box) openLootModal(tgt.box);
     else requestSafePointerLock();
   };
   document.getElementById('btn-close-morse').onclick = () => {
@@ -11197,13 +11428,13 @@
 
     function renderBlackMarket() {
       bmList.innerHTML = '';
-      // 置顶：20 万战术撬锁工具组补充/维修卡片
+      // 置顶：¥220,000 二合一战术破译套件（1×2 格 · 耐久 100/100 · 单钩弹子组 + 军用电子破译模块）
       {
         const missing = Math.max(0, lockpickTool.maxDurability - lockpickTool.durability);
-        const repairCost = missing === 0 ? 0 : (lockpickTool.durability <= 0 ? 200000 : missing * 20000);
+        const repairCost = missing === 0 ? 0 : (lockpickTool.durability <= 0 ? 220000 : missing * 2200);
         const lpCard = document.createElement('div');
         lpCard.style.cssText = 'grid-column:1/-1;padding:10px 12px;border-radius:10px;border:1px solid #38bdf8;background:rgba(14,116,144,0.22);display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;';
-        lpCard.innerHTML = `<div><div style="font-weight:900;color:#38bdf8;font-size:14px;">🔓 20万战术撬锁工具组（扭力扳手 + 高碳撬锁针 + OLED 屏）</div><div style="font-size:12px;color:#cbd5e1;margin-top:3px;">当前耐久：<b>${lockpickTool.durability} / ${lockpickTool.maxDurability}</b> · 可物理撬开全图所有房卡门与保险柜（局内忘拔将留在门上）</div></div><button class="btn" style="background:${missing>0?'#0284c7':'#334155'};color:#fff;font-weight:800;white-space:nowrap;" ${missing===0?'disabled':''}>${missing===0?'✅ 耐久已满':`🛠️ 补充/维修 ¥${repairCost.toLocaleString()}`}</button>`;
+        lpCard.innerHTML = `<div><div style="font-weight:900;color:#38bdf8;font-size:14px;">🔓 二合一战术破译套件（售价 ¥220,000 · 1×2格 · 单钩组 + 军用电子破译仪）</div><div style="font-size:12px;color:#cbd5e1;margin-top:3px;">当前耐久：<b>${lockpickTool.durability} / ${lockpickTool.maxDurability}</b> · 完美开锁 -5 耐久 / 断针或防拆警报额外 -15 耐久</div></div><button class="btn" style="background:${missing>0?'#0284c7':'#334155'};color:#fff;font-weight:800;white-space:nowrap;" ${missing===0?'disabled':''}>${missing===0?'✅ 耐久已满':`🛠️ 补充/维修 ¥${repairCost.toLocaleString()}`}</button>`;
         lpCard.querySelector('button').onclick = () => {
           if (missing <= 0) return;
           if ((profile.money || 0) < repairCost) { showToast(`⚠️ 哈夫币不足，需要 ¥${repairCost.toLocaleString()}`); SFX.cardDeny(); return; }
@@ -11212,7 +11443,7 @@
           lockpickTool.mountedAt = null;
           saveProfile(); updateProfileUI(); renderBlackMarket();
           SFX.buy();
-          showToast('🔓 20 万战术撬锁工具组已补充至满耐久（10/10）！');
+          showToast('🔓 ¥220,000 二合一战术破译套件已维修至满耐久（100/100）！');
         };
         bmList.appendChild(lpCard);
       }
@@ -12975,7 +13206,7 @@
 
         const vrHeldMagMeshRight = vrHeldMagMesh.clone();
         vrHeldMagMeshRight.visible = false;
-        // ---------- 🔓 20万战术撬锁工具组 3D 模型（手持扭力扳手/撬锁针 + 半透明绿色虚影 Ghost Mesh + 吸附式带 OLED 屏/LED/夜视光源撬锁器） ----------
+        // ---------- 🔓 ¥220,000 二合一战术破译套件 3D 硬件（机械弹子锁声呐剖面 + 军用电子门禁 3D 旋钮与数据探针） ----------
         const vrHeldWrenchLeft = new THREE.Group();
         {
           const wm = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.25 });
@@ -12999,75 +13230,100 @@
 
         // 半透明绿色虚影引导（Ghost Mesh）
         const vrLockpickGhost = new THREE.Group();
-        const vrLockpickGhostMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.38, wireframe: false });
+        const vrLockpickGhostMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.38 });
         const vrLockpickGhostWire = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72, wireframe: true });
         {
           const gRing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.035, 18), vrLockpickGhostMat);
           gRing.rotation.x = Math.PI / 2;
-          const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.05), vrLockpickGhostWire);
-          gBody.position.set(0, 0.11, 0.02);
-          const gWrench = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.11, 0.016), vrLockpickGhostMat);
-          gWrench.position.set(-0.04, -0.06, 0.04); gWrench.rotation.z = 0.45;
-          const gPick = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.12, 0.010), vrLockpickGhostMat);
-          gPick.position.set(0.04, 0.04, 0.045); gPick.rotation.z = -0.35;
-          vrLockpickGhost.add(gRing, gBody, gWrench, gPick);
+          const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.05), vrLockpickGhostWire);
+          gBody.position.set(0, 0.12, 0.02);
+          vrLockpickGhost.add(gRing, gBody);
           vrLockpickGhost.visible = false;
           scene.add(vrLockpickGhost);
         }
 
-        // 吸附在门锁/保险柜上的 20 万战术撬锁装置（含 3D 锁芯、扭力扳手、弯曲撬锁针、OLED 屏、红→黄→绿 LED、夜视点光源）
+        // 吸附式二合一战术破译套件主体
         const vrLockpickMounted = new THREE.Group();
         const vrLockpickOledCv = document.createElement('canvas');
-        vrLockpickOledCv.width = 320; vrLockpickOledCv.height = 160;
+        vrLockpickOledCv.width = 384; vrLockpickOledCv.height = 200;
         const vrLockpickOledCtx = vrLockpickOledCv.getContext('2d');
         const vrLockpickOledTex = new THREE.CanvasTexture(vrLockpickOledCv);
         const vrLockpickLedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
         const vrLockpickLight = new THREE.PointLight(0x38bdf8, 1.5, 7.5);
-        vrLockpickLight.position.set(0, 0.08, 0.18);
+        vrLockpickLight.position.set(0, 0.08, 0.22);
+
+        // 机械弹子锁子组件
+        const vrPinMechGrp = new THREE.Group();
         const vrLockpickCylGrp = new THREE.Group();
         const vrLockpickWrenchGrp = new THREE.Group();
         const vrLockpickPickGrp = new THREE.Group();
         const vrLockpickNeedleTip = new THREE.Group();
+
+        // 军用电子门禁子组件（3D 调频旋钮 + 侧面 3D 数据探针）
+        const vrElecMechGrp = new THREE.Group();
+        const vrElecDialGrp = new THREE.Group();
+        const vrElecProbeGrp = new THREE.Group();
         {
           const chassisMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.35 });
           const trimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55, roughness: 0.3 });
           const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.90, roughness: 0.20 });
           const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.22 });
+          const portMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.75 });
 
-          const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.032, 20), chassisMat);
-          baseRing.rotation.x = Math.PI / 2;
-          const magTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.128, 0.012, 20), trimMat);
-          magTrim.rotation.x = Math.PI / 2; magTrim.position.z = -0.012;
-
-          const topBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.036), chassisMat);
-          topBox.position.set(0, 0.185, 0.02);
-          const oledMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.255, 0.126), new THREE.MeshBasicMaterial({ map: vrLockpickOledTex }));
-          oledMesh.position.set(0, 0.185, 0.041);
+          // 上方 OLED 声呐/频段战术屏幕机身（双锁共用）
+          const topBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.19, 0.036), chassisMat);
+          topBox.position.set(0, 0.20, 0.02);
+          const oledMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.315, 0.164), new THREE.MeshBasicMaterial({ map: vrLockpickOledTex }));
+          oledMesh.position.set(0, 0.20, 0.041);
           const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 12), vrLockpickLedMat);
-          ledMesh.position.set(0.115, 0.245, 0.042);
+          ledMesh.position.set(0.145, 0.275, 0.042);
 
+          // 1) 机械弹子锁 3D 锁芯 + 扭力扳手 + 单钩撬锁针
+          const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.032, 20), chassisMat);
+          baseRing.rotation.x = Math.PI / 2;
+          const magTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.124, 0.124, 0.012, 20), trimMat);
+          magTrim.rotation.x = Math.PI / 2; magTrim.position.z = -0.012;
           const cylBody = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.042, 18), steelMat);
           cylBody.rotation.x = Math.PI / 2;
           const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.072, 0.048), new THREE.MeshBasicMaterial({ color: 0x020617 }));
           vrLockpickCylGrp.add(cylBody, keyhole);
           vrLockpickCylGrp.position.z = 0.012;
-
-          const wBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.125, 0.014), steelMat);
-          wBar.position.set(0, -0.068, 0.045);
-          const wFoot = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.042), steelMat);
-          wFoot.position.set(0, -0.022, 0.025);
+          const wBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.125, 0.014), steelMat); wBar.position.set(0, -0.068, 0.045);
+          const wFoot = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.042), steelMat); wFoot.position.set(0, -0.022, 0.025);
           vrLockpickWrenchGrp.add(wBar, wFoot);
           vrLockpickCylGrp.add(vrLockpickWrenchGrp);
-
-          const pStem = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.085, 0.008), goldMat);
-          pStem.position.set(0, 0.042, 0.042);
-          const pGrip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.055, 0.016), chassisMat);
-          pGrip.position.set(0, 0.095, 0.044);
+          const pStem = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.085, 0.008), goldMat); pStem.position.set(0, 0.042, 0.042);
+          const pGrip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.055, 0.016), chassisMat); pGrip.position.set(0, 0.095, 0.044);
           vrLockpickNeedleTip.add(pStem, pGrip);
           vrLockpickPickGrp.add(vrLockpickNeedleTip);
           vrLockpickPickGrp.position.z = 0.016;
+          vrPinMechGrp.add(baseRing, magTrim, vrLockpickCylGrp, vrLockpickPickGrp);
 
-          vrLockpickMounted.add(baseRing, magTrim, topBox, oledMesh, ledMesh, vrLockpickCylGrp, vrLockpickPickGrp, vrLockpickLight);
+          // 2) 军用电子门禁 3D 硬件注入仪 + 可旋转 3D 调频旋钮 + 侧面 3D 数据探针
+          const elecBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.042), chassisMat);
+          elecBody.position.set(0, -0.01, 0.01);
+          const elecRim = new THREE.Mesh(new THREE.BoxGeometry(0.292, 0.172, 0.014), trimMat);
+          elecRim.position.set(0, -0.01, -0.008);
+          // 3D 可旋转调频旋钮
+          const dialCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.045, 20), steelMat);
+          dialCyl.rotation.x = Math.PI / 2;
+          const dialNotch = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.046, 0.052), goldMat);
+          dialNotch.position.set(0, 0.022, 0.006);
+          vrElecDialGrp.add(dialCyl, dialNotch);
+          vrElecDialGrp.position.set(0, -0.01, 0.044);
+          // 侧面调试接口 + 3D 数据探针
+          const debugPort = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.042, 0.032), portMat);
+          debugPort.position.set(0.155, -0.01, 0.015);
+          const probeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.095, 10), goldMat);
+          probeBody.rotation.z = Math.PI / 2;
+          const probeCable = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), trimMat);
+          probeCable.position.set(0.055, -0.02, 0);
+          vrElecProbeGrp.add(probeBody, probeCable);
+          vrElecProbeGrp.position.set(0.255, -0.01, 0.035); // 未插入时悬停在接口外侧
+          vrElecMechGrp.add(elecBody, elecRim, vrElecDialGrp, debugPort, vrElecProbeGrp);
+          vrElecMechGrp.visible = false;
+
+          vrLockpickMounted.add(topBox, oledMesh, ledMesh, vrPinMechGrp, vrElecMechGrp, vrLockpickLight);
           vrLockpickMounted.visible = false;
           scene.add(vrLockpickMounted);
         }
@@ -13075,9 +13331,13 @@
         let vrActiveLockpick = null;
         let vrLockpickBaseRightRoll = 0;
         let vrLockpickBaseLeftRoll = 0;
+        let vrLockpickBaseRightY = 0;
+        let vrLockpickBaseRightZ = 0;
         let vrLockpickLastOledMs = 0;
         let hubPracticeDoorPivot = null;
         let hubPracticeDoorLedMat = null;
+        let hubElecPracticeDoorPivot = null;
+        let hubElecPracticeDoorLedMat = null;
 
         function getEulerRollZ(q) {
           const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
@@ -13085,49 +13345,98 @@
         }
         function drawVrLockpickOled(st, mountedUnlockedOnly) {
           const ctx = vrLockpickOledCtx;
+          const W = 384, H = 200;
           ctx.fillStyle = '#040b18';
-          ctx.fillRect(0, 0, 320, 160);
-          ctx.strokeStyle = mountedUnlockedOnly ? '#22c55e' : (st && st.inSweet ? '#facc15' : '#38bdf8');
+          ctx.fillRect(0, 0, W, H);
+          const borderCol = mountedUnlockedOnly ? '#22c55e' : (st && st.lockType === 'elec' ? (st.inGreen ? '#22c55e' : (st.sparkFlash > 0 ? '#ef4444' : '#38bdf8')) : (st && st.oversetLocked ? '#ef4444' : (st && st.inBinding ? '#facc15' : '#38bdf8')));
+          ctx.strokeStyle = borderCol;
           ctx.lineWidth = 4;
-          ctx.strokeRect(3, 3, 314, 154);
+          ctx.strokeRect(3, 3, W - 6, H - 6);
 
           if (mountedUnlockedOnly) {
-            ctx.fillStyle = '#4ade80';
-            ctx.font = 'bold 24px system-ui';
-            ctx.textAlign = 'center';
-            ctx.fillText('🔓 已成功解锁！', 160, 48);
-            ctx.fillStyle = '#fde047';
-            ctx.font = 'bold 18px system-ui';
-            ctx.fillText('请按左/右【握把键】', 160, 92);
-            ctx.fillText('手动拔下 20 万撬锁工具！', 160, 122);
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = '13px system-ui';
-            ctx.fillText('忘拔走将留在锁上', 160, 146);
+            ctx.fillStyle = '#4ade80'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
+            ctx.fillText('🔓 已成功破解！(-5耐久)', W / 2, 54);
+            ctx.fillStyle = '#fde047'; ctx.font = 'bold 20px system-ui';
+            ctx.fillText('请按左/右【握把键】手动拔下', W / 2, 106);
+            ctx.fillText('¥220,000 二合一战术破译套件！', W / 2, 138);
+            ctx.fillStyle = '#94a3b8'; ctx.font = '14px system-ui';
+            ctx.fillText('忘拔走将留在门锁上', W / 2, 174);
             vrLockpickOledTex.needsUpdate = true;
             return;
           }
           if (!st) return;
           ctx.textAlign = 'left';
-          ctx.fillStyle = '#38bdf8';
-          ctx.font = 'bold 16px system-ui';
-          ctx.fillText(`20万战术撬锁 · 耐久 ${lockpickTool.durability}/${lockpickTool.maxDurability}`, 12, 26);
 
-          ctx.fillStyle = st.inSweet ? '#facc15' : (st.bendAmt > 0.25 ? '#f87171' : '#e2e8f0');
-          ctx.font = 'bold 18px system-ui';
-          const statusTxt = st.inSweet ? '● 甜蜜点对齐！左手慢拧' : (st.bendAmt > 0.25 ? '⚠ 锁针卡死弯曲！松手调角' : '○ 右手转动寻找甜蜜点');
-          ctx.fillText(statusTxt, 12, 56);
+          if (st.lockType === 'elec') {
+            ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 16px system-ui';
+            ctx.fillText(`⚡ 军用电子门禁破译 · 耐久 ${lockpickTool.durability}/100`, 14, 26);
+            if (!st.probeInserted) {
+              ctx.fillStyle = '#fde047'; ctx.font = 'bold 20px system-ui'; ctx.textAlign = 'center';
+              ctx.fillText('🔌 第 1 步：物理接入数据探针', W / 2, 86);
+              ctx.fillStyle = '#cbd5e1'; ctx.font = '16px system-ui';
+              ctx.fillText('按【右扳机】插入侧面调试接口', W / 2, 122);
+              ctx.fillStyle = '#4ade80'; ctx.font = '14px system-ui';
+              ctx.fillText('（左手全程自由，可持手枪戒备走廊！）', W / 2, 158);
+              vrLockpickOledTex.needsUpdate = true;
+              return;
+            }
+            for (let i = 0; i < 3; i++) {
+              const b = st.bands[i], y0 = 40 + i * 42;
+              ctx.fillStyle = '#0f172a'; ctx.fillRect(14, y0, 356, 28);
+              const gx = 14 + (b.greenCenter - b.greenHalfW) * 356;
+              const gw = b.greenHalfW * 2 * 356;
+              ctx.fillStyle = b.cleared ? 'rgba(34,197,94,0.55)' : 'rgba(34,197,94,0.34)';
+              ctx.fillRect(gx, y0, gw, 28);
+              ctx.strokeStyle = b.cleared ? '#4ade80' : '#22c55e'; ctx.lineWidth = 2;
+              ctx.strokeRect(gx, y0, gw, 28);
+              if (b.cleared) {
+                ctx.fillStyle = '#4ade80'; ctx.font = 'bold 14px system-ui';
+                ctx.fillText(`L${i + 1} ✓ 已烧断`, 20, y0 + 19);
+              } else if (i === st.layerIdx) {
+                const px = 14 + st.dialPos * 356;
+                ctx.fillStyle = st.inGreen ? '#fde047' : '#f87171';
+                ctx.fillRect(px - 3, y0 - 3, 6, 34);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(14, y0 + 29, Math.round(356 * (b.holdTime / b.needHold)), 6);
+              }
+            }
+            ctx.fillStyle = st.alarmHeat > 0.65 ? '#ef4444' : '#94a3b8'; ctx.font = '13px system-ui';
+            ctx.fillText(`防拆警报: ${Math.round(st.alarmHeat * 100)}%（左手可持枪警戒）`, 14, 182);
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(225, 170, 145, 14);
+            ctx.fillStyle = st.alarmHeat > 0.65 ? '#ef4444' : '#f59e0b';
+            ctx.fillRect(225, 170, Math.round(145 * Math.min(1, st.alarmHeat)), 14);
+            vrLockpickOledTex.needsUpdate = true;
+            return;
+          }
 
-          ctx.fillStyle = '#94a3b8'; ctx.font = '13px system-ui';
-          ctx.fillText(`锁芯转动: ${Math.round(st.cylinderDeg)}° / 90°`, 12, 82);
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(12, 89, 296, 16);
-          ctx.fillStyle = st.inSweet ? '#22c55e' : '#38bdf8';
-          ctx.fillRect(12, 89, Math.round(296 * Math.min(1, st.cylinderDeg / 90)), 16);
+          // 锁具一：机械弹子锁 3D 声呐透视剖面 HUD
+          ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 15px system-ui';
+          ctx.fillText(`🔓 弹子锁声呐剖面 · ${st.orderIdx}/5 颗 · 耐久 ${lockpickTool.durability}/100`, 14, 24);
+          const msg = st.oversetLocked ? '⚠ 顶过头卡死！松开左手扭力重置' : (st.torque < 0.2 ? '左手按扳机/握把保持绿区扭力' : (st.torque > 0.86 ? '⚠ 左手扭力太重，弹子顶不动！' : (st.inBinding ? `● #${st.selectedPin + 1} 发紧！轻挑至黄线` : `○ #${st.selectedPin + 1} 较松，换针寻找发紧弹子`)));
+          ctx.fillStyle = st.oversetLocked ? '#f87171' : (st.inBinding ? '#facc15' : '#e2e8f0');
+          ctx.font = 'bold 14px system-ui';
+          ctx.fillText(msg, 14, 44);
 
-          ctx.fillStyle = '#94a3b8';
-          ctx.fillText(`针体应力: ${Math.round(st.stress * 100)}%`, 12, 124);
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(12, 131, 296, 14);
-          ctx.fillStyle = st.stress > 0.65 ? '#ef4444' : '#f59e0b';
-          ctx.fillRect(12, 131, Math.round(296 * Math.min(1, st.stress)), 14);
+          // 绘制 5 根弹子通道 + 黄色结合线
+          for (let i = 0; i < 5; i++) {
+            const pin = st.pins[i];
+            const cx = 48 + i * 72;
+            ctx.fillStyle = i === st.selectedPin ? 'rgba(56,189,248,0.22)' : 'rgba(15,23,42,0.85)';
+            ctx.fillRect(cx - 22, 54, 44, 102);
+            const shearY = 148 - pin.targetY * 84;
+            ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(cx - 22, shearY); ctx.lineTo(cx + 22, shearY); ctx.stroke();
+            const pinTopY = 148 - pin.y * 84;
+            ctx.fillStyle = pin.overset ? '#ef4444' : (pin.set ? '#22c55e' : (i === st.selectedPin && st.inBinding ? '#facc15' : '#94a3b8'));
+            ctx.fillRect(cx - 12, pinTopY, 24, 26);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 12px system-ui';
+            ctx.fillText(`#${i + 1}`, cx - 8, 168);
+          }
+          // 底部左手扭力表（标明绿区 20%~86%）
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(14, 176, 356, 14);
+          ctx.fillStyle = 'rgba(34,197,94,0.35)'; ctx.fillRect(14 + 356 * 0.20, 176, 356 * 0.66, 14);
+          ctx.fillStyle = (st.torque >= 0.20 && st.torque <= 0.86) ? '#22c55e' : '#f87171';
+          ctx.fillRect(14, 176, Math.round(356 * Math.min(1, st.torque)), 14);
           vrLockpickOledTex.needsUpdate = true;
         }
 
@@ -13135,45 +13444,57 @@
           const px = player.x, pz = player.y;
           const dx = px - tx, dz = pz - tz;
           const d = Math.hypot(dx, dz) || 1;
-          const off = 0.22;
-          meshGrp.position.set(tx + (dx / d) * off, ty || 1.22, tz + (dz / d) * off);
-          meshGrp.lookAt(px, ty || 1.22, pz);
+          const off = 0.24;
+          meshGrp.position.set(tx + (dx / d) * off, ty || 1.24, tz + (dz / d) * off);
+          meshGrp.lookAt(px, ty || 1.24, pz);
         }
 
         eng.startVrLockpick = (target) => {
           if (!target) return;
+          const lt = getLockTypeForTarget(target);
+          const fullTarget = { ...target, lockType: lt };
           if (!isHubMode && lockpickTool.mountedAt && Math.hypot(lockpickTool.mountedAt.x - target.x, lockpickTool.mountedAt.y - target.y) > 1.2) {
             const dLost = Math.hypot(player.x - lockpickTool.mountedAt.x, player.y - lockpickTool.mountedAt.y);
-            showToast(`⚠️ 你的 20 万撬锁工具还忘在「${lockpickTool.mountedAt.name}」上（距你 ${dLost.toFixed(1)}m），快回去拔下来！`);
+            showToast(`⚠️ 你的 22 万战术破译套件还忘在「${lockpickTool.mountedAt.name}」上（距你 ${dLost.toFixed(1)}m），快回去拔下来！`);
             SFX.cardDeny();
             eng.pulseVrHaptic('left', 0.45, 50);
             return;
           }
-          if (!isHubMode && lockpickTool.durability <= 0) {
-            showToast('⚠️ 撬锁工具耐久已耗尽（0/10），请回特勤处黑市花 ¥200,000 补充！');
+          if (!isHubMode && lockpickTool.durability < 5) {
+            showToast('⚠️ 破译套件耐久不足（<5/100），请回特勤处黑市花哈夫币维修补充！');
             SFX.cardDeny();
             eng.pulseVrHaptic('left', 0.45, 50);
             return;
           }
-          vrActiveLockpick = createPhysicalLockpickState(target);
+          vrActiveLockpick = createPhysicalLockpickState(fullTarget);
           vrLockpickBaseRightRoll = getEulerRollZ(vrRightCtrl.quaternion);
           vrLockpickBaseLeftRoll = getEulerRollZ(vrLeftCtrl.quaternion);
-          positionLockpickMeshAt(vrLockpickMounted, target.x, target.y, target.kind === 'safe' ? 0.96 : 1.26);
+          vrLockpickBaseRightY = vrRightCtrl.position.y;
+          vrLockpickBaseRightZ = vrRightCtrl.position.z;
+          positionLockpickMeshAt(vrLockpickMounted, target.x, target.y, (target.kind === 'safe' || target.kind === 'weapon_crate') ? 0.96 : 1.26);
           vrLockpickMounted.visible = true;
           vrLockpickGhost.visible = false;
+          vrPinMechGrp.visible = (lt === 'pin');
+          vrElecMechGrp.visible = (lt === 'elec');
+          vrElecProbeGrp.position.set(0.255, -0.01, 0.035);
+          vrElecDialGrp.rotation.z = 0;
           vrLockpickLedMat.color.setHex(0xef4444);
           vrLockpickLight.color.setHex(0x38bdf8);
           vrLockpickLight.intensity = 1.6;
           vrLockpickCylGrp.rotation.z = 0;
           vrLockpickPickGrp.rotation.z = 0;
           vrLockpickNeedleTip.rotation.x = 0;
-          vrHeldWrenchLeft.visible = true;
-          vrHeldPickRight.visible = true;
+          vrHeldWrenchLeft.visible = (lt === 'pin');
+          vrHeldPickRight.visible = (lt === 'pin');
           drawVrLockpickOled(vrActiveLockpick, false);
           SFX.lockSnapOn();
           eng.pulseVrHaptic('left', 0.6, 30);
           eng.pulseVrHaptic('right', 0.6, 30);
-          showToast('🔓 20 万撬锁工具已吸附！右手转腕/摇杆寻甜蜜点，左手按扳机/转腕慢拧（X/B退出）');
+          if (lt === 'elec') {
+            showToast('⚡ 军用电子门禁已磁吸接入！按右扳机插探针，右手转腕拧旋钮校准绿区（左手可持手枪戒备走廊！）');
+          } else {
+            showToast('🔓 机械弹子锁已吸附！左手扳机/握把保持轻扭力，右手切第1~5弹子向上轻挑至黄线（B退出）');
+          }
         };
 
         eng.cancelVrLockpick = () => {
@@ -13197,8 +13518,8 @@
           vrLockpickMounted.visible = false;
           SFX.lockSnapOn();
           eng.pulseVrHaptic(hand || 'left', 0.6, 30);
-          showToast(`🧲 已手动拔下并收回 20 万战术撬锁工具（耐久 ${lockpickTool.durability}/${lockpickTool.maxDurability}）！`);
-          if (m.kind === 'safe' && m.box && !m.box.lockedMorse) {
+          showToast(`🧲 已手动拔下并收回 22 万二合一破译套件（剩余耐久 ${lockpickTool.durability}/100）！`);
+          if ((m.kind === 'safe' || m.kind === 'weapon_crate') && m.box && !m.box.lockedMorse) {
             eng.openVrLootBox(m.box);
           }
           return true;
@@ -14079,8 +14400,10 @@
                 { kind: 'rack',                   x: 18.1, y: 1.85, z: 10.0, t: '无限容量武器展示架', sub: rackSub },
                 { kind: 'hub', st: 'loadout',     x: 10.0, y: 1.75, z: 15.8, t: '套装与腰带配装台', sub: '按左手或右手握把键配装/部署' },
                 { kind: 'hub', st: 'gunsmith',    x: 4.2,  y: 1.75, z: 10.0, t: '改枪台 & 投掷物',  sub: '按左手或右手握把键改枪/买雷' },
-                { kind: 'practice_door',          x: 5.0,  y: 1.62, z: 5.0,  t: hubPracticeDoor.locked ? '🔓 物理撬锁训练门' : '✅ 训练门已撬开', sub: hubPracticeDoor.locked ? '按左/右手握把键吸附 20 万撬锁工具练习（不扣耐久）' : '门已打开 · 按右侧【🔄 复位门锁】重新上锁' },
-                { kind: 'practice_reset',         x: 6.15, y: 1.42, z: 4.45, t: '🔄 复位撬锁训练门', sub: '按左/右手握把键关门重新上锁（生成新甜蜜点）' }
+                { kind: 'practice_door',          x: 4.5,  y: 1.62, z: 5.0,  t: hubPracticeDoor.locked ? '🔓 机械弹子锁训练门' : '✅ 弹子锁门已撬开', sub: hubPracticeDoor.locked ? '按左/右手握把键吸附 22 万套件练习单钩逐颗点挑（不扣耐久）' : '门已打开 · 按右侧【🔄 复位弹子锁】重新上锁' },
+                { kind: 'practice_reset',         x: 5.65, y: 1.42, z: 4.25, t: '🔄 复位机械弹子锁', sub: '按左/右手握把键关门重锁并洗牌 5 弹子顺序' },
+                { kind: 'practice_elec_door',     x: 15.0, y: 1.62, z: 5.0,  t: hubElecPracticeDoor.locked ? '⚡ 军用电子门禁训练门' : '✅ 电子门禁已破解', sub: hubElecPracticeDoor.locked ? '按左/右手握把键磁吸破译（右手拧旋钮 · 左手可持枪戒备）' : '门已打开 · 按左侧【🔄 复位电子锁】重新上锁' },
+                { kind: 'practice_elec_reset',    x: 13.85,y: 1.42, z: 4.25, t: '🔄 复位军用电子门禁', sub: '按左/右手握把键关门重锁并刷新 3 层漂移频段' }
               ];
               let bestH = null, bestHD = 2.85;
               for (const hs of hubSpots) {
@@ -14117,11 +14440,12 @@
                 }
               }
             }
-            // 半透明绿色虚影引导（Ghost Mesh）：靠近未解锁的门/保险柜/训练门时浮现！
+            // 半透明绿色虚影引导（Ghost Mesh）：靠近未解锁的门/保险柜/武器箱/双训练门时浮现！
             const ghostTarget = (!vrActiveLockpick && vrNearInteractable) ? (
               vrNearInteractable.kind === 'door' ? { x: vrNearInteractable.x, z: vrNearInteractable.z, y: 1.26 } :
               (vrNearInteractable.kind === 'loot' && vrNearInteractable.box && vrNearInteractable.box.lockedMorse) ? { x: vrNearInteractable.x, z: vrNearInteractable.z, y: 0.96 } :
-              (vrNearInteractable.kind === 'practice_door' && hubPracticeDoor.locked) ? { x: 5.0, z: 5.0, y: 1.26 } : null
+              (vrNearInteractable.kind === 'practice_door' && hubPracticeDoor.locked) ? { x: 4.5, z: 5.0, y: 1.26 } :
+              (vrNearInteractable.kind === 'practice_elec_door' && hubElecPracticeDoor.locked) ? { x: 15.0, z: 5.0, y: 1.26 } : null
             ) : null;
             if (ghostTarget && !lockpickTool.mountedAt) {
               vrLockpickGhost.visible = true;
@@ -14132,12 +14456,18 @@
             } else {
               vrLockpickGhost.visible = false;
             }
-            // 特勤处撬锁训练门平滑开关动画与状态灯同步
+            // 特勤处双训练门平滑开关动画与状态灯同步
             if (isHubMode && hubPracticeDoorPivot) {
               const targetOpen = hubPracticeDoor.locked ? 0 : 1;
               hubPracticeDoor.openAmt += (targetOpen - hubPracticeDoor.openAmt) * Math.min(1, dt * 6.5);
               hubPracticeDoorPivot.rotation.y = -hubPracticeDoor.openAmt * (Math.PI * 0.58);
               if (hubPracticeDoorLedMat) hubPracticeDoorLedMat.color.setHex(hubPracticeDoor.locked ? 0xef4444 : 0x22c55e);
+            }
+            if (isHubMode && hubElecPracticeDoorPivot) {
+              const targetOpenE = hubElecPracticeDoor.locked ? 0 : 1;
+              hubElecPracticeDoor.openAmt += (targetOpenE - hubElecPracticeDoor.openAmt) * Math.min(1, dt * 6.5);
+              hubElecPracticeDoorPivot.rotation.y = hubElecPracticeDoor.openAmt * (Math.PI * 0.58);
+              if (hubElecPracticeDoorLedMat) hubElecPracticeDoorLedMat.color.setHex(hubElecPracticeDoor.locked ? 0xef4444 : 0x22c55e);
             }
             // 若玩家走远 (> 2.85m) 自动退出当前撬锁操作状态（未开锁则自动收回，已开锁则留在锁上）
             if (vrActiveLockpick && vrActiveLockpick.target && Math.hypot(player.x - vrActiveLockpick.target.x, player.y - vrActiveLockpick.target.y) > 2.85) {
@@ -14422,7 +14752,7 @@
           };
 
           // 3. 读取 Meta Quest 3 双 Touch Plus 手柄摇杆与所有按键（兼容 axes[2,3] 与 axes[0,1]！）
-          let _lpRightStickX = 0, _lpLeftTrig = 0, _lpCancelPressed = false;
+          let _lpRightStickX = 0, _lpRightStickY = 0, _lpRightTrig = 0, _lpRightTrigEdge = false, _lpLeftTrig = 0, _lpLeftGrip = 0, _lpCancelPressed = false;
           const srcs = Array.from(session.inputSources || []);
           for (let si = 0; si < srcs.length; si++) {
             try {
@@ -14455,10 +14785,10 @@
               vrInput.sprint = stickBtn && Math.hypot(stickX, stickY) > 0.18;
               const lGripNow = grip > 0.45;
               const lTrigNow = trig > 0.35;
-              // 左手柄摇杆下方物理三条杠 ☰ 菜单键（bt[6]/bt[2]/bt[7]）或原地轻按左摇杆 -> 一键双向切换【地图 ↔ 身体头甲状态】！
+              // Quest 3 WebXR 中左手物理三道杠 ☰ 键被系统保留，故同步绑定【左手 Y 键】+【原地轻按左摇杆】+【物理扩展键】一键双向切换【地图 ↔ 身体头甲状态】！
               const lMenuPhysical = !!((bt[6] && bt[6].pressed) || (bt[2] && bt[2].pressed) || (bt[7] && bt[7].pressed));
-              const lStickToggle = !!(stickBtn && Math.hypot(stickX, stickY) <= 0.16);
-              const lMapBtnNow = lMenuPhysical || lStickToggle;
+              const lStickToggle = !!(stickBtn && Math.hypot(stickX, stickY) <= 0.22);
+              const lMapBtnNow = lMenuPhysical || lStickToggle || (btn2 && state !== 'bag');
               if (lMapBtnNow && !vrInput.prevBtn.lMenu && vrWristToggleCd <= 0 && (state === 'playing' || state === 'loot')) {
                 toggleWristHudMode();
               }
@@ -14475,10 +14805,11 @@
                 eng.pulseVrHaptic('left', 0.45, 40);
                 showToast(`🩹 左手开始缠绕绷带治疗（约 ${vrInput.heldGear.healTotal.toFixed(1)} 秒）...`);
               }
-              // 正在物理撬锁时：左手扳机/转腕控制扭力扳手，X/Y 可退出
-              if (vrActiveLockpick && state === 'playing') {
+              // 正在机械弹子锁撬锁时：左手控制扭力扳手（军用电子门禁模式左手完全自由，可拔枪戒备走廊！）
+              if (vrActiveLockpick && vrActiveLockpick.lockType === 'pin' && state === 'playing') {
                 _lpLeftTrig = trig;
-                if ((btn1 && !vrInput.prevBtn.x) || (btn2 && !vrInput.prevBtn.y)) _lpCancelPressed = true;
+                _lpLeftGrip = grip;
+                if (btn1 && !vrInput.prevBtn.x) _lpCancelPressed = true;
                 vrInput.prevBtn.lGrip = lGripNow; vrInput.prevBtn.lTrig = lTrigNow;
                 vrInput.prevBtn.x = btn1; vrInput.prevBtn.y = btn2;
                 continue;
@@ -14592,6 +14923,15 @@
                       }
                     } else if (vrNearInteractable && vrNearInteractable.kind === 'practice_reset') {
                       resetHubPracticeDoor();
+                      eng.pulseVrHaptic('left', 0.55, 35);
+                    } else if (vrNearInteractable && vrNearInteractable.kind === 'practice_elec_door') {
+                      if (hubElecPracticeDoor.locked) {
+                        eng.startVrLockpick({ kind: 'practice_elec', lockType: 'elec', name: '军用电子门禁训练门', x: hubElecPracticeDoor.x, y: hubElecPracticeDoor.z });
+                      } else {
+                        showToast('✅ 电子门禁已打开！按左侧「🔄 复位电子锁」可重新上锁练习！');
+                      }
+                    } else if (vrNearInteractable && vrNearInteractable.kind === 'practice_elec_reset') {
+                      resetHubElecPracticeDoor();
                       eng.pulseVrHaptic('left', 0.55, 35);
                     // 特勤处基地内靠近商人/功能台时，左手按握把键直接开启对话！
                     } else if (vrNearInteractable && vrNearInteractable.kind === 'hub') {
@@ -14764,8 +15104,8 @@
               vrInput.prevBtn.lGrip = lGripNow;
               vrInput.prevBtn.lTrig = lTrigNow;
 
-              // X 或 Y 键：均可一键打开 / 关闭背包！
-              if ((btn1 && !vrInput.prevBtn.x) || (btn2 && !vrInput.prevBtn.y)) {
+              // 左手 X 键：打开/关闭背包（Y 键在局内专职切换手腕【地图 ↔ 头甲状态】，在背包界面时仍可关闭背包）
+              if ((btn1 && !vrInput.prevBtn.x) || (btn2 && !vrInput.prevBtn.y && state === 'bag')) {
                 if (state === 'bag') closeBagModal();
                 else if (state === 'playing') openBagModal();
                 eng.pulseVrHaptic('left', 0.35, 30);
@@ -14787,9 +15127,12 @@
               const rGripNow = grip > 0.45;
               const rTrigNow = trig > 0.35;
 
-              // 正在物理撬锁时：右手转腕/摇杆寻找甜蜜点，B 键可退出
+              // 正在机械弹子锁 / 军用电子门禁破译时：右手控制单钩撬锁针或 3D 调频旋钮，B 键可退出
               if (vrActiveLockpick && state === 'playing') {
                 _lpRightStickX = stickX;
+                _lpRightStickY = stickY;
+                _lpRightTrig = trig;
+                if (rTrigNow && !vrInput.prevBtn.rTrig) _lpRightTrigEdge = true;
                 if (btn2 && !vrInput.prevBtn.b) _lpCancelPressed = true;
                 vrInput.prevBtn.rGrip = rGripNow; vrInput.prevBtn.rTrig = rTrigNow;
                 vrInput.prevBtn.b = btn2;
@@ -14820,6 +15163,18 @@
                 showToast('🔥 拉环已拔掉！3秒倒计时开始，挥手松开左握把投出！');
               }
 
+              // 右手持绷带按右扳机 -> 开始 4~5 秒伤势自适应包扎治疗！
+              if (vrInput.heldGear && vrInput.heldGear.kind === 'bandage' && vrInput.heldGear.hand === 'right' && !vrInput.heldGear.healing && rTrigNow && !vrInput.prevBtn.rTrig && state === 'playing') {
+                const limbsArr = player.limbs ? Object.values(player.limbs) : [];
+                const missingRatio = limbsArr.length ? limbsArr.reduce((s, l) => s + Math.max(0, (l.max - l.hp) / Math.max(1, l.max)), 0) / limbsArr.length : 0.3;
+                const blackCnt = limbsArr.filter(l => l.blacked).length;
+                vrInput.heldGear.healTotal = Math.min(5.2, Math.max(4.0, 4.0 + missingRatio * 0.8 + (player.bleeding > 0 ? 0.3 : 0) + blackCnt * 0.25));
+                vrInput.heldGear.healTimer = 0;
+                vrInput.heldGear.healing = true;
+                SFX.heal();
+                eng.pulseVrHaptic('right', 0.45, 40);
+                showToast(`🩹 右手开始缠绕绷带治疗（约 ${vrInput.heldGear.healTotal.toFixed(1)} 秒）...`);
+              }
               if (vrInput.heldMag && vrInput.heldMag.hand === 'right') {
                 if (!rGripNow) {
                   // 右手松开弹匣：放回胸挂空槽或掉地
@@ -14835,18 +15190,6 @@
               } else if (vrInput.heldGrenade && vrInput.heldGrenade.hand === 'right') {
                 if (!rGripNow) releaseHeldGrenade('right', rWorld, vrInput.rHandVel);
               } else {
-                // 右手持绷带按右扳机 -> 开始 4~5 秒伤势自适应包扎治疗！
-                if (vrInput.heldGear && vrInput.heldGear.kind === 'bandage' && vrInput.heldGear.hand === 'right' && !vrInput.heldGear.healing && rTrigNow && !vrInput.prevBtn.rTrig && state === 'playing') {
-                  const limbsArr = player.limbs ? Object.values(player.limbs) : [];
-                  const missingRatio = limbsArr.length ? limbsArr.reduce((s, l) => s + Math.max(0, (l.max - l.hp) / Math.max(1, l.max)), 0) / limbsArr.length : 0.3;
-                  const blackCnt = limbsArr.filter(l => l.blacked).length;
-                  vrInput.heldGear.healTotal = Math.min(5.2, Math.max(4.0, 4.0 + missingRatio * 0.8 + (player.bleeding > 0 ? 0.3 : 0) + blackCnt * 0.25));
-                  vrInput.heldGear.healTimer = 0;
-                  vrInput.heldGear.healing = true;
-                  SFX.heal();
-                  eng.pulseVrHaptic('right', 0.45, 40);
-                  showToast(`🩹 右手开始缠绕绷带治疗（约 ${vrInput.heldGear.healTotal.toFixed(1)} 秒）...`);
-                }
                 if (rTrigNow && !vrInput.prevBtn.rTrig && vrWristBtnHover) {
                   vrInput._rTrigTapWrist = true;
                   vrInput.fire = false;
@@ -14857,12 +15200,13 @@
                 if (rGripNow && !vrInput.prevBtn.rGrip && state === 'playing') {
                   // 右手空手抓握时，也可从胸前4槽/左胯2槽直接抽取弹匣，或打开附近保险柜/物资箱！
                   let rHandledAmbi = false;
+                  const rSlotsLoc = vrInput._magSlotLocals || [];
                   if (!vrInput.holdingGun && !vrInput.heldMag && !vrInput.heldGear && !vrInput.heldArmor && !vrInput.heldGrenade) {
-                    if (player.rig && magSlotLocals && magSlotLocals.length) {
+                    if (player.rig && rSlotsLoc.length) {
                       let bestMS = -1, bestMD = 0.22;
-                      for (let si = 0; si < magSlotLocals.length; si++) {
-                        if (!magSlotLocals[si]) continue;
-                        const dd = rLocal.distanceTo(magSlotLocals[si]);
+                      for (let si = 0; si < rSlotsLoc.length; si++) {
+                        if (!rSlotsLoc[si]) continue;
+                        const dd = rLocal.distanceTo(rSlotsLoc[si]);
                         const hasM = (player.rigMags || []).some(m => m.pouchIdx === si);
                         if (hasM && dd < bestMD) { bestMD = dd; bestMS = si; }
                       }
@@ -14892,6 +15236,17 @@
                         rHandledAmbi = true;
                       } else if (vrNearInteractable.kind === 'practice_reset') {
                         resetHubPracticeDoor();
+                        eng.pulseVrHaptic('right', 0.55, 35);
+                        rHandledAmbi = true;
+                      } else if (vrNearInteractable.kind === 'practice_elec_door') {
+                        if (hubElecPracticeDoor.locked) {
+                          eng.startVrLockpick({ kind: 'practice_elec', lockType: 'elec', name: '军用电子门禁训练门', x: hubElecPracticeDoor.x, y: hubElecPracticeDoor.z });
+                        } else {
+                          showToast('✅ 电子门禁已打开！按左侧「🔄 复位电子锁」可重新上锁练习！');
+                        }
+                        rHandledAmbi = true;
+                      } else if (vrNearInteractable.kind === 'practice_elec_reset') {
+                        resetHubElecPracticeDoor();
                         eng.pulseVrHaptic('right', 0.55, 35);
                         rHandledAmbi = true;
                       } else if (vrNearInteractable.kind === 'door' && vrNearInteractable.door) {
@@ -15147,71 +15502,97 @@
             }
             } catch (ctrlErr) { console.warn('vr ctrl err:', ctrlErr); }
           }
-          // 4. 双手物理撬锁每帧步进（Quest 3 手腕旋转 + 摇杆/扳机双模兼容 + 分级震动 + 红→黄→绿 LED + 弯曲抖动 + 夜视光源）
+          // 4. 双锁具物理引擎每帧步进（锁具一：机械弹子锁单钩逐颗点挑；锁具二：军用电子门禁 3D 旋钮 + 左手自由戒备）
           if (vrActiveLockpick && state === 'playing') {
             if (_lpCancelPressed) {
               eng.cancelVrLockpick();
-              showToast('🔓 已暂停撬锁并收回工具');
-            } else {
-              const rRollDelta = -(getEulerRollZ(vrRightCtrl.quaternion) - vrLockpickBaseRightRoll) * (180 / Math.PI) * 1.45;
-              const lRollDelta = Math.max(0, Math.abs(getEulerRollZ(vrLeftCtrl.quaternion) - vrLockpickBaseLeftRoll) * 1.35);
-              const targetPickDeg = Math.max(-75, Math.min(75, rRollDelta + _lpRightStickX * 75));
-              const torqueInput = Math.max(0, Math.min(1, Math.max(_lpLeftTrig, lRollDelta)));
-              const res = stepPhysicalLockpick(vrActiveLockpick, dt, targetPickDeg, torqueInput, (kind) => {
-                if (kind === 'sweet') {
-                  eng.pulseVrHaptic('right', 0.25, 20);
-                  eng.pulseVrHaptic('left', 0.25, 20);
-                } else if (kind === 'jam') {
-                  eng.pulseVrHaptic('right', 0.8, 120);
-                  eng.pulseVrHaptic('left', 0.8, 120);
-                } else if (kind === 'snap') {
-                  eng.pulseVrHaptic('right', 0.95, 160);
-                  eng.pulseVrHaptic('left', 0.95, 160);
-                } else if (kind === 'unlock') {
-                  eng.pulseVrHaptic('left', 0.6, 40);
-                  eng.pulseVrHaptic('right', 0.6, 40);
-                }
+              showToast('🔓 已暂停破译并收回套件');
+            } else if (vrActiveLockpick.lockType === 'elec') {
+              // 锁具二：右手局部旋转角(roll) + 右摇杆 X 直接映射为 3D 旋钮指针位置，按右扳机插入探针
+              const rRoll = -(getEulerRollZ(vrRightCtrl.quaternion) - vrLockpickBaseRightRoll);
+              const dialPos = Math.max(0, Math.min(1, 0.5 + rRoll * 0.45 + _lpRightStickX * 0.48));
+              const res = stepPhysicalLockpick(vrActiveLockpick, dt, {
+                dialPos,
+                probeAction: _lpRightTrigEdge,
+                confirmForce: vrActiveLockpick.probeInserted && _lpRightTrigEdge
+              }, (kind) => {
+                if (kind === 'probe') { eng.pulseVrHaptic('right', 0.6, 30); }
+                else if (kind === 'elec_tick') { eng.pulseVrHaptic('right', 0.16, 14); }
+                else if (kind === 'sweet') { eng.pulseVrHaptic('right', 0.25, 20); }
+                else if (kind === 'layer_clear') { eng.pulseVrHaptic('right', 0.65, 35); }
+                else if (kind === 'alarm') { eng.pulseVrHaptic('right', 0.85, 140); eng.pulseVrHaptic('left', 0.75, 110); }
+                else if (kind === 'unlock') { eng.pulseVrHaptic('right', 0.65, 45); }
               });
-              // 更新 3D 锁芯旋转、撬锁针偏转与卡死弯曲抖动
-              const radCyl = -(vrActiveLockpick.cylinderDeg * Math.PI / 180);
-              vrLockpickCylGrp.rotation.z = radCyl;
-              const jitter = vrActiveLockpick.bendAmt > 0.15 ? (Math.sin(performance.now() * 0.08) * 0.09 * vrActiveLockpick.bendAmt) : 0;
-              vrLockpickPickGrp.rotation.z = -(vrActiveLockpick.pickAngle * Math.PI / 180) + jitter;
-              vrLockpickNeedleTip.rotation.x = vrActiveLockpick.bendAmt * 0.42;
-              // LED 红 -> 黄 -> 绿 + 夜视点光源变色
+              // 3D 探针插入动画 + 3D 旋钮旋转动画 + 电火花爆闪
+              const targetProbeX = vrActiveLockpick.probeInserted ? 0.185 : 0.255;
+              vrElecProbeGrp.position.x += (targetProbeX - vrElecProbeGrp.position.x) * Math.min(1, dt * 14);
+              vrElecDialGrp.rotation.z = -(vrActiveLockpick.dialPos - 0.5) * Math.PI * 1.4;
               if (vrActiveLockpick.unlocked) {
-                vrLockpickLedMat.color.setHex(0x22c55e);
-                vrLockpickLight.color.setHex(0x22c55e);
-                vrLockpickLight.intensity = 2.0;
-              } else if (vrActiveLockpick.inSweet) {
-                vrLockpickLedMat.color.setHex(0xfacc15);
-                vrLockpickLight.color.setHex(0x38bdf8);
-                vrLockpickLight.intensity = 1.7;
-              } else if (vrActiveLockpick.bendAmt > 0.25) {
-                vrLockpickLedMat.color.setHex(0xef4444);
-                vrLockpickLight.color.setHex(0xf87171);
-                vrLockpickLight.intensity = 1.9;
+                vrLockpickLedMat.color.setHex(0x22c55e); vrLockpickLight.color.setHex(0x22c55e); vrLockpickLight.intensity = 2.0;
+              } else if (vrActiveLockpick.sparkFlash > 0.05) {
+                vrLockpickLedMat.color.setHex(0xef4444); vrLockpickLight.color.setHex(0xfef08a); vrLockpickLight.intensity = 3.8;
+              } else if (vrActiveLockpick.inGreen) {
+                vrLockpickLedMat.color.setHex(0x22c55e); vrLockpickLight.color.setHex(0x22c55e); vrLockpickLight.intensity = 1.8;
               } else {
-                vrLockpickLedMat.color.setHex(0xef4444);
-                vrLockpickLight.color.setHex(0x38bdf8);
-                vrLockpickLight.intensity = 1.4;
+                vrLockpickLedMat.color.setHex(0xfacc15); vrLockpickLight.color.setHex(0x38bdf8); vrLockpickLight.intensity = 1.5;
               }
               const nowOled = performance.now();
-              if (nowOled - vrLockpickLastOledMs > 65 || res.event !== 'none') {
+              if (nowOled - vrLockpickLastOledMs > 55 || res.event !== 'none') {
                 vrLockpickLastOledMs = nowOled;
                 drawVrLockpickOled(vrActiveLockpick, vrActiveLockpick.unlocked);
               }
-              if (res.event === 'snap' && !isHubMode && lockpickTool.durability <= 0) {
+              if (res.event === 'alarm' && !isHubMode && lockpickTool.durability < 5) {
                 eng.cancelVrLockpick();
-                showToast('💥 20 万撬锁工具耐久归零！请回特勤处黑市补充！');
+                showToast('💥 破译套件耐久不足，请回特勤处黑市维修！');
               } else if (res.event === 'unlock') {
-                // 解锁完成！保持装置吸附在门/保险柜上，LED 变亮绿，提示玩家手动拔下带走！
-                const unlockedName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '目标';
+                const uName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '军用门禁';
+                vrActiveLockpick = null;
+                drawVrLockpickOled(null, true);
+                showToast(`⚡ 「${uName}」3 层防火墙已全部烧断（-5耐久）！请按【握把键】手动拔下 22 万套件！`);
+              }
+            } else {
+              // 锁具一：左手扭力扳手（左握把/左扳机/左手腕微旋）+ 右手单钩（前后移动或右摇杆X切1~5号弹子，抬手腕/右摇杆上/右扳机轻挑）
+              const lRoll = Math.max(0, Math.abs(getEulerRollZ(vrLeftCtrl.quaternion) - vrLockpickBaseLeftRoll) * 1.1);
+              const torque = Math.max(0, Math.min(1, Math.max(_lpLeftTrig * 0.85, _lpLeftGrip * 0.62, lRoll)));
+              const handDepthNorm = Math.max(-1, Math.min(1, (vrLockpickBaseRightZ - vrRightCtrl.position.z) * 5.0));
+              const selFloat = 2.0 + Math.max(-2, Math.min(2, _lpRightStickX * 2.2 + handDepthNorm * 2.0));
+              const handLift = Math.max(0, (vrRightCtrl.position.y - vrLockpickBaseRightY) * 4.5);
+              const lift = Math.max(0, Math.min(1, Math.max(handLift, Math.max(0, -_lpRightStickY), _lpRightTrig)));
+              const res = stepPhysicalLockpick(vrActiveLockpick, dt, { selPin: selFloat, lift, torque }, (kind) => {
+                if (kind === 'binding') { eng.pulseVrHaptic('right', 0.20, 30); }
+                else if (kind === 'pin_set') { eng.pulseVrHaptic('right', 0.65, 25); eng.pulseVrHaptic('left', 0.45, 25); }
+                else if (kind === 'overset' || kind === 'jam') { eng.pulseVrHaptic('right', 0.85, 140); eng.pulseVrHaptic('left', 0.75, 120); }
+                else if (kind === 'snap') { eng.pulseVrHaptic('right', 0.95, 160); eng.pulseVrHaptic('left', 0.95, 160); }
+                else if (kind === 'unlock') { eng.pulseVrHaptic('left', 0.65, 40); eng.pulseVrHaptic('right', 0.65, 40); }
+              });
+              vrLockpickCylGrp.rotation.z = -(vrActiveLockpick.cylinderDeg * Math.PI / 180);
+              const jitter = vrActiveLockpick.oversetLocked ? (Math.sin(performance.now() * 0.08) * 0.12) : 0;
+              vrLockpickPickGrp.rotation.z = ((vrActiveLockpick.selectedPin - 2) * 0.16) + jitter;
+              vrLockpickNeedleTip.rotation.x = vrActiveLockpick.pickLift * 0.45;
+              if (vrActiveLockpick.unlocked) {
+                vrLockpickLedMat.color.setHex(0x22c55e); vrLockpickLight.color.setHex(0x22c55e); vrLockpickLight.intensity = 2.0;
+              } else if (vrActiveLockpick.oversetLocked) {
+                vrLockpickLedMat.color.setHex(0xef4444); vrLockpickLight.color.setHex(0xf87171); vrLockpickLight.intensity = 2.0;
+              } else if (vrActiveLockpick.inBinding) {
+                vrLockpickLedMat.color.setHex(0xfacc15); vrLockpickLight.color.setHex(0x38bdf8); vrLockpickLight.intensity = 1.7;
+              } else {
+                vrLockpickLedMat.color.setHex(0xef4444); vrLockpickLight.color.setHex(0x38bdf8); vrLockpickLight.intensity = 1.4;
+              }
+              const nowOled = performance.now();
+              if (nowOled - vrLockpickLastOledMs > 55 || res.event !== 'none') {
+                vrLockpickLastOledMs = nowOled;
+                drawVrLockpickOled(vrActiveLockpick, vrActiveLockpick.unlocked);
+              }
+              if (res.event === 'snap' && !isHubMode && lockpickTool.durability < 5) {
+                eng.cancelVrLockpick();
+                showToast('💥 破译套件耐久不足，请回特勤处黑市维修！');
+              } else if (res.event === 'unlock') {
+                const uName = vrActiveLockpick.target ? vrActiveLockpick.target.name : '机械弹子锁';
                 vrActiveLockpick = null;
                 vrHeldWrenchLeft.visible = false;
                 vrHeldPickRight.visible = false;
                 drawVrLockpickOled(null, true);
-                showToast(`🔓 「${unlockedName}」已物理撬开！别忘了按【握把键】手动拔下你的 20 万撬锁工具！`);
+                showToast(`🔓 「${uName}」5 颗弹子全部归位解锁（-5耐久）！请按【握把键】手动拔下 22 万套件！`);
               }
             }
           }
@@ -16736,6 +17117,8 @@
           if (typeof vrHeldPickRight !== 'undefined') vrHeldPickRight.visible = false;
           hubPracticeDoorPivot = null;
           hubPracticeDoorLedMat = null;
+          hubElecPracticeDoorPivot = null;
+          hubElecPracticeDoorLedMat = null;
           for (let i = 0; i < bulletHoleList.length; i++) {
             const bh = bulletHoleList[i];
             if (bh && bh.mat && bh.mat.dispose) try { bh.mat.dispose(); } catch (e) {}
@@ -17026,53 +17409,70 @@
             }
           };
           eng.rebuildHubWeaponRack();
-          // ---------- 🔓 特勤处西北区：3D 双手物理撬锁训练门 + 复位门锁按钮 ----------
+          // ---------- 🔓 特勤处双锁具 3D 训练区（西北：机械弹子锁训练门 / 东北：军用电子门禁训练门） ----------
           {
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.38 });
+            const doorMat1 = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.65, roughness: 0.35 });
+            const doorMat2 = new THREE.MeshStandardMaterial({ color: 0x312e81, metalness: 0.72, roughness: 0.28 });
+            const lockMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.22 });
+            const panelMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.55, roughness: 0.3 });
+
+            // 1) 西北区：锁具一·高安全级机械弹子锁训练门 (4.5, 5.0)
             const pdGroup = new THREE.Group();
             pdGroup.position.set(hubPracticeDoor.x, 0, hubPracticeDoor.z);
-            pdGroup.rotation.y = Math.PI / 4; // 面向大厅中心 (10, 10)
-            const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.38 });
-            const doorMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.65, roughness: 0.35 });
-            const lockMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.22 });
-            // 门框左右柱 + 顶梁
+            pdGroup.rotation.y = Math.PI / 4;
             const pL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.22), frameMat); pL.position.set(-0.62, 1.175, 0);
             const pR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.22), frameMat); pR.position.set(0.62, 1.175, 0);
             const pT = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.16, 0.24), frameMat); pT.position.set(0, 2.30, 0);
-            // 铰链门扇（撬开后绕左轴平滑打开）
             hubPracticeDoorPivot = new THREE.Group();
             hubPracticeDoorPivot.position.set(-0.55, 0, 0);
-            const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.10, 2.18, 0.09), doorMat);
-            leaf.position.set(0.55, 1.09, 0);
-            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 16), lockMat);
-            cyl.rotation.x = Math.PI / 2; cyl.position.set(0.92, 1.15, 0.02);
-            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.08), frameMat);
-            handle.position.set(0.92, 1.02, 0.06);
+            const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.10, 2.18, 0.09), doorMat1); leaf.position.set(0.55, 1.09, 0);
+            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 16), lockMat); cyl.rotation.x = Math.PI / 2; cyl.position.set(0.92, 1.15, 0.02);
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.08), frameMat); handle.position.set(0.92, 1.02, 0.06);
             hubPracticeDoorLedMat = new THREE.MeshBasicMaterial({ color: hubPracticeDoor.locked ? 0xef4444 : 0x22c55e });
-            const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), hubPracticeDoorLedMat);
-            led.position.set(0.92, 1.32, 0.06);
+            const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), hubPracticeDoorLedMat); led.position.set(0.92, 1.32, 0.06);
             hubPracticeDoorPivot.add(leaf, cyl, handle, led);
             hubPracticeDoorPivot.rotation.y = hubPracticeDoor.locked ? 0 : -(Math.PI * 0.58);
-            const pdSign = makeSign('🔓 物理撬锁训练门 (不扣耐久)', '#38bdf8');
-            pdSign.position.set(0, 2.66, 0.05);
+            const pdSign = makeSign('🔓 锁具一：机械弹子锁训练门', '#facc15'); pdSign.position.set(0, 2.66, 0.05);
             pdGroup.add(pL, pR, pT, hubPracticeDoorPivot, pdSign);
             mapGroup.add(pdGroup);
 
-            // 右侧独立复位按钮立柱 (6.15, 4.45)
             const rstGroup = new THREE.Group();
-            rstGroup.position.set(6.15, 0, 4.45);
-            rstGroup.rotation.y = Math.PI / 4;
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.12, 0.24), frameMat);
-            post.position.set(0, 0.56, 0);
-            const btnMesh = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.085, 0.095, 0.06, 16),
-              new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.75, roughness: 0.25 })
-            );
+            rstGroup.position.set(5.65, 0, 4.25); rstGroup.rotation.y = Math.PI / 4;
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.12, 0.24), frameMat); post.position.set(0, 0.56, 0);
+            const btnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.75 }));
             btnMesh.position.set(0, 1.15, 0);
-            const rstSign = makeSign('🔄 复位门锁', '#f59e0b');
-            rstSign.scale.set(0.55, 0.55, 1);
-            rstSign.position.set(0, 1.56, 0);
+            const rstSign = makeSign('🔄 复位弹子锁', '#f59e0b'); rstSign.scale.set(0.55, 0.55, 1); rstSign.position.set(0, 1.56, 0);
             rstGroup.add(post, btnMesh, rstSign);
             mapGroup.add(rstGroup);
+
+            // 2) 东北区：锁具二·军用加密电子门禁训练门 (15.0, 5.0)
+            const edGroup = new THREE.Group();
+            edGroup.position.set(hubElecPracticeDoor.x, 0, hubElecPracticeDoor.z);
+            edGroup.rotation.y = -Math.PI / 4;
+            const eL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.22), frameMat); eL.position.set(-0.62, 1.175, 0);
+            const eR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.22), frameMat); eR.position.set(0.62, 1.175, 0);
+            const eT = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.16, 0.24), frameMat); eT.position.set(0, 2.30, 0);
+            hubElecPracticeDoorPivot = new THREE.Group();
+            hubElecPracticeDoorPivot.position.set(0.55, 0, 0);
+            const eLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.10, 2.18, 0.09), doorMat2); eLeaf.position.set(-0.55, 1.09, 0);
+            const ePad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.06), panelMat); ePad.position.set(-0.90, 1.24, 0.06);
+            hubElecPracticeDoorLedMat = new THREE.MeshBasicMaterial({ color: hubElecPracticeDoor.locked ? 0xef4444 : 0x22c55e });
+            const eLed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), hubElecPracticeDoorLedMat); eLed.position.set(-0.90, 1.44, 0.07);
+            hubElecPracticeDoorPivot.add(eLeaf, ePad, eLed);
+            hubElecPracticeDoorPivot.rotation.y = hubElecPracticeDoor.locked ? 0 : (Math.PI * 0.58);
+            const edSign = makeSign('⚡ 锁具二：军用电子门禁训练门', '#38bdf8'); edSign.position.set(0, 2.66, 0.05);
+            edGroup.add(eL, eR, eT, hubElecPracticeDoorPivot, edSign);
+            mapGroup.add(edGroup);
+
+            const rstGroupE = new THREE.Group();
+            rstGroupE.position.set(13.85, 0, 4.25); rstGroupE.rotation.y = -Math.PI / 4;
+            const postE = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.12, 0.24), frameMat); postE.position.set(0, 0.56, 0);
+            const btnMeshE = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.75 }));
+            btnMeshE.position.set(0, 1.15, 0);
+            const rstSignE = makeSign('🔄 复位电子锁', '#38bdf8'); rstSignE.scale.set(0.55, 0.55, 1); rstSignE.position.set(0, 1.56, 0);
+            rstGroupE.add(postE, btnMeshE, rstSignE);
+            mapGroup.add(rstGroupE);
           }
           rebuildCannonWorld();
         };
